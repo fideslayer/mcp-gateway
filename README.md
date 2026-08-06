@@ -18,7 +18,7 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 - `GET /health` — liveness endpoint
 - Read-only Flow, Run, Report, and Evidence tools are exposed by default
 - The MCP session is managed by `rmcp` with standard `mcp-session-id` responses
-- `Authorization: Bearer <user-token>` is required by default for tool calls and forwarded to the Product API
+- `Authorization: Bearer <user-token>` is required by default for tool calls and is validated at the gateway; the original token is never forwarded downstream
 - Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
 - Product authorization remains authoritative: customer authentication, tenant/workspace/System authorization, and capability policy must be enforced by the Product API before state-changing operations
 - The gateway must preserve the shared product MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
@@ -63,6 +63,22 @@ cargo install linecheck --version 1.2.0 --locked
 ```
 
 The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. CI runs the same check.
+
+## Security boundary
+
+The gateway is fail-closed by default and now requires:
+
+- RS256 JWT validation against configured JWKS.
+- Exact issuer, audience, expiry, subject, workspace claim, and `fideslayer:read` scope validation.
+- HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
+- Internal `MCP_DOWNSTREAM_API_KEY` for the Product API.
+- Verified principal context in `x-fideslayer-principal-sub` and `x-fideslayer-workspace-id` headers.
+- No forwarding of the customer's original `Authorization` header.
+- Read-only tools only; mutations remain disabled by default.
+
+The Product API must verify the internal MCP key before trusting the gateway principal headers and must enforce final workspace/System ABAC. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
+
+Required production configuration is documented in `.env.example`. Never commit the downstream key or JWT credentials.
 
 ## Shared product MCP contract
 

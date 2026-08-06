@@ -1,11 +1,13 @@
+mod auth;
 mod config;
 mod mcp;
 
 use std::sync::Arc;
 
-use axum::{Router, routing::get};
+use auth::{Authenticator, middleware as authenticate};
+use axum::{Router, middleware, routing::get};
 use config::Config;
-use mcp::{AppState, McpGateway, health};
+use mcp::{AppState, McpGateway, health, protected_resource_metadata};
 use reqwest::Client;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
@@ -18,10 +20,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing_subscriber::fmt::init();
     let config = Config::from_env()?;
     let bind = config.bind;
-    let state = Arc::new(AppState {
-        config,
-        client: Client::new(),
-    });
+    let client = Client::new();
+    let auth = if config.require_auth {
+        Some(Arc::new(
+            Authenticator::from_config(&config, &client).await?,
+        ))
+    } else {
+        None
+    };
+    let state = Arc::new(AppState { config, client });
     let mcp_state = state.clone();
     let mcp_service = StreamableHttpService::new(
         move || Ok(McpGateway::new(mcp_state.clone())),
@@ -30,7 +37,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let app = Router::new()
         .route("/health", get(health))
-        .nest_service("/mcp", mcp_service);
+        .route(
+            "/.well-known/oauth-protected-resource",
+            get(protected_resource_metadata),
+        )
+        .nest_service("/mcp", mcp_service)
+        .with_state(state.clone());
+    let app = match auth {
+        Some(auth) => app.layer(middleware::from_fn_with_state(auth, authenticate)),
+        None => app,
+    };
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");
     axum::serve(listener, app).await?;

@@ -30,28 +30,45 @@ impl McpGateway {
         arguments: Value,
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {
-        let auth = parts
-            .headers
-            .get("authorization")
-            .and_then(|value| value.to_str().ok());
-        if self.state.config.require_auth && !auth.is_some_and(|value| value.starts_with("Bearer "))
+        let local_principal;
+        let principal = match parts.extensions.get::<crate::auth::Principal>() {
+            Some(principal) => principal,
+            None if !self.state.config.require_auth => {
+                local_principal = crate::auth::Principal {
+                    subject: "local-development".into(),
+                    workspace_id: "local-development".into(),
+                    scopes: vec![self.state.config.required_scope.clone()],
+                };
+                &local_principal
+            }
+            None => {
+                return Err(McpError::internal_error(
+                    "Authentication context missing",
+                    None,
+                ));
+            }
+        };
+        if !principal
+            .scopes
+            .iter()
+            .any(|scope| scope == &self.state.config.required_scope)
         {
-            return Ok(failure("Authentication required"));
+            return Ok(failure("Required scope missing"));
         }
         if !self.state.config.allow_mutations && !is_read_only(name) {
             return Ok(failure("Tool not available"));
         }
-        let mut request = self
+        let request = self
             .state
             .client
             .post(format!("{}/mcp", self.state.config.product_api_url))
+            .header("x-mcp-api-key", &self.state.config.downstream_api_key)
+            .header("x-fideslayer-principal-sub", &principal.subject)
             .json(&json!({
                 "jsonrpc": "2.0", "id": 1, "method": "tools/call",
                 "params": { "name": name, "arguments": arguments }
             }));
-        if let Some(value) = auth {
-            request = request.header("authorization", value);
-        }
+        let request = request.header("x-fideslayer-workspace-id", &principal.workspace_id);
         let response = request.send().await.map_err(|error| {
             warn!(%error, "product MCP request failed");
             McpError::internal_error("Product service unavailable", None)
