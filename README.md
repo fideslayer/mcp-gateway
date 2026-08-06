@@ -1,6 +1,6 @@
 # FidesLayer MCP Gateway
 
-Customer-facing global MCP gateway for FidesLayer. It is the external boundary for customer personal agents; it is intentionally separate from the internal agent MCP and from the Product API's trusted local adapter.
+Customer-facing global MCP gateway for FidesLayer. It is the external boundary for customer personal agents. It is not a second product MCP: internal and external agents use the same approved FidesLayer product MCP contract, while this service provides the external authentication, authorization, compatibility, and capability boundary.
 
 ## Current baseline
 
@@ -10,6 +10,9 @@ Customer-facing global MCP gateway for FidesLayer. It is the external boundary f
 - `Authorization: Bearer <user-token>` is required by default and forwarded to the Product API
 - Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
 - Product authorization remains authoritative: customer authentication, tenant/workspace/System authorization, and capability policy must be enforced by the Product API before state-changing operations
+- The gateway must preserve the shared product MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
+
+The internal FidesLayer agent and a customer's personal agent are different client roles, not different product contracts. The internal agent may use additional private MCP servers for execution capabilities such as browser or email access. The personal agent reaches the approved company MCP capabilities through this gateway. Both paths must converge on the same product-owned domain operations, while credentials, tenant scope, mutation policy, observability, and exposed capabilities remain role-specific.
 
 This initial service deliberately fails closed when authentication is missing and returns safe, non-sensitive MCP errors. It does not yet mint or validate JWTs itself; the next auth increment should add issuer/audience/JWKS validation or a trusted Auth Service verification call before enabling production traffic.
 
@@ -33,16 +36,30 @@ curl -X POST http://127.0.0.1:8080/mcp \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
 ```
 
-## Architecture boundary
+## Shared product MCP contract
+
+Both client classes use the same company-owned product MCP contract:
 
 ```mermaid
 flowchart LR
-  Client[Customer personal agent] --> Gateway[Global MCP Gateway<br/>customer auth + policy]
-  Gateway --> API[Product API<br/>tenant/workspace/System ABAC]
+  Internal[Internal FidesLayer agent] --> ProductMCP[Shared FidesLayer product MCP contract]
+  Personal[Customer personal agent] --> Gateway[Global MCP Gateway<br/>customer auth + policy]
+  Gateway --> ProductMCP
+  ProductMCP --> API[Product API<br/>tenant/workspace/System ABAC]
   API --> Runtime[Runtime manager]
   API --> Evidence[Reports + Evidence Bundles]
-  Internal[Internal agent MCP] -. separate trust boundary .-> Runtime
+  Internal -. private execution MCPs<br/>browser / email / other services .-> InternalTools[Internal capabilities]
 ```
+
+The shared contract owns product-domain tools and semantics. The gateway is an external boundary around that contract, not a second domain server. It authenticates the customer, carries the user context to the Product API, applies external capability/version policy, and prevents internal-only tools from appearing in customer discovery. The internal agent may have a broader private tool set for executing runs, but it must use the same product MCP definitions for product operations.
+
+### Boundary rules
+
+- **Shared:** product tool names, input schemas, result semantics, resource identifiers, and safe error meanings.
+- **Internal-only:** private execution tools and service credentials; never customer-discoverable.
+- **Customer-only boundary:** user authentication, tenant/workspace/System scope, rate limits, compatibility/version negotiation, and customer-safe observability.
+- **Authoritative policy:** Product API remains the policy enforcement point for product resources; the gateway must not trust caller-supplied tenant or workspace identifiers.
+- **Fail closed:** no token, invalid token, missing membership, disabled capability, or unsupported version must not reach a product mutation.
 
 The gateway is a policy and compatibility boundary, not a second product data store. It must not expose internal tools, arbitrary REST/database access, raw credentials, or cross-tenant identifiers.
 
