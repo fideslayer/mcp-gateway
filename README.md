@@ -2,6 +2,16 @@
 
 Customer-facing global MCP gateway for FidesLayer. It is the external boundary for customer personal agents. It is not a second product MCP: internal and external agents use the same approved FidesLayer product MCP contract, while this service provides the external authentication, authorization, compatibility, and capability boundary.
 
+## Public service boundary
+
+This repository implements the global/customer MCP only:
+
+```text
+https://mcp.fideslayer.com/mcp
+```
+
+The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It is not implemented here, is not an alias for this gateway, and must not share this gateway's tool list or credentials.
+
 ## Current baseline
 
 - `POST /mcp` — `rmcp` Streamable HTTP transport with MCP tool routing
