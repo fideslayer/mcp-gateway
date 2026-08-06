@@ -43,6 +43,17 @@ The `/mcp` endpoint uses MCP Streamable HTTP. MCP clients should send `initializ
 
 The gateway implementation uses [`rmcp`](https://crates.io/crates/rmcp) `StreamableHttpService`, `#[tool_router]`, and `#[tool_handler]`; it does not hand-roll JSON-RPC parsing or session management.
 
+## Development hooks
+
+Install the tracked pre-push hook once per checkout:
+
+```sh
+cargo install linecheck --version 1.2.0 --locked
+./scripts/install-hooks.sh
+```
+
+The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. CI runs the same check.
+
 ## Shared product MCP contract
 
 Both client classes use the same company-owned product MCP contract:

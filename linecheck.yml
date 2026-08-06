@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/tupe12334/linecheck/main/schema/linecheck.schema.json
+
+rules:
+  - pattern: "**/*.rs"
+    warn: 100
+    warn_message: "Rust source is at the split threshold"
+    error: 100
+    error_message: "Rust source files must be 100 lines or fewer"
+
+exclude:
+  - "Cargo.lock"
+  - "target/**"
