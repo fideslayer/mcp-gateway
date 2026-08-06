@@ -12,7 +12,13 @@ Customer-facing global MCP gateway for FidesLayer. It is the external boundary f
 - Product authorization remains authoritative: customer authentication, tenant/workspace/System authorization, and capability policy must be enforced by the Product API before state-changing operations
 - The gateway must preserve the shared product MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
 
-The internal FidesLayer agent and a customer's personal agent are different client roles, not different product contracts. The internal agent may use additional private MCP servers for execution capabilities such as browser or email access. The personal agent reaches the approved company MCP capabilities through this gateway. Both paths must converge on the same product-owned domain operations, while credentials, tenant scope, mutation policy, observability, and exposed capabilities remain role-specific.
+The internal FidesLayer agent and a customer's personal agent are different client roles, not different product contracts. The system has three distinct agent layers:
+
+1. **User Custom Agent** — the customer's own Claude/Cursor/IDE/personal agent. It connects to FidesLayer through the global MCP Gateway and receives only customer-authorized company MCP capabilities.
+2. **User-Facing Agent** — the FidesLayer UI agent behind the product chat/assistant experience. It is operated by FidesLayer for the signed-in user, uses the same company MCP contract, and must execute with the user's authenticated tenant/workspace/System context. It is not the customer's custom agent and is not a runtime worker.
+3. **Runtime Agents** — short-lived agents launched to execute a Flow inside a configured test environment. They use private execution MCPs such as browser/email tooling and produce Runs, Reports, and Evidence. They are not exposed as customer MCP clients and should not receive the global gateway's customer surface by default.
+
+The User Custom Agent and User-Facing Agent converge on the same product-owned company MCP operations. Runtime Agents consume the resulting run/session context and use execution capabilities to perform the work. Credentials, lifecycle, tenant scope, mutation policy, observability, and exposed capabilities remain role-specific.
 
 This initial service deliberately fails closed when authentication is missing and returns safe, non-sensitive MCP errors. It does not yet mint or validate JWTs itself; the next auth increment should add issuer/audience/JWKS validation or a trusted Auth Service verification call before enabling production traffic.
 
@@ -42,16 +48,16 @@ Both client classes use the same company-owned product MCP contract:
 
 ```mermaid
 flowchart LR
-  Internal[Internal FidesLayer agent] --> ProductMCP[Shared FidesLayer product MCP contract]
-  Personal[Customer personal agent] --> Gateway[Global MCP Gateway<br/>customer auth + policy]
+  Custom[User Custom Agent<br/>customer Claude / Cursor / IDE] --> Gateway[Global MCP Gateway<br/>customer auth + policy]
+  UI[User-Facing Agent<br/>FidesLayer UI assistant] --> ProductMCP[Shared FidesLayer product MCP contract]
   Gateway --> ProductMCP
   ProductMCP --> API[Product API<br/>tenant/workspace/System ABAC]
-  API --> Runtime[Runtime manager]
+  API --> Runtime[Runtime Agent<br/>short-lived Flow execution]
   API --> Evidence[Reports + Evidence Bundles]
-  Internal -. private execution MCPs<br/>browser / email / other services .-> InternalTools[Internal capabilities]
+  Runtime --> ExecMCP[Private execution MCPs<br/>browser / email / other services]
 ```
 
-The shared contract owns product-domain tools and semantics. The gateway is an external boundary around that contract, not a second domain server. It authenticates the customer, carries the user context to the Product API, applies external capability/version policy, and prevents internal-only tools from appearing in customer discovery. The internal agent may have a broader private tool set for executing runs, but it must use the same product MCP definitions for product operations.
+The shared contract owns product-domain tools and semantics. The gateway is an external boundary around that contract, not a second domain server. It authenticates the customer, carries the user context to the Product API, applies external capability/version policy, and prevents internal-only tools from appearing in customer discovery. The User-Facing Agent uses the same contract directly inside the authenticated product experience. Runtime Agents are downstream execution workers: they receive scoped run context and use private execution MCPs, not the customer gateway surface.
 
 ### Boundary rules
 
