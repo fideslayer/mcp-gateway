@@ -4,10 +4,11 @@ Customer-facing global MCP gateway for FidesLayer. It is the external boundary f
 
 ## Current baseline
 
-- `POST /mcp` — MCP JSON-RPC endpoint (`initialize`, `tools/list`, `tools/call`)
+- `POST /mcp` — `rmcp` Streamable HTTP transport with MCP tool routing
 - `GET /health` — liveness endpoint
 - Read-only Flow, Run, Report, and Evidence tools are exposed by default
-- `Authorization: Bearer <user-token>` is required by default and forwarded to the Product API
+- The MCP session is managed by `rmcp` with standard `mcp-session-id` responses
+- `Authorization: Bearer <user-token>` is required by default for tool calls and forwarded to the Product API
 - Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
 - Product authorization remains authoritative: customer authentication, tenant/workspace/System authorization, and capability policy must be enforced by the Product API before state-changing operations
 - The gateway must preserve the shared product MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
@@ -36,11 +37,11 @@ This initial service deliberately fails closed when authentication is missing an
 ```sh
 cargo run
 curl http://127.0.0.1:8080/health
-curl -X POST http://127.0.0.1:8080/mcp \
-  -H 'content-type: application/json' \
-  -H 'authorization: Bearer <short-lived-user-token>' \
-  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
 ```
+
+The `/mcp` endpoint uses MCP Streamable HTTP. MCP clients should send `initialize` with `Accept: application/json, text/event-stream`, retain the returned `mcp-session-id`, and send subsequent `tools/list` and `tools/call` requests with that session header and the user's Bearer token.
+
+The gateway implementation uses [`rmcp`](https://crates.io/crates/rmcp) `StreamableHttpService`, `#[tool_router]`, and `#[tool_handler]`; it does not hand-roll JSON-RPC parsing or session management.
 
 ## Shared product MCP contract
 

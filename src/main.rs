@@ -3,13 +3,13 @@ mod mcp;
 
 use std::sync::Arc;
 
-use axum::{
-    Router,
-    routing::{get, post},
-};
+use axum::{Router, routing::get};
 use config::Config;
-use mcp::{AppState, health, mcp};
+use mcp::{AppState, McpGateway, health};
 use reqwest::Client;
+use rmcp::transport::streamable_http_server::{
+    StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
+};
 use tokio::net::TcpListener;
 use tracing::info;
 
@@ -22,10 +22,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config,
         client: Client::new(),
     });
+    let mcp_state = state.clone();
+    let mcp_service = StreamableHttpService::new(
+        move || Ok(McpGateway::new(mcp_state.clone())),
+        LocalSessionManager::default().into(),
+        StreamableHttpServerConfig::default(),
+    );
     let app = Router::new()
         .route("/health", get(health))
-        .route("/mcp", post(mcp))
-        .with_state(state);
+        .nest_service("/mcp", mcp_service);
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");
     axum::serve(listener, app).await?;
