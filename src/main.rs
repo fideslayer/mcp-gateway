@@ -1,6 +1,7 @@
 mod auth;
 mod config;
 mod mcp;
+mod telemetry;
 
 use std::sync::Arc;
 
@@ -13,11 +14,12 @@ use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
 };
 use tokio::net::TcpListener;
+use tower_http::trace::TraceLayer;
 use tracing::info;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    tracing_subscriber::fmt::init();
+    let _telemetry = telemetry::init("fideslayer-mcp-gateway")?;
     let config = Config::from_env()?;
     let bind = config.bind;
     let client = Client::new();
@@ -42,6 +44,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             get(protected_resource_metadata),
         )
         .nest_service("/mcp", mcp_service)
+        .layer(TraceLayer::new_for_http())
         .with_state(state.clone());
     let app = match auth {
         Some(auth) => app.layer(middleware::from_fn_with_state(auth, authenticate)),
