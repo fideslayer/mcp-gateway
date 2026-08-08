@@ -2,4 +2,8 @@
 set -eu
 
 repo_root=$(git rev-parse --show-toplevel)
+
+printf '%s\n' 'Running Rust formatting check...'
+cargo fmt --all -- --check
+
 "$repo_root/scripts/linecheck.sh"
