@@ -1,10 +1,10 @@
 use super::Config;
 
 #[test]
-fn defaults_bind_to_local_product_api() {
+fn config_preserves_auth_policy() {
     let config = Config {
         bind: "127.0.0.1:8080".parse().unwrap(),
-        product_api_url: "http://127.0.0.1:8787".into(),
+
         require_auth: true,
         allow_mutations: false,
         downstream_api_key: "internal-test-key".into(),
@@ -15,6 +15,7 @@ fn defaults_bind_to_local_product_api() {
         workspace_claim: "workspace_id".into(),
         required_scope: "fideslayer:read".into(),
         resource_uri: "https://mcp.example".into(),
+        openapi_services: vec![],
     };
     assert!(config.require_auth);
     assert!(!config.allow_mutations);

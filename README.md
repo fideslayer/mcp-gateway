@@ -16,7 +16,8 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 
 - `POST /mcp` — `rmcp` Streamable HTTP transport with MCP tool routing
 - `GET /health` — liveness endpoint
-- Read-only Flow, Run, Report, and Evidence tools are exposed by default
+- A catalog is built at startup from one or more independently owned OpenAPI documents
+- Only operations explicitly annotated with `x-mcp` are exposed; mutations remain hidden by default
 - The MCP session is managed by `rmcp` with standard `mcp-session-id` responses
 - `Authorization: Bearer <user-token>` is required by default for tool calls and is validated at the gateway; the original token is never forwarded downstream
 - Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
@@ -39,6 +40,7 @@ This initial service deliberately fails closed when authentication is missing an
 | --- | --- | --- |
 | `MCP_GATEWAY_BIND` | `127.0.0.1:8080` | Listen address |
 | `PRODUCT_API_URL` | `http://127.0.0.1:8787` | Product API base URL |
+| `MCP_OPENAPI_SERVICES` | Product API document | JSON array of trusted OpenAPI service configurations |
 | `MCP_REQUIRE_AUTH` | `true` | Require a Bearer token for tool calls |
 | `MCP_ALLOW_MUTATIONS` | `false` | Reserved for authenticated mutation rollout |
 | `MCP_DOWNSTREAM_API_KEY` | — | Internal Product API key |
@@ -53,7 +55,36 @@ curl http://127.0.0.1:8080/health
 
 The `/mcp` endpoint uses MCP Streamable HTTP. MCP clients should send `initialize` with `Accept: application/json, text/event-stream`, retain the returned `mcp-session-id`, and send subsequent `tools/list` and `tools/call` requests with that session header and the user's Bearer token.
 
-The gateway implementation uses [`rmcp`](https://crates.io/crates/rmcp) `StreamableHttpService`, `#[tool_router]`, and `#[tool_handler]`; it does not hand-roll JSON-RPC parsing or session management.
+### Multi-spec OpenAPI catalog
+
+`MCP_OPENAPI_SERVICES` is a JSON array. Each service supplies a stable `id`, a
+trusted `base_url`, and exactly one spec source: HTTP `spec_url` or local
+`spec_path`. The default is the Product API's OpenAPI endpoint, so existing
+single-service deployments retain their configured `PRODUCT_API_URL`.
+
+```json
+[
+  {"id":"product","spec_url":"http://product:8787/api-docs/openapi.json","base_url":"http://product:8787"},
+  {"id":"billing","spec_path":"/etc/mcp/billing.openapi.json","base_url":"http://billing:8080"}
+]
+```
+
+Each operation must opt in with `x-mcp`; unannotated OpenAPI endpoints are not
+tools. Tool names are always namespaced as `<service-id>__<name>`, preventing
+collisions between independent APIs. The generated input uses separate `path`,
+`query`, and `body` objects, which are sent to the configured REST operation.
+
+```yaml
+x-mcp:
+  name: list_invoices
+  readOnly: true
+  description: List invoices for the current workspace
+```
+
+The gateway uses [`rmcp`](https://crates.io/crates/rmcp)'s Streamable HTTP
+transport and dynamic `ServerHandler`; it does not hand-roll JSON-RPC or MCP
+session management. `rmcp-openapi` 0.31.3 is intentionally not used because it
+depends on `rmcp` 1.x while this gateway uses `rmcp` 3.1.1.
 
 ## Development hooks
 
@@ -76,7 +107,7 @@ The gateway is fail-closed by default and now requires:
 - Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Product API.
 - A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.
 - No unsigned principal headers or customer's original `Authorization` header forwarded downstream.
-- Read-only tools only; mutations remain disabled by default.
+- Read-only OpenAPI operations only; mutations remain disabled by default.
 
 The Product API must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, reject replayed nonces, and enforce final workspace/System ABAC. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
 

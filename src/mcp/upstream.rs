@@ -1,45 +1,26 @@
-use std::sync::Arc;
+mod arguments;
 
 use http::request::Parts;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
-use serde_json::{Value, json};
+use serde_json::Value;
 use tracing::warn;
 
 use super::{
-    AppState, McpGateway,
+    McpGateway,
+    catalog::CatalogTool,
     context::DownstreamContext,
     responses::{failure, success},
 };
+use arguments::{endpoint, query};
 
 impl McpGateway {
-    pub fn new(state: Arc<AppState>) -> Self {
-        Self { state }
-    }
-
     pub(crate) async fn proxy(
         &self,
-        name: &str,
+        tool: &CatalogTool,
         arguments: Value,
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {
-        let local_principal;
-        let principal = match parts.extensions.get::<crate::auth::Principal>() {
-            Some(principal) => principal,
-            None if !self.state.config.require_auth => {
-                local_principal = crate::auth::Principal {
-                    subject: "local-development".into(),
-                    workspace_id: "local-development".into(),
-                    scopes: vec![self.state.config.required_scope.clone()],
-                };
-                &local_principal
-            }
-            None => {
-                return Err(McpError::internal_error(
-                    "Authentication context missing",
-                    None,
-                ));
-            }
-        };
+        let principal = self.principal(parts)?;
         if !principal
             .scopes
             .iter()
@@ -47,7 +28,7 @@ impl McpGateway {
         {
             return Ok(failure("Required scope missing"));
         }
-        if !self.state.config.allow_mutations && !is_read_only(name) {
+        if !self.state.config.allow_mutations && !tool.read_only {
             return Ok(failure("Tool not available"));
         }
         let context = DownstreamContext::new(
@@ -58,37 +39,39 @@ impl McpGateway {
         .and_then(|context| context.headers())
         .map_err(|error| {
             warn!(%error, "downstream context generation failed");
-            McpError::internal_error("Product service unavailable", None)
+            McpError::internal_error("Service unavailable", None)
         })?;
+        let arguments = arguments.as_object().cloned().unwrap_or_default();
         let request = self
             .state
             .client
-            .post(format!("{}/mcp", self.state.config.product_api_url))
+            .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
             .headers(context)
-            .json(&json!({
-                "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                "params": { "name": name, "arguments": arguments }
-            }));
-        let response = request.send().await.map_err(|error| {
-            warn!(%error, "product MCP request failed");
-            McpError::internal_error("Product service unavailable", None)
-        })?;
-        if !response.status().is_success() {
-            warn!(status = %response.status(), "product MCP returned an error");
-            return Ok(failure("Product service unavailable"));
+            .query(&query(&arguments));
+        let response = match arguments.get("body") {
+            Some(body) => request.json(body),
+            None => request,
         }
-        let body = response.json::<Value>().await.map_err(|error| {
-            warn!(%error, "product MCP returned invalid JSON");
-            McpError::internal_error("Product service returned invalid data", None)
+        .send()
+        .await
+        .map_err(|error| {
+            warn!(%error, tool = %tool.name, "OpenAPI request failed");
+            McpError::internal_error("Service unavailable", None)
         })?;
+        let status = response.status();
+        let body = response.json::<Value>().await.unwrap_or(Value::Null);
+        if !status.is_success() {
+            warn!(%status, tool = %tool.name, "OpenAPI service returned an error");
+            return Ok(failure("Service request failed"));
+        }
         Ok(success(body))
     }
-}
 
-fn is_read_only(name: &str) -> bool {
-    matches!(
-        name,
-        "list_flows" | "get_flow" | "get_run_status" | "get_run_report" | "list_run_evidence"
-    )
+    fn principal<'a>(&'a self, parts: &'a Parts) -> Result<&'a crate::auth::Principal, McpError> {
+        parts
+            .extensions
+            .get::<crate::auth::Principal>()
+            .ok_or_else(|| McpError::internal_error("Authentication context missing", None))
+    }
 }
