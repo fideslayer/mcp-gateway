@@ -113,6 +113,11 @@ cargo install linecheck --version 1.2.0 --locked
 
 The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. CI runs the same check.
 
+Because contract submodules can be private, hosted CI needs read access to every
+referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions secret
+with read-only access to `fideslayer/registry`; CI falls back to its repository
+token when that token already has the required access.
+
 ## Security boundary
 
 The gateway is fail-closed by default and now requires:
