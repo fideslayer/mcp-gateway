@@ -30,7 +30,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         None
     };
-    let state = Arc::new(AppState { config, client });
+    let catalog = mcp::ToolCatalog::load(&client, &config.product_api_url).await?;
+    let state = Arc::new(AppState {
+        config,
+        client,
+        catalog,
+    });
     let mcp_state = state.clone();
     let mcp_service = StreamableHttpService::new(
         move || Ok(McpGateway::new(mcp_state.clone())),

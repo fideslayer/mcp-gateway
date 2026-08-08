@@ -10,7 +10,7 @@ use serde_json::json;
 use crate::{
     auth::Principal,
     config::Config,
-    mcp::{AppState, McpGateway},
+    mcp::{AppState, McpGateway, ToolCatalog},
 };
 
 async fn capture_headers(
@@ -30,9 +30,12 @@ async fn proxy_forwards_only_signed_downstream_context() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(axum::serve(listener, app).into_future());
+    let catalog = catalog();
+    let tool = catalog.get("list_flows", false).unwrap().clone();
     let gateway = McpGateway::new(Arc::new(AppState {
         config: config(format!("http://{address}")),
         client: reqwest::Client::new(),
+        catalog,
     }));
     let mut request = Request::new(());
     request.extensions_mut().insert(Principal {
@@ -42,7 +45,7 @@ async fn proxy_forwards_only_signed_downstream_context() {
     });
 
     gateway
-        .proxy("list_flows", json!({}), &request.into_parts().0)
+        .proxy(&tool, json!({}), &request.into_parts().0)
         .await
         .unwrap();
 
@@ -59,6 +62,15 @@ async fn proxy_forwards_only_signed_downstream_context() {
     assert!(!headers.contains_key("authorization"));
     assert!(!headers.contains_key("x-fideslayer-principal-sub"));
     assert!(!headers.contains_key("x-fideslayer-workspace-id"));
+}
+
+fn catalog() -> ToolCatalog {
+    ToolCatalog::from_openapi(json!({
+        "paths": { "/flows": { "get": { "x-fideslayer-mcp": {
+            "name": "list_flows", "readOnly": true
+        }}}}
+    }))
+    .unwrap()
 }
 
 fn config(product_api_url: String) -> Config {

@@ -1,24 +1,19 @@
-use std::sync::Arc;
-
 use http::request::Parts;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::{Value, json};
 use tracing::warn;
 
 use super::{
-    AppState, McpGateway,
+    McpGateway,
+    catalog::CatalogTool,
     context::DownstreamContext,
     responses::{failure, success},
 };
 
 impl McpGateway {
-    pub fn new(state: Arc<AppState>) -> Self {
-        Self { state }
-    }
-
     pub(crate) async fn proxy(
         &self,
-        name: &str,
+        tool: &CatalogTool,
         arguments: Value,
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {
@@ -47,7 +42,7 @@ impl McpGateway {
         {
             return Ok(failure("Required scope missing"));
         }
-        if !self.state.config.allow_mutations && !is_read_only(name) {
+        if !self.state.config.allow_mutations && !tool.read_only {
             return Ok(failure("Tool not available"));
         }
         let context = DownstreamContext::new(
@@ -68,7 +63,7 @@ impl McpGateway {
             .headers(context)
             .json(&json!({
                 "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                "params": { "name": name, "arguments": arguments }
+                "params": { "name": tool.name, "arguments": arguments }
             }));
         let response = request.send().await.map_err(|error| {
             warn!(%error, "product MCP request failed");
@@ -84,11 +79,4 @@ impl McpGateway {
         })?;
         Ok(success(body))
     }
-}
-
-fn is_read_only(name: &str) -> bool {
-    matches!(
-        name,
-        "list_flows" | "get_flow" | "get_run_status" | "get_run_report" | "list_run_evidence"
-    )
 }

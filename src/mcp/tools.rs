@@ -2,93 +2,83 @@ use std::sync::Arc;
 
 use http::request::Parts;
 use rmcp::{
-    ErrorData as McpError, RoleServer,
-    handler::server::{common::Extension, wrapper::Parameters},
-    model::CallToolResult,
+    ErrorData as McpError, RoleServer, ServerHandler,
+    model::{
+        CallToolRequestParams, CallToolResponse, ListToolsResult, PaginatedRequestParams,
+        ServerCapabilities, ServerInfo, Tool,
+    },
     service::RequestContext,
-    tool, tool_handler, tool_router,
 };
-use serde_json::json;
+use serde_json::Value;
 
-use super::{
-    AppState,
-    types::{FlowInput, RunInput},
-};
+use super::{AppState, catalog::CatalogTool};
 
 #[derive(Clone)]
 pub struct McpGateway {
     pub(crate) state: Arc<AppState>,
 }
 
-#[tool_router]
 impl McpGateway {
-    #[tool(description = "List configured FidesLayer QA flows.")]
-    async fn list_flows(
-        &self,
-        _: RequestContext<RoleServer>,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<CallToolResult, McpError> {
-        self.proxy("list_flows", json!({}), &parts).await
+    pub fn new(state: Arc<AppState>) -> Self {
+        Self { state }
     }
 
-    #[tool(description = "Read one configured FidesLayer QA flow by flow_id.")]
-    async fn get_flow(
-        &self,
-        Parameters(input): Parameters<FlowInput>,
-        _: RequestContext<RoleServer>,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<CallToolResult, McpError> {
-        self.proxy("get_flow", json!({ "flow_id": input.flow_id }), &parts)
-            .await
-    }
-
-    #[tool(description = "Read one FidesLayer run status by run_id.")]
-    async fn get_run_status(
-        &self,
-        Parameters(input): Parameters<RunInput>,
-        _: RequestContext<RoleServer>,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<CallToolResult, McpError> {
-        self.proxy("get_run_status", json!({ "run_id": input.run_id }), &parts)
-            .await
-    }
-
-    #[tool(description = "Read one FidesLayer run Report by run_id.")]
-    async fn get_run_report(
-        &self,
-        Parameters(input): Parameters<RunInput>,
-        _: RequestContext<RoleServer>,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<CallToolResult, McpError> {
-        self.proxy("get_run_report", json!({ "run_id": input.run_id }), &parts)
-            .await
-    }
-
-    #[tool(description = "List one FidesLayer run Evidence Bundle artifacts by run_id.")]
-    async fn list_run_evidence(
-        &self,
-        Parameters(input): Parameters<RunInput>,
-        _: RequestContext<RoleServer>,
-        Extension(parts): Extension<Parts>,
-    ) -> Result<CallToolResult, McpError> {
-        self.proxy(
-            "list_run_evidence",
-            json!({ "run_id": input.run_id }),
-            &parts,
-        )
-        .await
+    fn catalog_tool(&self, name: &str) -> Result<&CatalogTool, McpError> {
+        self.state
+            .catalog
+            .get(name, self.state.config.allow_mutations)
+            .ok_or_else(McpError::method_not_found::<rmcp::model::CallToolRequestMethod>)
     }
 }
 
-#[tool_handler(router = Self::tool_router())]
-impl rmcp::ServerHandler for McpGateway {}
+impl ServerHandler for McpGateway {
+    fn get_info(&self) -> ServerInfo {
+        ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
+    }
+
+    async fn list_tools(
+        &self,
+        _: Option<PaginatedRequestParams>,
+        _: RequestContext<RoleServer>,
+    ) -> Result<ListToolsResult, McpError> {
+        Ok(ListToolsResult {
+            tools: self.state.catalog.list(self.state.config.allow_mutations),
+            ..Default::default()
+        })
+    }
+
+    fn get_tool(&self, name: &str) -> Option<Tool> {
+        self.state
+            .catalog
+            .get(name, self.state.config.allow_mutations)
+            .map(CatalogTool::tool)
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, McpError> {
+        let tool = self.catalog_tool(&request.name)?.clone();
+        let parts = context
+            .extensions
+            .get::<Parts>()
+            .ok_or_else(|| McpError::internal_error("HTTP request context missing", None))?;
+        let arguments = Value::Object(request.arguments.unwrap_or_default());
+        self.proxy(&tool, arguments, parts).await.map(Into::into)
+    }
+}
 
 #[cfg(test)]
 mod tests {
-    use super::McpGateway;
+    use serde_json::json;
+
+    use super::super::ToolCatalog;
 
     #[test]
-    fn gateway_has_a_tool_router() {
-        assert!(!McpGateway::tool_router().list_all().is_empty());
+    fn catalog_requires_explicit_metadata() {
+        let catalog =
+            ToolCatalog::from_openapi(json!({ "paths": { "/": { "get": {} } } })).unwrap();
+        assert!(catalog.list(true).is_empty());
     }
 }

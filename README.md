@@ -14,9 +14,10 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 
 ## Current baseline
 
-- `POST /mcp` — `rmcp` Streamable HTTP transport with MCP tool routing
+- `POST /mcp` — `rmcp` Streamable HTTP transport with a Product API OpenAPI-derived tool catalog
 - `GET /health` — liveness endpoint
-- Read-only Flow, Run, Report, and Evidence tools are exposed by default
+- Only operations carrying explicit `x-fideslayer-mcp` metadata are exposed; all other REST operations remain unavailable
+- Read-only metadata (`readOnly: true`) is required for default exposure; mutation-marked tools require `MCP_ALLOW_MUTATIONS=true`
 - The MCP session is managed by `rmcp` with standard `mcp-session-id` responses
 - `Authorization: Bearer <user-token>` is required by default for tool calls and is validated at the gateway; the original token is never forwarded downstream
 - Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
@@ -53,7 +54,21 @@ curl http://127.0.0.1:8080/health
 
 The `/mcp` endpoint uses MCP Streamable HTTP. MCP clients should send `initialize` with `Accept: application/json, text/event-stream`, retain the returned `mcp-session-id`, and send subsequent `tools/list` and `tools/call` requests with that session header and the user's Bearer token.
 
-The gateway implementation uses [`rmcp`](https://crates.io/crates/rmcp) `StreamableHttpService`, `#[tool_router]`, and `#[tool_handler]`; it does not hand-roll JSON-RPC parsing or session management.
+### OpenAPI catalog contract
+
+At startup the gateway fetches `${PRODUCT_API_URL}/api-docs/openapi.json`. This document is the canonical source of MCP names, descriptions, and JSON request-body schemas. An operation is eligible only when it has explicit metadata:
+
+```yaml
+x-fideslayer-mcp:
+  name: list_flows
+  readOnly: true
+  # Optional; falls back to the OpenAPI summary/description.
+  description: List configured FidesLayer QA flows.
+```
+
+Missing `readOnly` is treated as a mutation, so it is hidden unless `MCP_ALLOW_MUTATIONS=true`. The gateway fails startup when the canonical document cannot be fetched or is invalid. Product API must add this metadata to every intended external MCP operation; no registry change is required because the gateway continues to proxy the approved Product MCP endpoint with signed principal context.
+
+The gateway uses [`rmcp`](https://crates.io/crates/rmcp) `StreamableHttpService` for transport and a dynamic `ServerHandler`; it does not hand-roll JSON-RPC parsing, sessions, tool names, or schemas.
 
 ## Development hooks
 
