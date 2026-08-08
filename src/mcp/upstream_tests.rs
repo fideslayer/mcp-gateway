@@ -1,7 +1,6 @@
 mod support;
 
 use std::{
-    collections::BTreeMap,
     future::IntoFuture,
     sync::{Arc, Mutex},
 };
@@ -12,7 +11,10 @@ use serde_json::json;
 
 use crate::{
     auth::Principal,
-    mcp::{AppState, McpGateway, catalog::ToolCatalog},
+    mcp::{
+        AppState, McpGateway,
+        catalog::{ToolCatalog, test_support::read_only_tool},
+    },
 };
 use support::{capture, config};
 
@@ -26,14 +28,7 @@ async fn proxy_forwards_only_signed_downstream_context() {
     let address = listener.local_addr().unwrap();
     tokio::spawn(axum::serve(listener, app).into_future());
     let url = format!("http://{address}");
-    let tool = ToolCatalog::from_generated(&BTreeMap::from([
-        ("billing".into(), "http://billing.invalid".into()),
-        ("product".into(), url),
-    ]))
-    .unwrap()
-    .get("product__list", false)
-    .unwrap()
-    .clone();
+    let tool = read_only_tool(url);
     let gateway = McpGateway::new(Arc::new(AppState {
         config: config(),
         client: reqwest::Client::new(),

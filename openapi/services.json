@@ -1,6 +1,8 @@
 {
   "services": [
-    { "id": "product", "spec_path": "specs/product.openapi.json" },
-    { "id": "billing", "spec_path": "specs/billing.openapi.json" }
+    {
+      "id": "product",
+      "spec_path": "contracts/registry/openapi.json"
+    }
   ]
 }
