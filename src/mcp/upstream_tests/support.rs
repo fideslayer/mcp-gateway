@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use axum::{extract::State, http::HeaderMap};
 use serde_json::json;
 
-use crate::config::{Config, OpenApiService};
+use crate::config::Config;
 
 pub(super) async fn capture(
     State(captured): State<Arc<Mutex<Option<HeaderMap>>>>,
@@ -11,25 +11,6 @@ pub(super) async fn capture(
 ) -> axum::Json<serde_json::Value> {
     *captured.lock().unwrap() = Some(headers);
     axum::Json(json!({"result": {}}))
-}
-
-pub(super) fn service(base_url: String) -> OpenApiService {
-    OpenApiService {
-        id: "test".into(),
-        spec_url: None,
-        spec_path: Some(write_spec()),
-        base_url,
-    }
-}
-
-fn write_spec() -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("gateway-{}.json", rand::random::<u64>()));
-    std::fs::write(
-        &path,
-        json!({ "paths": { "/items": { "get": { "x-mcp": { "name": "list" } } } } }).to_string(),
-    )
-    .unwrap();
-    path
 }
 
 pub(super) fn config() -> Config {
@@ -45,6 +26,6 @@ pub(super) fn config() -> Config {
         workspace_claim: "workspace_id".into(),
         required_scope: "fideslayer:read".into(),
         resource_uri: "https://mcp.example".into(),
-        openapi_services: vec![],
+        service_base_urls: std::collections::BTreeMap::new(),
     }
 }

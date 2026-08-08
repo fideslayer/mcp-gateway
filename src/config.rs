@@ -1,11 +1,9 @@
-use std::net::SocketAddr;
+use std::{collections::BTreeMap, net::SocketAddr};
 
 use thiserror::Error;
 mod env;
 mod openapi;
 mod policy;
-
-pub use openapi::OpenApiService;
 
 #[derive(Clone)]
 pub struct Config {
@@ -21,7 +19,7 @@ pub struct Config {
     pub workspace_claim: String,
     pub required_scope: String,
     pub resource_uri: String,
-    pub openapi_services: Vec<OpenApiService>,
+    pub service_base_urls: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Error)]
@@ -53,7 +51,7 @@ impl Config {
             std::env::var("MCP_REQUIRED_SCOPE").unwrap_or_else(|_| "fideslayer:read".into());
         let resource_uri = std::env::var("MCP_RESOURCE_URI")
             .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
-        let openapi_services = openapi::services(&product_api_url)?;
+        let service_base_urls = openapi::service_base_urls(&product_api_url)?;
         if require_auth && (jwt_issuer.is_empty() || jwt_audience.is_empty() || jwks_url.is_empty())
         {
             return Err(ConfigError::Invalid(
@@ -82,7 +80,7 @@ impl Config {
             workspace_claim,
             required_scope,
             resource_uri,
-            openapi_services,
+            service_base_urls,
         })
     }
 }

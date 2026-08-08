@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::Config;
 
 #[test]
@@ -15,7 +17,7 @@ fn config_preserves_auth_policy() {
         workspace_claim: "workspace_id".into(),
         required_scope: "fideslayer:read".into(),
         resource_uri: "https://mcp.example".into(),
-        openapi_services: vec![],
+        service_base_urls: BTreeMap::new(),
     };
     assert!(config.require_auth);
     assert!(!config.allow_mutations);

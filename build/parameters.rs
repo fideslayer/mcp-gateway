@@ -1,20 +1,15 @@
-use rmcp::model::JsonObject;
 use serde_json::{Map, Value, json};
 
-use super::CatalogError;
-
-pub(super) fn group(
+pub fn group(
     properties: &mut Map<String, Value>,
     required: &mut Vec<Value>,
     location: &str,
     parameters: Option<&Value>,
-) -> Result<(), CatalogError> {
+) -> Result<(), String> {
     let Some(parameters) = parameters else {
         return Ok(());
     };
-    let parameters = parameters
-        .as_array()
-        .ok_or(CatalogError::InvalidSchema("parameters must be an array"))?;
+    let parameters = parameters.as_array().ok_or("parameters must be an array")?;
     let mut fields = Map::new();
     let mut needed = Vec::new();
     for parameter in parameters {
@@ -24,7 +19,7 @@ pub(super) fn group(
         let name = parameter
             .get("name")
             .and_then(Value::as_str)
-            .ok_or(CatalogError::InvalidSchema("parameter name is required"))?;
+            .ok_or("parameter name is required")?;
         fields.insert(
             name.into(),
             parameter
@@ -36,48 +31,34 @@ pub(super) fn group(
             needed.push(Value::String(name.into()));
         }
     }
-    insert_group(properties, required, location, fields, needed);
-    Ok(())
-}
-
-fn insert_group(
-    properties: &mut Map<String, Value>,
-    required: &mut Vec<Value>,
-    location: &str,
-    fields: Map<String, Value>,
-    needed: Vec<Value>,
-) {
     if fields.is_empty() {
-        return;
+        return Ok(());
     }
     let group = properties
         .entry(location)
-        .or_insert_with(|| Value::Object(object_schema()));
-    let group = group
+        .or_insert_with(object_schema)
         .as_object_mut()
-        .expect("catalog creates object groups");
+        .expect("generator creates object groups");
     group
         .get_mut("properties")
         .and_then(Value::as_object_mut)
-        .expect("catalog groups include properties")
+        .expect("groups have properties")
         .extend(fields);
     if !needed.is_empty() {
         group
             .entry("required")
             .or_insert_with(|| Value::Array(Vec::new()))
             .as_array_mut()
-            .expect("catalog groups have array requirements")
+            .expect("groups have requirements")
             .extend(needed);
     }
     let location = Value::String(location.into());
     if !required.contains(&location) {
         required.push(location);
     }
+    Ok(())
 }
 
-fn object_schema() -> JsonObject {
-    Map::from_iter([
-        (String::from("type"), Value::String("object".into())),
-        (String::from("properties"), Value::Object(Map::new())),
-    ])
+fn object_schema() -> Value {
+    json!({ "type": "object", "properties": {} })
 }

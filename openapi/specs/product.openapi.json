@@ -1,0 +1,25 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "FidesLayer Product API", "version": "1.0.0" },
+  "paths": {
+    "/items": {
+      "get": {
+        "summary": "List items",
+        "x-mcp": { "name": "list", "description": "List product items" }
+      },
+      "post": { "operationId": "unexposed_create" }
+    },
+    "/items/{id}": {
+      "parameters": [
+        { "in": "path", "name": "id", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "summary": "Get an item",
+        "x-mcp": { "name": "get_item", "description": "Get an item by ID" },
+        "parameters": [
+          { "in": "query", "name": "expand", "schema": { "type": "boolean" } }
+        ]
+      }
+    }
+  }
+}

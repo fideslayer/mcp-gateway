@@ -20,7 +20,7 @@ jsonwebtoken = { version = "11", default-features = false, features = ["rust_cry
 hmac = "0.12"
 rand = "0.9"
 sha2 = "0.10"
-tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
 tower-http = { version = "0.6", features = ["trace"] }
 tracing = "0.1"
 opentelemetry = "0.32"
@@ -28,6 +28,10 @@ opentelemetry-otlp = { version = "0.32", default-features = false, features = ["
 opentelemetry_sdk = { version = "0.32", features = ["rt-tokio"] }
 tracing-opentelemetry = "0.33"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+[build-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

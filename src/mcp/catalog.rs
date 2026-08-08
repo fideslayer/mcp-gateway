@@ -1,19 +1,12 @@
-mod error;
-mod openapi;
-mod parameters;
-mod schema;
-
-#[cfg(test)]
-mod tests;
-
 use std::collections::BTreeMap;
 
 use reqwest::Method;
-use rmcp::model::{JsonObject, Tool};
-
-use crate::config::OpenApiService;
+use rmcp::model::Tool;
 
 pub use error::CatalogError;
+
+mod error;
+mod generated;
 
 #[derive(Clone, Debug)]
 pub struct CatalogTool {
@@ -35,13 +28,40 @@ impl CatalogTool {
 pub struct ToolCatalog(BTreeMap<String, CatalogTool>);
 
 impl ToolCatalog {
-    pub async fn load(
-        client: &reqwest::Client,
-        services: &[OpenApiService],
-    ) -> Result<Self, CatalogError> {
+    pub fn from_generated(base_urls: &BTreeMap<String, String>) -> Result<Self, CatalogError> {
+        let generated: generated::Catalog =
+            serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/tool_catalog.json")))?;
         let mut catalog = Self::default();
-        for service in services {
-            catalog.add(openapi::load(client, service).await?)?;
+        for generated in generated.tools {
+            let base_url = base_urls
+                .get(&generated.service_id)
+                .ok_or_else(|| CatalogError::MissingBaseUrl(generated.service_id.clone()))?;
+            let method = Method::from_bytes(generated.method.as_bytes())
+                .map_err(|_| CatalogError::InvalidMethod(generated.method.clone()))?;
+            let tool = Tool::new(
+                generated.name.clone(),
+                generated.description,
+                std::sync::Arc::new(generated.input_schema),
+            )
+            .with_annotations(rmcp::model::ToolAnnotations::new().read_only(generated.read_only));
+            let name = generated.name.clone();
+            if catalog
+                .0
+                .insert(
+                    name.clone(),
+                    CatalogTool {
+                        name,
+                        method,
+                        path: generated.path,
+                        base_url: base_url.trim_end_matches('/').into(),
+                        read_only: generated.read_only,
+                        tool,
+                    },
+                )
+                .is_some()
+            {
+                return Err(CatalogError::DuplicateName(generated.name));
+            }
         }
         Ok(catalog)
     }
@@ -59,35 +79,7 @@ impl ToolCatalog {
             .map(CatalogTool::tool)
             .collect()
     }
-
-    fn add(&mut self, tools: Vec<CatalogTool>) -> Result<(), CatalogError> {
-        for tool in tools {
-            let name = tool.name.clone();
-            if self.0.insert(name.clone(), tool).is_some() {
-                return Err(CatalogError::DuplicateName(name));
-            }
-        }
-        Ok(())
-    }
 }
 
-fn tool(
-    name: String,
-    description: String,
-    input_schema: JsonObject,
-    service: &OpenApiService,
-    method: Method,
-    path: String,
-    read_only: bool,
-) -> CatalogTool {
-    let tool = Tool::new(name.clone(), description, std::sync::Arc::new(input_schema))
-        .with_annotations(rmcp::model::ToolAnnotations::new().read_only(read_only));
-    CatalogTool {
-        name,
-        method,
-        path,
-        base_url: service.base_url.trim_end_matches('/').into(),
-        read_only,
-        tool,
-    }
-}
+#[cfg(test)]
+mod tests;

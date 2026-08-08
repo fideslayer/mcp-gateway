@@ -23,7 +23,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     let bind = config.bind;
     let client = Client::new();
-    let catalog = ToolCatalog::load(&client, &config.openapi_services).await?;
+    let catalog = ToolCatalog::from_generated(&config.service_base_urls)?;
     let auth = if config.require_auth {
         Some(Arc::new(
             Authenticator::from_config(&config, &client).await?,

@@ -1,33 +1,30 @@
-use rmcp::model::JsonObject;
+#[path = "parameters.rs"]
+mod parameters;
+
 use serde_json::{Map, Value};
 
-use super::{CatalogError, parameters::group};
-
-pub(super) fn input_schema(
-    operation: &Map<String, Value>,
-    path: &Map<String, Value>,
-) -> Result<JsonObject, CatalogError> {
+pub fn input(path: &Map<String, Value>, operation: &Map<String, Value>) -> Result<Value, String> {
     let mut properties = Map::new();
     let mut required = Vec::new();
-    group(
+    parameters::group(
         &mut properties,
         &mut required,
         "path",
         path.get("parameters"),
     )?;
-    group(
+    parameters::group(
         &mut properties,
         &mut required,
         "path",
         operation.get("parameters"),
     )?;
-    group(
+    parameters::group(
         &mut properties,
         &mut required,
         "query",
         operation.get("parameters"),
     )?;
-    if let Some(body) = body_schema(operation) {
+    if let Some(body) = body(operation) {
         properties.insert("body".into(), body);
         if operation
             .get("requestBody")
@@ -38,17 +35,17 @@ pub(super) fn input_schema(
             required.push(Value::String("body".into()));
         }
     }
-    let mut schema = Map::from_iter([
-        (String::from("type"), Value::String("object".into())),
-        (String::from("properties"), Value::Object(properties)),
+    let mut output = Map::from_iter([
+        ("type".into(), Value::String("object".into())),
+        ("properties".into(), Value::Object(properties)),
     ]);
     if !required.is_empty() {
-        schema.insert("required".into(), Value::Array(required));
+        output.insert("required".into(), Value::Array(required));
     }
-    Ok(schema)
+    Ok(Value::Object(output))
 }
 
-fn body_schema(operation: &Map<String, Value>) -> Option<Value> {
+fn body(operation: &Map<String, Value>) -> Option<Value> {
     operation
         .get("requestBody")?
         .get("content")?
