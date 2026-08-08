@@ -1,10 +1,21 @@
+mod context;
 mod responses;
 mod tools;
 mod types;
 mod upstream;
 
+#[cfg(test)]
+mod context_tests;
+#[cfg(test)]
+mod upstream_tests;
+
 pub use tools::McpGateway;
-pub use upstream::AppState;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub config: crate::config::Config,
+    pub client: reqwest::Client,
+}
 
 use std::sync::Arc;
 

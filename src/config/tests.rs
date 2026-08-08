@@ -8,6 +8,7 @@ fn defaults_bind_to_local_product_api() {
         require_auth: true,
         allow_mutations: false,
         downstream_api_key: "internal-test-key".into(),
+        downstream_context_secret: "context-signing-secret".into(),
         jwt_issuer: "https://issuer.example/".into(),
         jwt_audience: "https://mcp.example".into(),
         jwks_url: "https://issuer.example/.well-known/jwks.json".into(),

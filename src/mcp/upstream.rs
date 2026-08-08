@@ -1,23 +1,15 @@
 use std::sync::Arc;
 
 use http::request::Parts;
-use reqwest::Client;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::{Value, json};
 use tracing::warn;
 
-use crate::config::Config;
-
 use super::{
-    McpGateway,
+    AppState, McpGateway,
+    context::DownstreamContext,
     responses::{failure, success},
 };
-
-#[derive(Clone)]
-pub struct AppState {
-    pub config: Config,
-    pub client: Client,
-}
 
 impl McpGateway {
     pub fn new(state: Arc<AppState>) -> Self {
@@ -58,17 +50,26 @@ impl McpGateway {
         if !self.state.config.allow_mutations && !is_read_only(name) {
             return Ok(failure("Tool not available"));
         }
+        let context = DownstreamContext::new(
+            &self.state.config.downstream_context_secret,
+            &principal.subject,
+            &principal.workspace_id,
+        )
+        .and_then(|context| context.headers())
+        .map_err(|error| {
+            warn!(%error, "downstream context generation failed");
+            McpError::internal_error("Product service unavailable", None)
+        })?;
         let request = self
             .state
             .client
             .post(format!("{}/mcp", self.state.config.product_api_url))
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
-            .header("x-fideslayer-principal-sub", &principal.subject)
+            .headers(context)
             .json(&json!({
                 "jsonrpc": "2.0", "id": 1, "method": "tools/call",
                 "params": { "name": name, "arguments": arguments }
             }));
-        let request = request.header("x-fideslayer-workspace-id", &principal.workspace_id);
         let response = request.send().await.map_err(|error| {
             warn!(%error, "product MCP request failed");
             McpError::internal_error("Product service unavailable", None)

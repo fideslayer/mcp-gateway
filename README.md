@@ -41,6 +41,8 @@ This initial service deliberately fails closed when authentication is missing an
 | `PRODUCT_API_URL` | `http://127.0.0.1:8787` | Product API base URL |
 | `MCP_REQUIRE_AUTH` | `true` | Require a Bearer token for tool calls |
 | `MCP_ALLOW_MUTATIONS` | `false` | Reserved for authenticated mutation rollout |
+| `MCP_DOWNSTREAM_API_KEY` | — | Internal Product API key |
+| `MCP_DOWNSTREAM_CONTEXT_SECRET` | — | HMAC key for signed downstream context assertions |
 
 ## Run and verify
 
@@ -71,12 +73,14 @@ The gateway is fail-closed by default and now requires:
 - RS256 JWT validation against configured JWKS.
 - Exact issuer, audience, expiry, subject, workspace claim, and `fideslayer:read` scope validation.
 - HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
-- Internal `MCP_DOWNSTREAM_API_KEY` for the Product API.
-- Verified principal context in `x-fideslayer-principal-sub` and `x-fideslayer-workspace-id` headers.
-- No forwarding of the customer's original `Authorization` header.
+- Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Product API.
+- A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.
+- No unsigned principal headers or customer's original `Authorization` header forwarded downstream.
 - Read-only tools only; mutations remain disabled by default.
 
-The Product API must verify the internal MCP key before trusting the gateway principal headers and must enforce final workspace/System ABAC. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
+The Product API must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, reject replayed nonces, and enforce final workspace/System ABAC. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
+
+The assertion uses `v1\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}` as its canonical payload and sends `x-fideslayer-context-version`, `-sub`, `-workspace-id`, `-issued-at`, `-nonce`, and `-signature` headers. Signatures are lowercase hexadecimal HMAC-SHA256 values.
 
 Required production configuration is documented in `.env.example`. Never commit the downstream key or JWT credentials.
 
