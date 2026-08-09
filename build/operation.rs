@@ -26,13 +26,10 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
             let Some(operation) = operation.as_object() else {
                 continue;
             };
-            let Some(metadata) = operation.get("x-mcp").and_then(Value::as_object) else {
-                continue;
-            };
             let Some(method) = method(method_name) else {
                 continue;
             };
-            tools.push(tool(service, path, item, operation, metadata, method)?);
+            tools.push(tool(service, path, item, operation, method)?);
         }
     }
     Ok(tools)
@@ -43,18 +40,17 @@ fn tool(
     path: &str,
     item: &serde_json::Map<String, Value>,
     operation: &serde_json::Map<String, Value>,
-    metadata: &serde_json::Map<String, Value>,
     method: &str,
 ) -> Result<Tool, String> {
-    let local = metadata
-        .get("name")
+    let local = operation
+        .get("operationId")
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
-        .ok_or("x-mcp.name must be a non-empty string")?;
-    let description = metadata
-        .get("description")
+        .ok_or("operationId must be a non-empty string")?;
+    let description = operation
+        .get("summary")
         .and_then(Value::as_str)
-        .or_else(|| operation.get("summary").and_then(Value::as_str))
+        .or_else(|| operation.get("description").and_then(Value::as_str))
         .unwrap_or(local);
     Ok(Tool {
         name: format!("{}__{local}", service.id),
@@ -63,10 +59,7 @@ fn tool(
         input_schema: schema::input(item, operation)?,
         method: method.into(),
         path: path.into(),
-        read_only: metadata
-            .get("readOnly")
-            .and_then(Value::as_bool)
-            .unwrap_or(method == "GET"),
+        read_only: method == "GET",
     })
 }
 
