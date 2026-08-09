@@ -1,7 +1,7 @@
 {
   "services": [
     {
-      "id": "product",
+      "id": "registry",
       "spec_path": "contracts/registry/openapi.json"
     }
   ]
