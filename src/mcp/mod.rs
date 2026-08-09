@@ -1,7 +1,7 @@
+pub mod catalog;
 mod context;
 mod responses;
 mod tools;
-mod types;
 mod upstream;
 
 #[cfg(test)]
@@ -15,6 +15,7 @@ pub use tools::McpGateway;
 pub struct AppState {
     pub config: crate::config::Config,
     pub client: reqwest::Client,
+    pub catalog: catalog::ToolCatalog,
 }
 
 use std::sync::Arc;

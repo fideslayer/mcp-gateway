@@ -1,0 +1,3 @@
+[submodule "openapi/contracts/registry"]
+	path = openapi/contracts/registry
+	url = https://github.com/fideslayer/registry.git

@@ -1,13 +1,14 @@
-use std::net::SocketAddr;
+use std::{collections::BTreeMap, net::SocketAddr};
 
 use thiserror::Error;
 mod env;
+mod openapi;
 mod policy;
 
 #[derive(Clone)]
 pub struct Config {
     pub bind: SocketAddr,
-    pub product_api_url: String,
+
     pub require_auth: bool,
     pub allow_mutations: bool,
     pub downstream_api_key: String,
@@ -18,6 +19,7 @@ pub struct Config {
     pub workspace_claim: String,
     pub required_scope: String,
     pub resource_uri: String,
+    pub service_base_urls: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Error)]
@@ -32,7 +34,7 @@ impl Config {
             .unwrap_or_else(|_| "127.0.0.1:8080".into())
             .parse::<std::net::SocketAddr>()
             .map_err(|e| ConfigError::Invalid("MCP_GATEWAY_BIND", e.to_string()))?;
-        let product_api_url = std::env::var("PRODUCT_API_URL")
+        let registry_url = std::env::var("REGISTRY_URL")
             .unwrap_or_else(|_| "http://127.0.0.1:8787".into())
             .trim_end_matches('/')
             .to_owned();
@@ -49,6 +51,7 @@ impl Config {
             std::env::var("MCP_REQUIRED_SCOPE").unwrap_or_else(|_| "fideslayer:read".into());
         let resource_uri = std::env::var("MCP_RESOURCE_URI")
             .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
+        let service_base_urls = openapi::service_base_urls(&registry_url)?;
         if require_auth && (jwt_issuer.is_empty() || jwt_audience.is_empty() || jwks_url.is_empty())
         {
             return Err(ConfigError::Invalid(
@@ -66,7 +69,7 @@ impl Config {
         )?;
         Ok(Self {
             bind,
-            product_api_url,
+
             require_auth,
             allow_mutations,
             downstream_api_key,
@@ -77,6 +80,7 @@ impl Config {
             workspace_claim,
             required_scope,
             resource_uri,
+            service_base_urls,
         })
     }
 }

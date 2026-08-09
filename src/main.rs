@@ -8,7 +8,7 @@ use std::sync::Arc;
 use auth::{Authenticator, middleware as authenticate};
 use axum::{Router, middleware, routing::get};
 use config::Config;
-use mcp::{AppState, McpGateway, health, protected_resource_metadata};
+use mcp::{AppState, McpGateway, catalog::ToolCatalog, health, protected_resource_metadata};
 use reqwest::Client;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
@@ -23,6 +23,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     let bind = config.bind;
     let client = Client::new();
+    let catalog = ToolCatalog::from_generated(&config.service_base_urls)?;
     let auth = if config.require_auth {
         Some(Arc::new(
             Authenticator::from_config(&config, &client).await?,
@@ -30,7 +31,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         None
     };
-    let state = Arc::new(AppState { config, client });
+    let state = Arc::new(AppState {
+        config,
+        client,
+        catalog,
+    });
     let mcp_state = state.clone();
     let mcp_service = StreamableHttpService::new(
         move || Ok(McpGateway::new(mcp_state.clone())),

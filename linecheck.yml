@@ -9,4 +9,5 @@ rules:
 
 exclude:
   - "Cargo.lock"
+  - "openapi/contracts/**"
   - "target/**"
