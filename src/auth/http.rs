@@ -18,7 +18,7 @@ pub async fn middleware(
     if request.uri().path() != "/mcp" {
         return next.run(request).await;
     }
-    match auth.validate(request.headers()) {
+    match auth.validate(request.headers()).await {
         Ok(principal) => {
             request.extensions_mut().insert(principal);
             next.run(request).await

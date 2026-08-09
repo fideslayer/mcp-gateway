@@ -24,13 +24,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bind = config.bind;
     let client = Client::new();
     let catalog = ToolCatalog::from_generated(&config.service_base_urls)?;
-    let auth = if config.require_auth {
-        Some(Arc::new(
-            Authenticator::from_config(&config, &client).await?,
-        ))
-    } else {
-        None
-    };
+    let auth = config
+        .require_auth
+        .then(|| Arc::new(Authenticator::from_config(&config, client.clone())));
     let state = Arc::new(AppState {
         config,
         client,

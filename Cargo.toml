@@ -16,7 +16,6 @@ schemars = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-jsonwebtoken = { version = "11", default-features = false, features = ["rust_crypto"] }
 hmac = "0.12"
 rand = "0.9"
 sha2 = "0.10"

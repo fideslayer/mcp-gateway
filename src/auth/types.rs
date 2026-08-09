@@ -1,8 +1,5 @@
-use std::sync::Arc;
-
-use jsonwebtoken::jwk::JwkSet;
+use reqwest::Client;
 use serde::Deserialize;
-use serde_json::Value;
 
 #[derive(Clone, Debug)]
 pub struct Principal {
@@ -13,18 +10,18 @@ pub struct Principal {
 
 #[derive(Clone)]
 pub struct Authenticator {
-    pub(super) issuer: String,
-    pub(super) audience: String,
-    pub(super) workspace_claim: String,
+    pub(super) auth_service_url: String,
+    pub(super) auth_service_api_key: String,
     pub(super) required_scope: String,
     pub(super) metadata_url: String,
-    pub(super) keys: Arc<JwkSet>,
+    pub(super) client: Client,
 }
 
 #[derive(Debug, Deserialize)]
-pub(super) struct Claims {
-    pub(super) sub: String,
-    pub(super) scope: Option<String>,
-    #[serde(flatten)]
-    pub(super) extra: serde_json::Map<String, Value>,
+pub(super) struct AuthServicePrincipal {
+    pub(super) user_id: String,
+    #[serde(default)]
+    pub(super) workspace_ids: Vec<String>,
+    #[serde(default)]
+    pub(super) scopes: Vec<String>,
 }

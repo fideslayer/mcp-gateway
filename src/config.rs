@@ -8,15 +8,13 @@ mod policy;
 #[derive(Clone)]
 pub struct Config {
     pub bind: SocketAddr,
-
     pub require_auth: bool,
     pub allow_mutations: bool,
     pub downstream_api_key: String,
     pub downstream_context_secret: String,
-    pub jwt_issuer: String,
-    pub jwt_audience: String,
-    pub jwks_url: String,
-    pub workspace_claim: String,
+    pub auth_service_url: String,
+    pub auth_service_api_key: String,
+    pub authorization_server: String,
     pub required_scope: String,
     pub resource_uri: String,
     pub service_base_urls: BTreeMap<String, String>,
@@ -32,8 +30,8 @@ impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
         let bind = std::env::var("MCP_GATEWAY_BIND")
             .unwrap_or_else(|_| "127.0.0.1:8080".into())
-            .parse::<std::net::SocketAddr>()
-            .map_err(|e| ConfigError::Invalid("MCP_GATEWAY_BIND", e.to_string()))?;
+            .parse::<SocketAddr>()
+            .map_err(|error| ConfigError::Invalid("MCP_GATEWAY_BIND", error.to_string()))?;
         let registry_url = std::env::var("REGISTRY_URL")
             .unwrap_or_else(|_| "http://127.0.0.1:8787".into())
             .trim_end_matches('/')
@@ -42,42 +40,31 @@ impl Config {
         let allow_mutations = env::parse_bool("MCP_ALLOW_MUTATIONS", false)?;
         let downstream_api_key = env::required("MCP_DOWNSTREAM_API_KEY")?;
         let downstream_context_secret = env::required("MCP_DOWNSTREAM_CONTEXT_SECRET")?;
-        let jwt_issuer = env::required_if_auth("MCP_JWT_ISSUER", require_auth)?;
-        let jwt_audience = env::required_if_auth("MCP_JWT_AUDIENCE", require_auth)?;
-        let jwks_url = env::required_if_auth("MCP_JWKS_URL", require_auth)?;
-        let workspace_claim =
-            std::env::var("MCP_WORKSPACE_CLAIM").unwrap_or_else(|_| "workspace_id".into());
+        let auth_service_url = env::required_if_auth("AUTH_SERVICE_URL", require_auth)?;
+        let auth_service_api_key = env::required_if_auth("AUTH_SERVICE_API_KEY", require_auth)?;
+        let authorization_server = env::required_if_auth("MCP_AUTHORIZATION_SERVER", require_auth)?;
         let required_scope =
             std::env::var("MCP_REQUIRED_SCOPE").unwrap_or_else(|_| "fideslayer:read".into());
         let resource_uri = std::env::var("MCP_RESOURCE_URI")
             .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
         let service_base_urls = openapi::service_base_urls(&registry_url)?;
-        if require_auth && (jwt_issuer.is_empty() || jwt_audience.is_empty() || jwks_url.is_empty())
-        {
-            return Err(ConfigError::Invalid(
-                "MCP_JWT_*",
-                "issuer, audience, and JWKS URL are required".into(),
-            ));
-        }
         policy::validate(
             bind,
             require_auth,
             allow_mutations,
-            &jwt_issuer,
-            &jwks_url,
+            &auth_service_url,
+            &authorization_server,
             &resource_uri,
         )?;
         Ok(Self {
             bind,
-
             require_auth,
             allow_mutations,
             downstream_api_key,
             downstream_context_secret,
-            jwt_issuer,
-            jwt_audience,
-            jwks_url,
-            workspace_claim,
+            auth_service_url,
+            auth_service_api_key,
+            authorization_server,
             required_scope,
             resource_uri,
             service_base_urls,

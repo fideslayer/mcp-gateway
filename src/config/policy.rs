@@ -6,8 +6,8 @@ pub(super) fn validate(
     bind: SocketAddr,
     require_auth: bool,
     allow_mutations: bool,
-    issuer: &str,
-    jwks_url: &str,
+    auth_service_url: &str,
+    authorization_server: &str,
     resource_uri: &str,
 ) -> Result<(), ConfigError> {
     if allow_mutations && !require_auth {
@@ -23,13 +23,19 @@ pub(super) fn validate(
         ));
     }
     if require_auth
-        && (!issuer.starts_with("https://")
-            || !jwks_url.starts_with("https://")
-            || !resource_uri.starts_with("https://"))
+        && (!auth_service_url.starts_with("http://") && !auth_service_url.starts_with("https://"))
     {
         return Err(ConfigError::Invalid(
-            "MCP_JWT_ISSUER/MCP_JWKS_URL/MCP_RESOURCE_URI",
-            "production auth endpoints must use HTTPS".into(),
+            "AUTH_SERVICE_URL",
+            "must use HTTP or HTTPS".into(),
+        ));
+    }
+    if require_auth
+        && (!authorization_server.starts_with("https://") || !resource_uri.starts_with("https://"))
+    {
+        return Err(ConfigError::Invalid(
+            "MCP_AUTHORIZATION_SERVER/MCP_RESOURCE_URI",
+            "public authorization endpoints must use HTTPS".into(),
         ));
     }
     Ok(())

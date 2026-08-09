@@ -32,7 +32,7 @@ The internal FidesLayer agent and a customer's personal agent are different clie
 
 The User Custom Agent and User-Facing Agent converge on the same Registry-owned company MCP operations. Runtime Agents consume the resulting run/session context and use execution capabilities to perform the work. Credentials, lifecycle, tenant scope, mutation policy, observability, and exposed capabilities remain role-specific.
 
-This initial service deliberately fails closed when authentication is missing and returns safe, non-sensitive MCP errors. It does not yet mint or validate JWTs itself; the next auth increment should add issuer/audience/JWKS validation or a trusted Auth Service verification call before enabling production traffic.
+This initial service delegates bearer-token validation to the trusted Auth Service; it fails closed when authentication or an authorized workspace selection is missing and returns safe, non-sensitive MCP errors.
 
 ## Configuration
 
@@ -45,6 +45,11 @@ This initial service deliberately fails closed when authentication is missing an
 | `MCP_ALLOW_MUTATIONS` | `false` | Reserved for authenticated mutation rollout |
 | `MCP_DOWNSTREAM_API_KEY` | — | Internal Registry key |
 | `MCP_DOWNSTREAM_CONTEXT_SECRET` | — | HMAC key for signed downstream context assertions |
+| `AUTH_SERVICE_URL` | — | Trusted internal Auth Service base URL |
+| `AUTH_SERVICE_API_KEY` | — | Internal key for Auth Service verification calls |
+| `MCP_AUTHORIZATION_SERVER` | — | HTTPS OAuth authorization-server URL advertised in protected-resource metadata |
+| `MCP_RESOURCE_URI` | `https://mcp.fideslayer.com` | Canonical public MCP resource URI |
+| `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Required scope projected by Auth Service |
 
 ## Run and verify
 
@@ -122,8 +127,8 @@ token when that token already has the required access.
 
 The gateway is fail-closed by default and now requires:
 
-- RS256 JWT validation against configured JWKS.
-- Exact issuer, audience, expiry, subject, workspace claim, and `fideslayer:read` scope validation.
+- Auth Service validation of external Bearer tokens for the configured audience; the gateway does not fetch JWKS or verify Auth0 tokens.
+- Exact authenticated subject, authorized workspace selection, and `fideslayer:read` scope projection from Auth Service.
 - HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
 - Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Registry.
 - A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.
