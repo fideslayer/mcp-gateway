@@ -28,6 +28,19 @@ fn projects_a_verified_member_for_the_requested_workspace() {
 }
 
 #[test]
+fn uses_the_only_verified_workspace_when_the_client_omits_a_selection() {
+    let headers = http::HeaderMap::new();
+    let principal = Authenticator::principal_from_verified_response(
+        verified_principal(),
+        &headers,
+        "fideslayer:read",
+    )
+    .expect("sole verified workspace");
+
+    assert_eq!(principal.workspace_id, "workspace-main");
+}
+
+#[test]
 fn rejects_workspace_not_granted_by_auth_service() {
     let mut headers = http::HeaderMap::new();
     headers.insert(

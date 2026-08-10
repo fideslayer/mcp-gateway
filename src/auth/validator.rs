@@ -58,15 +58,24 @@ impl Authenticator {
             .get("x-fideslayer-workspace-id")
             .and_then(|value| value.to_str().ok())
             .filter(|value| is_safe_id(value))
+            .map(str::to_owned)
+            .or_else(|| sole_workspace_id(&verified.workspace_ids))
             .ok_or("workspace selection required")?;
-        if !verified.workspace_ids.iter().any(|id| id == workspace_id) {
+        if !verified.workspace_ids.iter().any(|id| id == &workspace_id) {
             return Err("workspace access denied");
         }
         Ok(Principal {
             subject: verified.user_id,
-            workspace_id: workspace_id.to_owned(),
+            workspace_id,
             scopes: verified.scopes,
         })
+    }
+}
+
+fn sole_workspace_id(workspace_ids: &[String]) -> Option<String> {
+    match workspace_ids {
+        [workspace_id] if is_safe_id(workspace_id) => Some(workspace_id.clone()),
+        _ => None,
     }
 }
 
