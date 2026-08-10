@@ -1,3 +1,4 @@
+use http::HeaderMap;
 use reqwest::Client;
 
 use crate::config::Config;
@@ -22,6 +23,8 @@ impl Authenticator {
             .and_then(|value| value.to_str().ok())
             .filter(|value| value.starts_with("Bearer "))
             .ok_or("missing bearer token")?;
+        let mut trace_headers = HeaderMap::new();
+        crate::telemetry::inject_current_context(&mut trace_headers);
         let response = self
             .client
             .post(format!(
@@ -30,6 +33,7 @@ impl Authenticator {
             ))
             .header("authorization", authorization)
             .header("x-auth-service-key", &self.auth_service_api_key)
+            .headers(trace_headers)
             .send()
             .await
             .map_err(|_| "authentication service unavailable")?;
