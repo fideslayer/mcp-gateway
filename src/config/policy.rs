@@ -1,4 +1,6 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
+
+use reqwest::Url;
 
 use super::ConfigError;
 
@@ -31,7 +33,8 @@ pub(super) fn validate(
         ));
     }
     if require_auth
-        && (!authorization_server.starts_with("https://") || !resource_uri.starts_with("https://"))
+        && (!authorization_server.starts_with("https://")
+            || (!resource_uri.starts_with("https://") && !is_loopback_http_resource(resource_uri)))
     {
         return Err(ConfigError::Invalid(
             "MCP_AUTHORIZATION_SERVER/MCP_RESOURCE_URI",
@@ -39,4 +42,40 @@ pub(super) fn validate(
         ));
     }
     Ok(())
+}
+
+fn is_loopback_http_resource(resource_uri: &str) -> bool {
+    let Ok(url) = Url::parse(resource_uri) else {
+        return false;
+    };
+    if url.scheme() != "http" {
+        return false;
+    }
+    match url.host_str() {
+        Some("localhost") => true,
+        Some(host) => host
+            .parse::<IpAddr>()
+            .is_ok_and(|address| address.is_loopback()),
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate;
+
+    #[test]
+    fn allows_loopback_http_resource_with_https_authorizer() {
+        assert!(
+            validate(
+                "127.0.0.1:8080".parse().unwrap(),
+                true,
+                false,
+                "http://auth-service:8788",
+                "https://issuer.example/",
+                "http://127.0.0.1:8080/mcp",
+            )
+            .is_ok()
+        );
+    }
 }
