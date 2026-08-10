@@ -25,6 +25,7 @@ pub(super) fn config() -> Config {
         authorization_server: "https://issuer.example/".into(),
         required_scope: "fideslayer:read".into(),
         resource_uri: "https://mcp.example".into(),
+        resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
         service_base_urls: std::collections::BTreeMap::new(),
     }
 }

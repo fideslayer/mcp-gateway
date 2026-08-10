@@ -11,10 +11,7 @@ impl Authenticator {
             auth_service_url: config.auth_service_url.clone(),
             auth_service_api_key: config.auth_service_api_key.clone(),
             required_scope: config.required_scope.clone(),
-            metadata_url: format!(
-                "{}/.well-known/oauth-protected-resource",
-                config.resource_uri.trim_end_matches('/')
-            ),
+            metadata_url: config.resource_metadata_url.clone(),
             client,
         }
     }

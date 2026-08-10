@@ -17,6 +17,7 @@ pub struct Config {
     pub authorization_server: String,
     pub required_scope: String,
     pub resource_uri: String,
+    pub resource_metadata_url: String,
     pub service_base_urls: BTreeMap<String, String>,
 }
 
@@ -47,6 +48,13 @@ impl Config {
             std::env::var("MCP_REQUIRED_SCOPE").unwrap_or_else(|_| "fideslayer:read".into());
         let resource_uri = std::env::var("MCP_RESOURCE_URI")
             .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
+        let resource_metadata_url =
+            std::env::var("MCP_RESOURCE_METADATA_URL").unwrap_or_else(|_| {
+                format!(
+                    "{}/.well-known/oauth-protected-resource",
+                    resource_uri.trim_end_matches('/')
+                )
+            });
         let service_base_urls = openapi::service_base_urls(&registry_url)?;
         policy::validate(
             bind,
@@ -67,6 +75,7 @@ impl Config {
             authorization_server,
             required_scope,
             resource_uri,
+            resource_metadata_url,
             service_base_urls,
         })
     }
