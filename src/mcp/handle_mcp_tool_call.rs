@@ -9,12 +9,12 @@ use rmcp::{
     },
     service::RequestContext,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use super::{
     AppState,
     available_mcp_tool_catalog::AvailableMcpTool,
-    custom_tools::list_workspaces_tool,
+    custom_tools::{list_workspaces_service, list_workspaces_tool},
     list_available_mcp_tools::{find_available_mcp_tool, list_available_mcp_tools},
 };
 
@@ -73,12 +73,7 @@ impl ServerHandler for McpGateway {
             .ok_or_else(|| McpError::internal_error("HTTP request context missing", None))?;
         if request.name == list_workspaces_tool::NAME {
             let principal = self.authenticated_mcp_principal(parts)?;
-            return Ok(
-                crate::mcp::create_mcp_tool_call_result::create_successful_mcp_tool_call_result(
-                    json!({ "workspace_ids": principal.workspace_ids }),
-                )
-                .into(),
-            );
+            return Ok(list_workspaces_service::call(principal).into());
         }
         let tool = self.requested_available_mcp_tool(&request.name)?.clone();
         self.call_owning_service(
