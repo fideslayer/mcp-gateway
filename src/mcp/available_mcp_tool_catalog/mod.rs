@@ -8,6 +8,7 @@ pub use load_available_mcp_tools_from_generated_catalog::{
 };
 
 #[cfg(test)]
+#[path = "available_mcp_tool_catalog_test_support_tests.rs"]
 pub(crate) mod available_mcp_tool_catalog_test_support;
 #[cfg(test)]
 mod available_mcp_tool_catalog_tests;
