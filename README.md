@@ -14,11 +14,11 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 
 ## Current baseline
 
-- `POST /mcp` — `rmcp` Streamable HTTP transport with MCP tool routing
+- `POST /mcp` — stateless MCP 2026-07-28 Streamable HTTP transport with MCP tool routing
 - `GET /health` — liveness endpoint
 - The OpenAPI-derived catalog is generated during the build from pinned canonical-contract submodules and embedded in the binary; startup never fetches or parses OpenAPI
 - Every supported OpenAPI operation becomes a namespaced MCP tool at build time; mutations remain hidden by default
-- The MCP session is managed by `rmcp` with standard `mcp-session-id` responses
+- The gateway uses the current stateless MCP Streamable HTTP transport: it does not mint, require, or persist `mcp-session-id` values
 - `Authorization: Bearer <user-token>` is required by default for tool calls and is validated at the gateway; the original token is never forwarded downstream
 - Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
 - Registry authorization remains authoritative: customer authentication, tenant/workspace/System authorization, and capability policy must be enforced by the Registry before state-changing operations
@@ -58,7 +58,7 @@ cargo run
 curl http://127.0.0.1:8080/health
 ```
 
-The `/mcp` endpoint uses MCP Streamable HTTP. MCP clients should send `initialize` with `Accept: application/json, text/event-stream`, retain the returned `mcp-session-id`, and send subsequent `tools/list` and `tools/call` requests with that session header and the user's Bearer token.
+The `/mcp` endpoint uses the MCP 2026-07-28 stateless Streamable HTTP transport. Each JSON-RPC request is an independent `POST /mcp` with the user's Bearer token. Responses are JSON or an SSE stream scoped to that request; the gateway does not issue or accept protocol-level sessions.
 
 ### Multi-spec OpenAPI catalog
 
