@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-use super::CatalogTool;
+use crate::mcp::catalog::CatalogTool;
 use rmcp::ErrorData as McpError;
 
 pub(super) fn endpoint(
@@ -33,6 +33,7 @@ pub(super) fn query(arguments: &Map<String, Value>) -> Vec<(String, String)> {
 fn object<'a>(arguments: &'a Map<String, Value>, key: &str) -> Option<&'a Map<String, Value>> {
     arguments.get(key).and_then(Value::as_object)
 }
+
 fn scalar(value: &Value) -> String {
     value.as_str().map_or_else(|| value.to_string(), Into::into)
 }

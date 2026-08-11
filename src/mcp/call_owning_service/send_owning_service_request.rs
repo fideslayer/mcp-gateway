@@ -1,20 +1,23 @@
-mod arguments;
-
 use http::{HeaderMap, request::Parts};
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::Value;
-use tracing::warn;
+
+use crate::mcp::{
+    McpGateway, catalog::CatalogTool,
+    create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
+};
 
 use super::{
-    McpGateway,
-    catalog::CatalogTool,
-    context::DownstreamContext,
-    responses::{failure, success},
+    build_owning_service_request::{endpoint, query},
+    create_service_identity_assertion::ServiceIdentityAssertion,
+    map_owning_service_failure_to_mcp_error::{
+        owning_service_could_not_be_reached, owning_service_rejected_request,
+        signed_service_identity_headers_could_not_be_created,
+    },
 };
-use arguments::{endpoint, query};
 
 impl McpGateway {
-    pub(crate) async fn proxy(
+    pub(crate) async fn call_owning_service(
         &self,
         tool: &CatalogTool,
         arguments: Value,
@@ -26,21 +29,26 @@ impl McpGateway {
             .iter()
             .any(|scope| scope == &self.state.config.required_scope)
         {
-            return Ok(failure("Required scope missing"));
+            return Ok(
+                crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
+                    "Required scope missing",
+                ),
+            );
         }
         if !self.state.config.allow_mutations && !tool.read_only {
-            return Ok(failure("Tool not available"));
+            return Ok(
+                crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
+                    "Tool not available",
+                ),
+            );
         }
-        let context = DownstreamContext::new(
+        let service_identity_headers = ServiceIdentityAssertion::new(
             &self.state.config.downstream_context_secret,
             &principal.subject,
             &principal.workspace_id,
         )
-        .and_then(|context| context.headers())
-        .map_err(|error| {
-            warn!(%error, "downstream context generation failed");
-            McpError::internal_error("Service unavailable", None)
-        })?;
+        .and_then(|assertion| assertion.signed_headers())
+        .map_err(signed_service_identity_headers_could_not_be_created)?;
         let arguments = arguments.as_object().cloned().unwrap_or_default();
         let mut trace_headers = HeaderMap::new();
         crate::telemetry::inject_current_context(&mut trace_headers);
@@ -49,7 +57,7 @@ impl McpGateway {
             .client
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
-            .headers(context)
+            .headers(service_identity_headers)
             .headers(trace_headers)
             .query(&query(&arguments));
         let response = match arguments.get("body") {
@@ -58,17 +66,13 @@ impl McpGateway {
         }
         .send()
         .await
-        .map_err(|error| {
-            warn!(%error, tool = %tool.name, "OpenAPI request failed");
-            McpError::internal_error("Service unavailable", None)
-        })?;
+        .map_err(|error| owning_service_could_not_be_reached(tool, error))?;
         let status = response.status();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);
         if !status.is_success() {
-            warn!(%status, tool = %tool.name, "OpenAPI service returned an error");
-            return Ok(failure("Service request failed"));
+            return Ok(owning_service_rejected_request(tool, status));
         }
-        Ok(success(body))
+        Ok(create_successful_mcp_tool_call_result(body))
     }
 
     fn principal<'a>(&'a self, parts: &'a Parts) -> Result<&'a crate::auth::Principal, McpError> {

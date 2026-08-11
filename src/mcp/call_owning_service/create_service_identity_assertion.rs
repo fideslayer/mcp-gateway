@@ -3,20 +3,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rand::{Rng, distr::Alphanumeric};
 use thiserror::Error;
 
-mod headers;
+pub(super) const VERSION: &str = "v1";
 
-const VERSION: &str = "v1";
-
-pub(crate) struct DownstreamContext {
-    secret: String,
-    subject: String,
-    workspace_id: String,
-    issued_at: u64,
-    nonce: String,
+pub(crate) struct ServiceIdentityAssertion {
+    pub(super) secret: String,
+    pub(super) subject: String,
+    pub(super) workspace_id: String,
+    pub(super) issued_at: u64,
+    pub(super) nonce: String,
 }
 
 #[derive(Debug, Error)]
-pub(crate) enum ContextError {
+pub(crate) enum ServiceIdentityAssertionError {
     #[error("system clock is before the Unix epoch")]
     Clock,
     #[error("invalid downstream context header")]
@@ -25,15 +23,15 @@ pub(crate) enum ContextError {
     SigningKey,
 }
 
-impl DownstreamContext {
+impl ServiceIdentityAssertion {
     pub(crate) fn new(
         secret: &str,
         subject: &str,
         workspace_id: &str,
-    ) -> Result<Self, ContextError> {
+    ) -> Result<Self, ServiceIdentityAssertionError> {
         let issued_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map_err(|_| ContextError::Clock)?
+            .map_err(|_| ServiceIdentityAssertionError::Clock)?
             .as_secs();
         let nonce = rand::rng()
             .sample_iter(Alphanumeric)

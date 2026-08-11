@@ -1,8 +1,8 @@
-use super::context::DownstreamContext;
+use super::create_service_identity_assertion::ServiceIdentityAssertion;
 
 #[test]
-fn signed_context_has_canonical_versioned_headers() {
-    let context = DownstreamContext::with_parts(
+fn creates_canonical_signed_service_identity_headers() {
+    let assertion = ServiceIdentityAssertion::with_parts(
         "test-secret",
         "user_123",
         "workspace_456",
@@ -10,7 +10,7 @@ fn signed_context_has_canonical_versioned_headers() {
         "nonce-abc",
     );
 
-    let headers = context.headers().unwrap();
+    let headers = assertion.signed_headers().unwrap();
 
     assert_eq!(headers["x-fideslayer-context-version"], "v1");
     assert_eq!(headers["x-fideslayer-context-sub"], "user_123");

@@ -1,5 +1,3 @@
-mod support;
-
 use std::{
     future::IntoFuture,
     sync::{Arc, Mutex},
@@ -9,6 +7,7 @@ use axum::{Router, routing::get};
 use http::request::Request;
 use serde_json::json;
 
+use super::call_owning_service_test_support::{capture, config};
 use crate::{
     auth::Principal,
     mcp::{
@@ -16,10 +15,9 @@ use crate::{
         catalog::{ToolCatalog, test_support::read_only_tool},
     },
 };
-use support::{capture, config};
 
 #[tokio::test]
-async fn proxy_forwards_only_signed_downstream_context() {
+async fn sends_only_signed_service_identity_headers_to_owning_service() {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
         .route("/items", get(capture))
@@ -41,7 +39,7 @@ async fn proxy_forwards_only_signed_downstream_context() {
         scopes: vec!["fideslayer:read".into()],
     });
     gateway
-        .proxy(&tool, json!({}), &request.into_parts().0)
+        .call_owning_service(&tool, json!({}), &request.into_parts().0)
         .await
         .unwrap();
     let headers = captured.lock().unwrap().take().unwrap();

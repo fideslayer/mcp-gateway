@@ -1,15 +1,10 @@
+mod call_owning_service;
 pub mod catalog;
-mod context;
-mod responses;
-mod tools;
-mod upstream;
+mod create_mcp_tool_call_result;
+mod handle_mcp_tool_call;
+mod list_available_mcp_tools;
 
-#[cfg(test)]
-mod context_tests;
-#[cfg(test)]
-mod upstream_tests;
-
-pub use tools::McpGateway;
+pub use handle_mcp_tool_call::McpGateway;
 
 #[derive(Clone)]
 pub struct AppState {
