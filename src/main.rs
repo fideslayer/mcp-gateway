@@ -1,7 +1,7 @@
 mod auth;
 mod gateway_configuration;
+mod gateway_observability;
 mod mcp;
-mod telemetry;
 
 use std::sync::Arc;
 
@@ -22,7 +22,8 @@ use tracing::info;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _telemetry = telemetry::init("fideslayer-mcp-gateway")?;
+    let _observability =
+        gateway_observability::initialize_gateway_observability("fideslayer-mcp-gateway")?;
     let config = GatewayConfiguration::load_from_environment()?;
     let bind = config.bind;
     let client = Client::new();
@@ -59,7 +60,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )),
         None => app,
     };
-    let app = app.layer(TraceLayer::new_for_http().make_span_with(telemetry::request_span));
+    let app = app.layer(
+        TraceLayer::new_for_http()
+            .make_span_with(gateway_observability::create_gateway_request_trace_span),
+    );
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");
     axum::serve(listener, app).await?;

@@ -38,7 +38,7 @@ impl McpBearerTokenValidator {
             .filter(|value| value.starts_with("Bearer "))
             .ok_or("missing bearer token")?;
         let mut trace_headers = HeaderMap::new();
-        crate::telemetry::inject_current_context(&mut trace_headers);
+        crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let response = self
             .client
             .post(format!(

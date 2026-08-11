@@ -25,7 +25,7 @@ impl Drop for TelemetryGuard {
 }
 
 /// Builds an inbound server span whose parent is the W3C context sent by the caller.
-pub(crate) fn request_span<B>(request: &Request<B>) -> Span {
+pub(crate) fn create_gateway_request_trace_span<B>(request: &Request<B>) -> Span {
     let span = info_span!(
         "request",
         method = %request.method(),
@@ -44,18 +44,17 @@ pub(crate) fn request_span<B>(request: &Request<B>) -> Span {
 }
 
 /// Adds the current tracing span's W3C context to downstream HTTP headers.
-pub(crate) fn inject_current_context(headers: &mut HeaderMap) {
+pub(crate) fn inject_current_trace_context_headers(headers: &mut HeaderMap) {
     global::get_text_map_propagator(|propagator| {
         propagator.inject_context(&Span::current().context(), &mut HeaderInjector(headers));
     });
 }
 
-/// Initializes structured logs and optional OTLP tracing.
-///
-/// OTLP is enabled only when a standard OTLP endpoint variable is configured.
-/// The service does not depend on Grafana, a collector vendor, or a hosted
-/// backend.
-pub fn init(service_name: &'static str) -> Result<TelemetryGuard, Box<dyn std::error::Error>> {
+/// Initializes structured logs and optional OTLP tracing; OTLP is enabled only by
+/// standard endpoint variables, so this service is independent of collector vendors.
+pub fn initialize_gateway_observability(
+    service_name: &'static str,
+) -> Result<TelemetryGuard, Box<dyn std::error::Error>> {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     let fmt_layer = tracing_subscriber::fmt::layer().with_target(false);
     global::set_text_map_propagator(opentelemetry_sdk::propagation::TraceContextPropagator::new());

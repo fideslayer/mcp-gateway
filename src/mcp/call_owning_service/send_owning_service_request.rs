@@ -51,7 +51,7 @@ impl McpGateway {
         .map_err(signed_service_identity_headers_could_not_be_created)?;
         let arguments = arguments.as_object().cloned().unwrap_or_default();
         let mut trace_headers = HeaderMap::new();
-        crate::telemetry::inject_current_context(&mut trace_headers);
+        crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self
             .state
             .client
