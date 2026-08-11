@@ -5,7 +5,7 @@ mod telemetry;
 
 use std::sync::Arc;
 
-use auth::{Authenticator, middleware as authenticate};
+use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::{Router, middleware, routing::get};
 use config::Config;
 use mcp::{
@@ -27,9 +27,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bind = config.bind;
     let client = Client::new();
     let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&config.service_base_urls)?;
-    let auth = config
-        .require_auth
-        .then(|| Arc::new(Authenticator::from_config(&config, client.clone())));
+    let auth = config.require_auth.then(|| {
+        Arc::new(McpBearerTokenValidator::from_config(
+            &config,
+            client.clone(),
+        ))
+    });
     let state = Arc::new(AppState {
         config,
         client,
@@ -50,7 +53,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nest_service("/mcp", mcp_service)
         .with_state(state.clone());
     let app = match auth {
-        Some(auth) => app.layer(middleware::from_fn_with_state(auth, authenticate)),
+        Some(auth) => app.layer(middleware::from_fn_with_state(
+            auth,
+            authenticate_mcp_request,
+        )),
         None => app,
     };
     let app = app.layer(TraceLayer::new_for_http().make_span_with(telemetry::request_span));

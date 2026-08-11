@@ -1,7 +1,10 @@
-use super::{AuthServicePrincipal, Authenticator};
+use super::{
+    McpBearerTokenValidator,
+    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+};
 
-fn verified_principal() -> AuthServicePrincipal {
-    AuthServicePrincipal {
+fn verified_authentication_service_response() -> AuthenticationServiceVerificationResponse {
+    AuthenticationServiceVerificationResponse {
         user_id: "auth0|ofek".into(),
         workspace_ids: vec!["workspace-main".into()],
         scopes: vec!["fideslayer:read".into()],
@@ -9,15 +12,15 @@ fn verified_principal() -> AuthServicePrincipal {
 }
 
 #[test]
-fn projects_a_verified_member_for_the_requested_workspace() {
+fn creates_authenticated_mcp_principal_for_requested_workspace() {
     let mut headers = http::HeaderMap::new();
     headers.insert(
         "x-fideslayer-workspace-id",
         "workspace-main".parse().unwrap(),
     );
 
-    let principal = Authenticator::principal_from_verified_response(
-        verified_principal(),
+    let principal = McpBearerTokenValidator::authenticated_principal_from_verification_response(
+        verified_authentication_service_response(),
         &headers,
         "fideslayer:read",
     )
@@ -28,15 +31,15 @@ fn projects_a_verified_member_for_the_requested_workspace() {
 }
 
 #[test]
-fn rejects_workspace_not_granted_by_auth_service() {
+fn rejects_workspace_not_granted_by_authentication_service() {
     let mut headers = http::HeaderMap::new();
     headers.insert(
         "x-fideslayer-workspace-id",
         "other-workspace".parse().unwrap(),
     );
 
-    let error = Authenticator::principal_from_verified_response(
-        verified_principal(),
+    let error = McpBearerTokenValidator::authenticated_principal_from_verification_response(
+        verified_authentication_service_response(),
         &headers,
         "fideslayer:read",
     )

@@ -3,10 +3,21 @@ use reqwest::Client;
 
 use crate::config::Config;
 
-use super::types::AuthServicePrincipal;
-pub use super::types::{Authenticator, Principal};
+use super::{
+    AuthenticatedMcpPrincipal,
+    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+};
 
-impl Authenticator {
+#[derive(Clone)]
+pub struct McpBearerTokenValidator {
+    pub(super) auth_service_url: String,
+    pub(super) auth_service_api_key: String,
+    pub(super) required_scope: String,
+    pub(super) metadata_url: String,
+    pub(super) client: Client,
+}
+
+impl McpBearerTokenValidator {
     pub fn from_config(config: &Config, client: Client) -> Self {
         Self {
             auth_service_url: config.auth_service_url.clone(),
@@ -17,7 +28,10 @@ impl Authenticator {
         }
     }
 
-    pub async fn validate(&self, headers: &http::HeaderMap) -> Result<Principal, &'static str> {
+    pub async fn validate_mcp_bearer_token(
+        &self,
+        headers: &http::HeaderMap,
+    ) -> Result<AuthenticatedMcpPrincipal, &'static str> {
         let authorization = headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
@@ -40,18 +54,22 @@ impl Authenticator {
         if !response.status().is_success() {
             return Err("token rejected");
         }
-        let principal = response
-            .json::<AuthServicePrincipal>()
+        let verified_principal = response
+            .json::<AuthenticationServiceVerificationResponse>()
             .await
             .map_err(|_| "authentication service unavailable")?;
-        Self::principal_from_verified_response(principal, headers, &self.required_scope)
+        Self::authenticated_principal_from_verification_response(
+            verified_principal,
+            headers,
+            &self.required_scope,
+        )
     }
 
-    pub(super) fn principal_from_verified_response(
-        verified: AuthServicePrincipal,
+    pub(super) fn authenticated_principal_from_verification_response(
+        verified: AuthenticationServiceVerificationResponse,
         headers: &http::HeaderMap,
         required_scope: &str,
-    ) -> Result<Principal, &'static str> {
+    ) -> Result<AuthenticatedMcpPrincipal, &'static str> {
         if verified.user_id.trim().is_empty() {
             return Err("token subject missing");
         }
@@ -66,7 +84,7 @@ impl Authenticator {
         if !verified.workspace_ids.iter().any(|id| id == workspace_id) {
             return Err("workspace access denied");
         }
-        Ok(Principal {
+        Ok(AuthenticatedMcpPrincipal {
             subject: verified.user_id,
             workspace_id: workspace_id.to_owned(),
             scopes: verified.scopes,
@@ -80,6 +98,3 @@ fn is_safe_id(value: &str) -> bool {
             byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'@')
         })
 }
-
-#[cfg(test)]
-mod validator_tests;

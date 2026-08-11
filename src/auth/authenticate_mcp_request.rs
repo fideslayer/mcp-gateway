@@ -8,24 +8,30 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use super::Authenticator;
+use super::McpBearerTokenValidator;
 
-pub async fn middleware(
-    State(auth): State<Arc<Authenticator>>,
+pub async fn authenticate_mcp_request(
+    State(token_validator): State<Arc<McpBearerTokenValidator>>,
     mut request: Request<Body>,
     next: Next,
 ) -> Response {
     if request.uri().path() != "/mcp" {
         return next.run(request).await;
     }
-    match auth.validate(request.headers()).await {
+    match token_validator
+        .validate_mcp_bearer_token(request.headers())
+        .await
+    {
         Ok(principal) => {
             request.extensions_mut().insert(principal);
             next.run(request).await
         }
         Err(message) => {
             let mut headers = HeaderMap::new();
-            let challenge = format!("Bearer resource_metadata=\"{}\"", auth.metadata_url);
+            let challenge = format!(
+                "Bearer resource_metadata=\"{}\"",
+                token_validator.metadata_url
+            );
             if let Ok(value) = HeaderValue::from_str(&challenge) {
                 headers.insert("www-authenticate", value);
             }

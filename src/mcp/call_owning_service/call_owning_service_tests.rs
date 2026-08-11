@@ -9,7 +9,7 @@ use serde_json::json;
 
 use super::call_owning_service_test_support::{capture, config};
 use crate::{
-    auth::Principal,
+    auth::AuthenticatedMcpPrincipal,
     mcp::{
         AppState, McpGateway,
         available_mcp_tool_catalog::{
@@ -36,7 +36,7 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
         catalog: AvailableMcpToolCatalog::default(),
     }));
     let mut request = Request::new(());
-    request.extensions_mut().insert(Principal {
+    request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
         workspace_id: "workspace_456".into(),
         scopes: vec!["fideslayer:read".into()],

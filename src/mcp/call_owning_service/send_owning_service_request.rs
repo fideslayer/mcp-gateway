@@ -23,7 +23,7 @@ impl McpGateway {
         arguments: Value,
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {
-        let principal = self.principal(parts)?;
+        let principal = self.authenticated_mcp_principal(parts)?;
         if !principal
             .scopes
             .iter()
@@ -75,10 +75,13 @@ impl McpGateway {
         Ok(create_successful_mcp_tool_call_result(body))
     }
 
-    fn principal<'a>(&'a self, parts: &'a Parts) -> Result<&'a crate::auth::Principal, McpError> {
+    fn authenticated_mcp_principal<'a>(
+        &'a self,
+        parts: &'a Parts,
+    ) -> Result<&'a crate::auth::AuthenticatedMcpPrincipal, McpError> {
         parts
             .extensions
-            .get::<crate::auth::Principal>()
+            .get::<crate::auth::AuthenticatedMcpPrincipal>()
             .ok_or_else(|| McpError::internal_error("Authentication context missing", None))
     }
 }
