@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use axum::{extract::State, http::HeaderMap};
 use serde_json::json;
 
-use crate::config::Config;
+use crate::gateway_configuration::GatewayConfiguration;
 
 pub(super) async fn capture(
     State(captured): State<Arc<Mutex<Option<HeaderMap>>>>,
@@ -13,8 +13,8 @@ pub(super) async fn capture(
     axum::Json(json!({"result": {}}))
 }
 
-pub(super) fn config() -> Config {
-    Config {
+pub(super) fn config() -> GatewayConfiguration {
+    GatewayConfiguration {
         bind: "127.0.0.1:8080".parse().unwrap(),
         require_auth: true,
         allow_mutations: false,

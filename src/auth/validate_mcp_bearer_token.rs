@@ -1,7 +1,7 @@
 use http::HeaderMap;
 use reqwest::Client;
 
-use crate::config::Config;
+use crate::gateway_configuration::GatewayConfiguration;
 
 use super::{
     AuthenticatedMcpPrincipal,
@@ -18,7 +18,7 @@ pub struct McpBearerTokenValidator {
 }
 
 impl McpBearerTokenValidator {
-    pub fn from_config(config: &Config, client: Client) -> Self {
+    pub fn from_config(config: &GatewayConfiguration, client: Client) -> Self {
         Self {
             auth_service_url: config.auth_service_url.clone(),
             auth_service_api_key: config.auth_service_api_key.clone(),

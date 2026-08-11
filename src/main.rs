@@ -1,5 +1,5 @@
 mod auth;
-mod config;
+mod gateway_configuration;
 mod mcp;
 mod telemetry;
 
@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::{Router, middleware, routing::get};
-use config::Config;
+use gateway_configuration::GatewayConfiguration;
 use mcp::{
     AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog, health,
     protected_resource_metadata,
@@ -23,7 +23,7 @@ use tracing::info;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _telemetry = telemetry::init("fideslayer-mcp-gateway")?;
-    let config = Config::from_env()?;
+    let config = GatewayConfiguration::load_from_environment()?;
     let bind = config.bind;
     let client = Client::new();
     let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&config.service_base_urls)?;

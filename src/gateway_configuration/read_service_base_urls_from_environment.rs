@@ -1,16 +1,17 @@
 use std::collections::BTreeMap;
 
-use super::ConfigError;
+use super::GatewayConfigurationError;
 
 pub(super) fn service_base_urls(
     registry_url: &str,
-) -> Result<BTreeMap<String, String>, ConfigError> {
+) -> Result<BTreeMap<String, String>, GatewayConfigurationError> {
     let raw = std::env::var("MCP_OPENAPI_BASE_URLS")
         .unwrap_or_else(|_| format!(r#"{{"registry":"{registry_url}"}}"#));
-    let services: BTreeMap<String, String> = serde_json::from_str(&raw)
-        .map_err(|error| ConfigError::Invalid("MCP_OPENAPI_BASE_URLS", error.to_string()))?;
+    let services: BTreeMap<String, String> = serde_json::from_str(&raw).map_err(|error| {
+        GatewayConfigurationError::Invalid("MCP_OPENAPI_BASE_URLS", error.to_string())
+    })?;
     if services.is_empty() || services.iter().any(|(id, url)| invalid(id, url)) {
-        return Err(ConfigError::Invalid(
+        return Err(GatewayConfigurationError::Invalid(
             "MCP_OPENAPI_BASE_URLS",
             "must map valid service IDs to non-empty base URLs".into(),
         ));

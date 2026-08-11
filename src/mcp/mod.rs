@@ -8,7 +8,7 @@ pub use handle_mcp_tool_call::McpGateway;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub config: crate::config::Config,
+    pub config: crate::gateway_configuration::GatewayConfiguration,
     pub client: reqwest::Client,
     pub catalog: available_mcp_tool_catalog::AvailableMcpToolCatalog,
 }

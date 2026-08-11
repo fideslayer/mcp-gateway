@@ -1,0 +1,33 @@
+use std::{collections::BTreeMap, net::SocketAddr};
+
+use thiserror::Error;
+
+mod load_gateway_configuration_from_environment;
+mod read_gateway_configuration_environment;
+mod read_service_base_urls_from_environment;
+mod validate_gateway_configuration_security_policy;
+
+#[derive(Clone)]
+pub struct GatewayConfiguration {
+    pub bind: SocketAddr,
+    pub require_auth: bool,
+    pub allow_mutations: bool,
+    pub downstream_api_key: String,
+    pub downstream_context_secret: String,
+    pub auth_service_url: String,
+    pub auth_service_api_key: String,
+    pub authorization_server: String,
+    pub required_scope: String,
+    pub resource_uri: String,
+    pub resource_metadata_url: String,
+    pub service_base_urls: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Error)]
+pub enum GatewayConfigurationError {
+    #[error("invalid {0}: {1}")]
+    Invalid(&'static str, String),
+}
+
+#[cfg(test)]
+mod gateway_configuration_tests;

@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use super::Config;
+use super::GatewayConfiguration;
 
 #[test]
 fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resource_uri() {
-    let config = Config {
+    let config = GatewayConfiguration {
         bind: "127.0.0.1:8080".parse().unwrap(),
         require_auth: true,
         allow_mutations: false,
@@ -27,7 +27,7 @@ fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resou
 
 #[test]
 fn config_preserves_auth_service_policy() {
-    let config = Config {
+    let config = GatewayConfiguration {
         bind: "127.0.0.1:8080".parse().unwrap(),
         require_auth: true,
         allow_mutations: false,
