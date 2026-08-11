@@ -3,7 +3,7 @@ use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::Value;
 
 use crate::mcp::{
-    McpGateway, catalog::CatalogTool,
+    McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
 
@@ -19,7 +19,7 @@ use super::{
 impl McpGateway {
     pub(crate) async fn call_owning_service(
         &self,
-        tool: &CatalogTool,
+        tool: &AvailableMcpTool,
         arguments: Value,
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {

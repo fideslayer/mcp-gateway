@@ -2,7 +2,8 @@ use rmcp::ErrorData as McpError;
 use tracing::warn;
 
 use crate::mcp::{
-    catalog::CatalogTool, create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
+    available_mcp_tool_catalog::AvailableMcpTool,
+    create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
 };
 
 use super::create_service_identity_assertion::ServiceIdentityAssertionError;
@@ -15,7 +16,7 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
 }
 
 pub(crate) fn owning_service_could_not_be_reached(
-    tool: &CatalogTool,
+    tool: &AvailableMcpTool,
     error: reqwest::Error,
 ) -> McpError {
     warn!(%error, tool = %tool.name, "owning service could not be reached");
@@ -23,7 +24,7 @@ pub(crate) fn owning_service_could_not_be_reached(
 }
 
 pub(crate) fn owning_service_rejected_request(
-    tool: &CatalogTool,
+    tool: &AvailableMcpTool,
     status: reqwest::StatusCode,
 ) -> rmcp::model::CallToolResult {
     warn!(%status, tool = %tool.name, "owning service rejected request");

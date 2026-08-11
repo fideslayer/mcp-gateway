@@ -1,5 +1,5 @@
+pub mod available_mcp_tool_catalog;
 mod call_owning_service;
-pub mod catalog;
 mod create_mcp_tool_call_result;
 mod handle_mcp_tool_call;
 mod list_available_mcp_tools;
@@ -10,7 +10,7 @@ pub use handle_mcp_tool_call::McpGateway;
 pub struct AppState {
     pub config: crate::config::Config,
     pub client: reqwest::Client,
-    pub catalog: catalog::ToolCatalog,
+    pub catalog: available_mcp_tool_catalog::AvailableMcpToolCatalog,
 }
 
 use std::sync::Arc;

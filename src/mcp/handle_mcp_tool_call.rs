@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use super::{
     AppState,
-    catalog::CatalogTool,
+    available_mcp_tool_catalog::AvailableMcpTool,
     list_available_mcp_tools::{find_available_mcp_tool, list_available_mcp_tools},
 };
 
@@ -27,7 +27,7 @@ impl McpGateway {
         Self { state }
     }
 
-    fn requested_available_mcp_tool(&self, name: &str) -> Result<&CatalogTool, McpError> {
+    fn requested_available_mcp_tool(&self, name: &str) -> Result<&AvailableMcpTool, McpError> {
         find_available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
             .ok_or_else(McpError::method_not_found::<rmcp::model::CallToolRequestMethod>)
     }
@@ -51,7 +51,7 @@ impl ServerHandler for McpGateway {
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
         find_available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
-            .map(CatalogTool::tool)
+            .map(AvailableMcpTool::tool)
     }
 
     async fn call_tool(

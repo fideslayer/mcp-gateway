@@ -2,12 +2,12 @@ use rmcp::model::JsonObject;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
-pub(super) struct Catalog {
-    pub tools: Vec<Tool>,
+pub(super) struct GeneratedMcpToolCatalog {
+    pub tools: Vec<GeneratedMcpTool>,
 }
 
 #[derive(Deserialize)]
-pub(super) struct Tool {
+pub(super) struct GeneratedMcpTool {
     pub name: String,
     pub service_id: String,
     pub description: String,

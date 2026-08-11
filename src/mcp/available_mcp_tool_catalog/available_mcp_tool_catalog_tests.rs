@@ -1,19 +1,21 @@
 use std::collections::BTreeMap;
 
+use super::AvailableMcpToolCatalog;
+
 #[test]
-fn canonical_contract_without_mcp_extensions_embeds_its_read_only_operations() {
-    let catalog = super::ToolCatalog::from_generated(&BTreeMap::from([(
+fn loads_read_only_and_mutating_tools_from_generated_mcp_tool_catalog() {
+    let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
         "registry".to_string(),
         "http://registry.test".to_string(),
     )]))
     .unwrap();
     let read_only_names = catalog
-        .list(false)
+        .list_available_tools(false)
         .into_iter()
         .map(|tool| tool.name)
         .collect::<Vec<_>>();
     let all_names = catalog
-        .list(true)
+        .list_available_tools(true)
         .into_iter()
         .map(|tool| tool.name)
         .collect::<Vec<_>>();

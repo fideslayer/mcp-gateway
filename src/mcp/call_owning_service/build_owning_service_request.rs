@@ -1,10 +1,10 @@
 use serde_json::{Map, Value};
 
-use crate::mcp::catalog::CatalogTool;
+use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 use rmcp::ErrorData as McpError;
 
 pub(super) fn endpoint(
-    tool: &CatalogTool,
+    tool: &AvailableMcpTool,
     arguments: &Map<String, Value>,
 ) -> Result<String, McpError> {
     let mut path = tool.path.clone();

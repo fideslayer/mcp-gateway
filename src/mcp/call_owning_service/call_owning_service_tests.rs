@@ -12,7 +12,10 @@ use crate::{
     auth::Principal,
     mcp::{
         AppState, McpGateway,
-        catalog::{ToolCatalog, test_support::read_only_tool},
+        available_mcp_tool_catalog::{
+            AvailableMcpToolCatalog,
+            available_mcp_tool_catalog_test_support::read_only_available_mcp_tool,
+        },
     },
 };
 
@@ -26,11 +29,11 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
     let address = listener.local_addr().unwrap();
     tokio::spawn(axum::serve(listener, app).into_future());
     let url = format!("http://{address}");
-    let tool = read_only_tool(url);
+    let tool = read_only_available_mcp_tool(url);
     let gateway = McpGateway::new(Arc::new(AppState {
         config: config(),
         client: reqwest::Client::new(),
-        catalog: ToolCatalog::default(),
+        catalog: AvailableMcpToolCatalog::default(),
     }));
     let mut request = Request::new(());
     request.extensions_mut().insert(Principal {

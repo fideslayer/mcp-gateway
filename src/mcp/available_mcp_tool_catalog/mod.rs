@@ -1,0 +1,13 @@
+mod generated_mcp_tool_catalog_load_error;
+mod generated_mcp_tool_catalog_schema;
+mod load_available_mcp_tools_from_generated_catalog;
+
+pub use generated_mcp_tool_catalog_load_error::GeneratedMcpToolCatalogLoadError;
+pub use load_available_mcp_tools_from_generated_catalog::{
+    AvailableMcpTool, AvailableMcpToolCatalog,
+};
+
+#[cfg(test)]
+pub(crate) mod available_mcp_tool_catalog_test_support;
+#[cfg(test)]
+mod available_mcp_tool_catalog_tests;
