@@ -27,7 +27,21 @@ fn creates_authenticated_mcp_principal_for_requested_workspace() {
     .expect("verified workspace member");
 
     assert_eq!(principal.subject, "auth0|ofek");
-    assert_eq!(principal.workspace_id, "workspace-main");
+    assert_eq!(principal.workspace_id.as_deref(), Some("workspace-main"));
+}
+
+#[test]
+fn creates_workspace_discovery_principal_without_a_workspace_header() {
+    let principal = McpBearerTokenValidator::authenticated_principal_from_verification_response(
+        verified_authentication_service_response(),
+        &http::HeaderMap::new(),
+        "fideslayer:read",
+    )
+    .expect("authenticated discovery request");
+
+    assert_eq!(principal.subject, "auth0|ofek");
+    assert_eq!(principal.workspace_id, None);
+    assert_eq!(principal.workspace_ids, ["workspace-main"]);
 }
 
 #[test]

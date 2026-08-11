@@ -38,7 +38,8 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
     let mut request = Request::new(());
     request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
-        workspace_id: "workspace_456".into(),
+        workspace_id: Some("workspace_456".into()),
+        workspace_ids: vec!["workspace_456".into()],
         scopes: vec!["fideslayer:read".into()],
     });
     gateway

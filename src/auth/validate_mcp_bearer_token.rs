@@ -79,14 +79,14 @@ impl McpBearerTokenValidator {
         let workspace_id = headers
             .get("x-fideslayer-workspace-id")
             .and_then(|value| value.to_str().ok())
-            .filter(|value| is_safe_id(value))
-            .ok_or("workspace selection required")?;
-        if !verified.workspace_ids.iter().any(|id| id == workspace_id) {
+            .filter(|value| is_safe_id(value));
+        if workspace_id.is_some_and(|id| !verified.workspace_ids.iter().any(|value| value == id)) {
             return Err("workspace access denied");
         }
         Ok(AuthenticatedMcpPrincipal {
             subject: verified.user_id,
-            workspace_id: workspace_id.to_owned(),
+            workspace_id: workspace_id.map(str::to_owned),
+            workspace_ids: verified.workspace_ids,
             scopes: verified.scopes,
         })
     }
