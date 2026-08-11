@@ -1,6 +1,6 @@
 mod arguments;
 
-use http::request::Parts;
+use http::{HeaderMap, request::Parts};
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::Value;
 use tracing::warn;
@@ -42,12 +42,15 @@ impl McpGateway {
             McpError::internal_error("Service unavailable", None)
         })?;
         let arguments = arguments.as_object().cloned().unwrap_or_default();
+        let mut trace_headers = HeaderMap::new();
+        crate::telemetry::inject_current_context(&mut trace_headers);
         let request = self
             .state
             .client
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
             .headers(context)
+            .headers(trace_headers)
             .query(&query(&arguments));
         let response = match arguments.get("body") {
             Some(body) => request.json(body),

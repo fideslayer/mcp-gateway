@@ -45,12 +45,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             get(protected_resource_metadata),
         )
         .nest_service("/mcp", mcp_service)
-        .layer(TraceLayer::new_for_http())
         .with_state(state.clone());
     let app = match auth {
         Some(auth) => app.layer(middleware::from_fn_with_state(auth, authenticate)),
         None => app,
     };
+    let app = app.layer(TraceLayer::new_for_http().make_span_with(telemetry::request_span));
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");
     axum::serve(listener, app).await?;
