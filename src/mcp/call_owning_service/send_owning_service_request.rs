@@ -24,6 +24,12 @@ impl McpGateway {
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {
         let principal = self.authenticated_mcp_principal(parts)?;
+        let workspace_id = principal.workspace_id.as_deref().ok_or_else(|| {
+            McpError::invalid_params(
+                "Workspace selection required; call fideslayer_list_workspaces and send x-fideslayer-workspace-id on subsequent tool calls",
+                None,
+            )
+        })?;
         if !principal
             .scopes
             .iter()
@@ -45,7 +51,7 @@ impl McpGateway {
         let service_identity_headers = ServiceIdentityAssertion::new(
             &self.state.config.downstream_context_secret,
             &principal.subject,
-            &principal.workspace_id,
+            workspace_id,
         )
         .and_then(|assertion| assertion.signed_headers())
         .map_err(signed_service_identity_headers_could_not_be_created)?;
@@ -75,7 +81,7 @@ impl McpGateway {
         Ok(create_successful_mcp_tool_call_result(body))
     }
 
-    fn authenticated_mcp_principal<'a>(
+    pub(crate) fn authenticated_mcp_principal<'a>(
         &'a self,
         parts: &'a Parts,
     ) -> Result<&'a crate::auth::AuthenticatedMcpPrincipal, McpError> {

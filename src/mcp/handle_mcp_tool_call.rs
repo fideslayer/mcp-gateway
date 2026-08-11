@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::{
     AppState,
     available_mcp_tool_catalog::AvailableMcpTool,
+    custom_tools::{list_workspaces_service, list_workspaces_tool},
     list_available_mcp_tools::{find_available_mcp_tool, list_available_mcp_tools},
 };
 
@@ -43,15 +44,22 @@ impl ServerHandler for McpGateway {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
+        let mut tools =
+            list_available_mcp_tools(&self.state.catalog, self.state.config.allow_mutations);
+        tools.push(list_workspaces_tool::tool());
         Ok(ListToolsResult {
-            tools: list_available_mcp_tools(&self.state.catalog, self.state.config.allow_mutations),
+            tools,
             ..Default::default()
         })
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
-        find_available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
-            .map(AvailableMcpTool::tool)
+        if name == list_workspaces_tool::NAME {
+            Some(list_workspaces_tool::tool())
+        } else {
+            find_available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
+                .map(AvailableMcpTool::tool)
+        }
     }
 
     async fn call_tool(
@@ -59,11 +67,15 @@ impl ServerHandler for McpGateway {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
-        let tool = self.requested_available_mcp_tool(&request.name)?.clone();
         let parts = context
             .extensions
             .get::<Parts>()
             .ok_or_else(|| McpError::internal_error("HTTP request context missing", None))?;
+        if request.name == list_workspaces_tool::NAME {
+            let principal = self.authenticated_mcp_principal(parts)?;
+            return Ok(list_workspaces_service::call(principal).into());
+        }
+        let tool = self.requested_available_mcp_tool(&request.name)?.clone();
         self.call_owning_service(
             &tool,
             Value::Object(request.arguments.unwrap_or_default()),

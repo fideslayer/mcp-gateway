@@ -1,6 +1,7 @@
 pub mod available_mcp_tool_catalog;
 mod call_owning_service;
 mod create_mcp_tool_call_result;
+mod custom_tools;
 mod handle_mcp_tool_call;
 mod list_available_mcp_tools;
 
