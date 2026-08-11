@@ -5,6 +5,7 @@ mod map_owning_service_failure_to_mcp_error;
 mod send_owning_service_request;
 
 #[cfg(test)]
+#[path = "call_owning_service_test_support_tests.rs"]
 mod call_owning_service_test_support;
 #[cfg(test)]
 mod call_owning_service_tests;
