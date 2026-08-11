@@ -9,23 +9,14 @@ use rmcp::{
     },
     service::RequestContext,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use super::{
     AppState,
     available_mcp_tool_catalog::AvailableMcpTool,
+    custom_tools::list_workspaces_tool,
     list_available_mcp_tools::{find_available_mcp_tool, list_available_mcp_tools},
 };
-
-const LIST_WORKSPACES_TOOL: &str = "fideslayer_list_workspaces";
-
-fn list_workspaces_tool() -> Tool {
-    Tool::new(
-        LIST_WORKSPACES_TOOL,
-        "List workspace IDs authorized for this user. Send the selected ID as x-fideslayer-workspace-id on subsequent tool calls.",
-        Arc::new(Map::new()),
-    )
-}
 
 #[derive(Clone)]
 pub struct McpGateway {
@@ -55,7 +46,7 @@ impl ServerHandler for McpGateway {
     ) -> Result<ListToolsResult, McpError> {
         let mut tools =
             list_available_mcp_tools(&self.state.catalog, self.state.config.allow_mutations);
-        tools.push(list_workspaces_tool());
+        tools.push(list_workspaces_tool::tool());
         Ok(ListToolsResult {
             tools,
             ..Default::default()
@@ -63,8 +54,8 @@ impl ServerHandler for McpGateway {
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
-        if name == LIST_WORKSPACES_TOOL {
-            Some(list_workspaces_tool())
+        if name == list_workspaces_tool::NAME {
+            Some(list_workspaces_tool::tool())
         } else {
             find_available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
                 .map(AvailableMcpTool::tool)
@@ -80,7 +71,7 @@ impl ServerHandler for McpGateway {
             .extensions
             .get::<Parts>()
             .ok_or_else(|| McpError::internal_error("HTTP request context missing", None))?;
-        if request.name == LIST_WORKSPACES_TOOL {
+        if request.name == list_workspaces_tool::NAME {
             let principal = self.authenticated_mcp_principal(parts)?;
             return Ok(
                 crate::mcp::create_mcp_tool_call_result::create_successful_mcp_tool_call_result(
