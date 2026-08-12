@@ -62,7 +62,11 @@ async fn capture_mutation(scopes: Vec<&str>) -> Arc<Mutex<Option<http::HeaderMap
         scopes: scopes.into_iter().map(Into::into).collect(),
     });
     gateway
-        .call_owning_service(&tool, json!({"body": {}}), &request.into_parts().0)
+        .call_owning_service(
+            &tool,
+            json!({ "workspace_id": "workspace_456", "body": {} }),
+            &request.into_parts().0,
+        )
         .await
         .unwrap();
     captured

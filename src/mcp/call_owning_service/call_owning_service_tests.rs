@@ -42,7 +42,11 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
         scopes: vec!["fideslayer:read".into()],
     });
     gateway
-        .call_owning_service(&tool, json!({}), &request.into_parts().0)
+        .call_owning_service(
+            &tool,
+            json!({ "workspace_id": "workspace_456" }),
+            &request.into_parts().0,
+        )
         .await
         .unwrap();
     let headers = captured.lock().unwrap().take().unwrap();

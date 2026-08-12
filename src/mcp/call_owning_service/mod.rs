@@ -3,6 +3,7 @@ mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
 mod map_owning_service_failure_to_mcp_error;
 mod require_write_scope;
+mod selected_workspace;
 mod send_owning_service_request;
 
 #[cfg(test)]

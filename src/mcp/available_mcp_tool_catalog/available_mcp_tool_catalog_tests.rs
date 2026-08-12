@@ -23,11 +23,22 @@ fn loads_read_only_and_mutating_tools_from_generated_mcp_tool_catalog() {
     assert!(
         read_only_names
             .iter()
-            .any(|name| name == "registry__get_api_flows")
+            .any(|name| name == "registry__get_api_v1_flows")
     );
     assert!(
         all_names
             .iter()
-            .any(|name| name == "registry__post_api_flows")
+            .any(|name| name == "registry__post_api_v1_flows")
+    );
+    let systems = catalog
+        .list_available_tools(false)
+        .into_iter()
+        .find(|tool| tool.name == "registry__get_api_v1_systems")
+        .expect("list systems tool generated from the Registry contract");
+    assert!(systems.input_schema["properties"]["workspace_id"].is_object());
+    assert!(
+        systems.input_schema["required"]
+            .as_array()
+            .is_some_and(|values| values.contains(&serde_json::json!("workspace_id")))
     );
 }
