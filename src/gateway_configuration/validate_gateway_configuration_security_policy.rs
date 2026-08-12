@@ -9,6 +9,7 @@ pub(super) fn validate(
     auth_service_url: &str,
     authorization_server: &str,
     resource_uri: &str,
+    allow_loopback_http_resource: bool,
 ) -> Result<(), GatewayConfigurationError> {
     if allow_mutations && !require_auth {
         return Err(GatewayConfigurationError::Invalid(
@@ -30,12 +31,24 @@ pub(super) fn validate(
             "must use HTTP or HTTPS".into(),
         ));
     }
+    if require_auth && !authorization_server.starts_with("https://") {
+        return Err(GatewayConfigurationError::Invalid(
+            "MCP_AUTHORIZATION_SERVER",
+            "public authorization endpoints must use HTTPS".into(),
+        ));
+    }
+    let loopback_resource = resource_uri.starts_with("http://127.0.0.1/")
+        || resource_uri.starts_with("http://127.0.0.1:")
+        || resource_uri.starts_with("http://localhost/")
+        || resource_uri.starts_with("http://localhost:");
     if require_auth
-        && (!authorization_server.starts_with("https://") || !resource_uri.starts_with("https://"))
+        && !resource_uri.starts_with("https://")
+        && !(allow_loopback_http_resource && loopback_resource)
     {
         return Err(GatewayConfigurationError::Invalid(
-            "MCP_AUTHORIZATION_SERVER/MCP_RESOURCE_URI",
-            "public authorization endpoints must use HTTPS".into(),
+            "MCP_RESOURCE_URI",
+            "must use HTTPS unless MCP_ALLOW_LOOPBACK_HTTP_RESOURCE=true and targets loopback"
+                .into(),
         ));
     }
     Ok(())
