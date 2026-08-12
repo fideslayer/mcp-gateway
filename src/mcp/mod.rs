@@ -27,6 +27,9 @@ pub async fn protected_resource_metadata(State(state): State<Arc<AppState>>) -> 
     Json(json!({
         "resource": state.config.resource_uri,
         "authorization_servers": [state.config.authorization_server],
-        "scopes_supported": [state.config.required_scope],
+        "scopes_supported": [
+            state.config.required_scope,
+            state.config.write_scope,
+        ],
     }))
 }

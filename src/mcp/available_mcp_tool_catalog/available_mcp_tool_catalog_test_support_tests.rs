@@ -16,3 +16,14 @@ pub(crate) fn read_only_available_mcp_tool(base_url: String) -> AvailableMcpTool
         tool: Tool::new("test__read", "test fixture", Arc::new(Map::new())),
     }
 }
+
+pub(crate) fn mutating_available_mcp_tool(base_url: String) -> AvailableMcpTool {
+    AvailableMcpTool {
+        name: "test__write".into(),
+        method: Method::POST,
+        path: "/items".into(),
+        base_url,
+        read_only: false,
+        tool: Tool::new("test__write", "test fixture", Arc::new(Map::new())),
+    }
+}

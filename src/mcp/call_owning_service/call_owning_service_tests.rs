@@ -28,8 +28,7 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(axum::serve(listener, app).into_future());
-    let url = format!("http://{address}");
-    let tool = read_only_available_mcp_tool(url);
+    let tool = read_only_available_mcp_tool(format!("http://{address}"));
     let gateway = McpGateway::new(Arc::new(AppState {
         config: config(),
         client: reqwest::Client::new(),
