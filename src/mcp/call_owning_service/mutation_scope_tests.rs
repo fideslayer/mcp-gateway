@@ -1,0 +1,69 @@
+use std::{
+    future::IntoFuture,
+    sync::{Arc, Mutex},
+};
+
+use axum::{Router, routing::post};
+use http::request::Request;
+use serde_json::json;
+
+use super::{
+    super::{
+        AppState, McpGateway,
+        available_mcp_tool_catalog::{
+            AvailableMcpToolCatalog,
+            available_mcp_tool_catalog_test_support::mutating_available_mcp_tool,
+        },
+    },
+    call_owning_service_test_support::{capture, config},
+};
+use crate::auth::AuthenticatedMcpPrincipal;
+
+#[tokio::test]
+async fn allows_mutations_with_the_separate_write_scope() {
+    assert_mutation_forwarded(vec!["fideslayer:read", "fideslayer:write"]).await;
+}
+
+#[tokio::test]
+async fn denies_mutations_without_the_separate_write_scope() {
+    assert_mutation_blocked(vec!["fideslayer:read"]).await;
+}
+
+async fn assert_mutation_forwarded(scopes: Vec<&str>) {
+    let captured = capture_mutation(scopes).await;
+    assert!(captured.lock().unwrap().is_some());
+}
+
+async fn assert_mutation_blocked(scopes: Vec<&str>) {
+    let captured = capture_mutation(scopes).await;
+    assert!(captured.lock().unwrap().is_none());
+}
+
+async fn capture_mutation(scopes: Vec<&str>) -> Arc<Mutex<Option<http::HeaderMap>>> {
+    let captured = Arc::new(Mutex::new(None));
+    let app = Router::new()
+        .route("/items", post(capture))
+        .with_state(Arc::clone(&captured));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let tool = mutating_available_mcp_tool(format!("http://{}", listener.local_addr().unwrap()));
+    tokio::spawn(axum::serve(listener, app).into_future());
+    let mut config = config();
+    config.allow_mutations = true;
+    let gateway = McpGateway::new(Arc::new(AppState {
+        config,
+        client: reqwest::Client::new(),
+        catalog: AvailableMcpToolCatalog::default(),
+    }));
+    let mut request = Request::new(());
+    request.extensions_mut().insert(AuthenticatedMcpPrincipal {
+        subject: "user_123".into(),
+        workspace_id: Some("workspace_456".into()),
+        workspace_ids: vec!["workspace_456".into()],
+        scopes: scopes.into_iter().map(Into::into).collect(),
+    });
+    gateway
+        .call_owning_service(&tool, json!({"body": {}}), &request.into_parts().0)
+        .await
+        .unwrap();
+    captured
+}

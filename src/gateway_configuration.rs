@@ -18,6 +18,7 @@ pub struct GatewayConfiguration {
     pub auth_service_api_key: String,
     pub authorization_server: String,
     pub required_scope: String,
+    pub write_scope: String,
     pub resource_uri: String,
     pub resource_metadata_url: String,
     pub service_base_urls: BTreeMap<String, String>,

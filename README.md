@@ -50,7 +50,8 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_AUTHORIZATION_SERVER` | — | HTTPS OAuth authorization-server URL advertised in protected-resource metadata |
 | `MCP_RESOURCE_URI` | `https://mcp.fideslayer.com` | Canonical public MCP resource URI; local Compose may explicitly use a loopback URI |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
-| `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Required scope projected by Auth Service |
+| `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
+| `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
 
 ## Run and verify
 
@@ -92,8 +93,9 @@ inside a different submodule. Do not copy contract files into this repository.
 Every supported operation is exposed under the stable namespaced tool name
 `<service-id>__<operation-id>`, preventing collisions between independent APIs.
 The generated input uses separate `path`, `query`, and `body` objects, which
-are sent to the configured REST operation. Runtime mutation policy still
-filters non-read-only operations unless `MCP_ALLOW_MUTATIONS=true`.
+are sent to the configured REST operation. Runtime mutation policy filters
+non-read-only operations unless `MCP_ALLOW_MUTATIONS=true`; enabled mutations
+also require `MCP_WRITE_SCOPE`.
 
 The gateway uses [`rmcp`](https://crates.io/crates/rmcp)'s Streamable HTTP
 transport and dynamic `ServerHandler`; it does not hand-roll JSON-RPC or MCP
@@ -122,6 +124,7 @@ The gateway is fail-closed by default and now requires:
 
 - Auth Service validation of external Bearer tokens for the configured audience; the gateway does not fetch JWKS or verify Auth0 tokens.
 - Exact authenticated subject, authorized workspace selection, and `fideslayer:read` scope projection from Auth Service.
+- An additional `fideslayer:write` scope for every mutation, even when mutation exposure is enabled.
 - HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
 - Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Registry.
 - A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.

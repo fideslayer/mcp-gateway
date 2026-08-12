@@ -39,6 +39,8 @@ impl GatewayConfiguration {
         )?;
         let required_scope =
             std::env::var("MCP_REQUIRED_SCOPE").unwrap_or_else(|_| "fideslayer:read".into());
+        let write_scope =
+            std::env::var("MCP_WRITE_SCOPE").unwrap_or_else(|_| "fideslayer:write".into());
         let allow_loopback_http_resource = read_gateway_configuration_environment::parse_bool(
             "MCP_ALLOW_LOOPBACK_HTTP_RESOURCE",
             false,
@@ -73,6 +75,7 @@ impl GatewayConfiguration {
             auth_service_api_key,
             authorization_server,
             required_scope,
+            write_scope,
             resource_uri,
             resource_metadata_url,
             service_base_urls,

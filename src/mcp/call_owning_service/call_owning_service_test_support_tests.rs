@@ -24,6 +24,7 @@ pub(super) fn config() -> GatewayConfiguration {
         auth_service_api_key: "auth-service-key".into(),
         authorization_server: "https://issuer.example/".into(),
         required_scope: "fideslayer:read".into(),
+        write_scope: "fideslayer:write".into(),
         resource_uri: "https://mcp.example".into(),
         resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
         service_base_urls: std::collections::BTreeMap::new(),
