@@ -1,6 +1,48 @@
 use std::collections::BTreeMap;
 
-use super::GatewayConfiguration;
+use super::{GatewayConfiguration, validate_gateway_configuration_security_policy};
+
+#[test]
+fn validation_allows_loopback_http_resource_only_when_explicitly_enabled() {
+    let result = validate_gateway_configuration_security_policy::validate(
+        "0.0.0.0:8080".parse().unwrap(),
+        true,
+        false,
+        "http://auth-service:8788",
+        "https://issuer.example/",
+        "http://127.0.0.1:8080/mcp",
+        true,
+    );
+    assert!(result.is_ok());
+}
+
+#[test]
+fn validation_rejects_loopback_http_resource_without_explicit_opt_in() {
+    let result = validate_gateway_configuration_security_policy::validate(
+        "0.0.0.0:8080".parse().unwrap(),
+        true,
+        false,
+        "http://auth-service:8788",
+        "https://issuer.example/",
+        "http://127.0.0.1:8080/mcp",
+        false,
+    );
+    assert!(result.is_err());
+}
+
+#[test]
+fn validation_rejects_non_loopback_http_resource_even_when_opted_in() {
+    let result = validate_gateway_configuration_security_policy::validate(
+        "0.0.0.0:8080".parse().unwrap(),
+        true,
+        false,
+        "http://auth-service:8788",
+        "https://issuer.example/",
+        "http://mcp.example/mcp",
+        true,
+    );
+    assert!(result.is_err());
+}
 
 #[test]
 fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resource_uri() {

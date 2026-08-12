@@ -39,6 +39,10 @@ impl GatewayConfiguration {
         )?;
         let required_scope =
             std::env::var("MCP_REQUIRED_SCOPE").unwrap_or_else(|_| "fideslayer:read".into());
+        let allow_loopback_http_resource = read_gateway_configuration_environment::parse_bool(
+            "MCP_ALLOW_LOOPBACK_HTTP_RESOURCE",
+            false,
+        )?;
         let resource_uri = std::env::var("MCP_RESOURCE_URI")
             .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
         let resource_metadata_url =
@@ -57,6 +61,7 @@ impl GatewayConfiguration {
             &auth_service_url,
             &authorization_server,
             &resource_uri,
+            allow_loopback_http_resource,
         )?;
         Ok(Self {
             bind,
