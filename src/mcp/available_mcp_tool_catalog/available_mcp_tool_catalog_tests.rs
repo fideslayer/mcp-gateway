@@ -10,12 +10,12 @@ fn loads_read_only_and_mutating_tools_from_generated_mcp_tool_catalog() {
     )]))
     .unwrap();
     let read_only_names = catalog
-        .list_available_tools(false, false)
+        .list_available_tools(false)
         .into_iter()
         .map(|tool| tool.name)
         .collect::<Vec<_>>();
     let all_names = catalog
-        .list_available_tools(true, true)
+        .list_available_tools(true)
         .into_iter()
         .map(|tool| tool.name)
         .collect::<Vec<_>>();
@@ -40,7 +40,7 @@ fn hides_mutating_tools_when_principal_lacks_effective_write_capability() {
     )]))
     .unwrap();
     let names = catalog
-        .list_available_tools(true, false)
+        .list_available_tools(false)
         .into_iter()
         .map(|tool| tool.name)
         .collect::<Vec<_>>();

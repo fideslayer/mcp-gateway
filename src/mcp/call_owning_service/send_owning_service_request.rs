@@ -26,12 +26,9 @@ impl McpGateway {
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {
         let principal = self.authenticated_mcp_principal(parts)?;
-        let workspace_id = principal.workspace_id.as_deref().ok_or_else(|| {
-            McpError::invalid_params(
-                "Workspace selection required; call fideslayer_list_workspaces and send x-fideslayer-workspace-id on subsequent tool calls",
-                None,
-            )
-        })?;
+        let mut arguments = arguments.as_object().cloned().unwrap_or_default();
+        let workspace_id = selected_workspace_id(&arguments, principal)?;
+        arguments.remove("workspace_id");
         if !principal
             .scopes
             .iter()
@@ -43,16 +40,6 @@ impl McpGateway {
                 ),
             );
         }
-        if let Some(result) = selected_workspace_id(tool, principal) {
-            return Ok(result);
-        }
-        if !self.state.config.allow_mutations && !tool.read_only {
-            return Ok(
-                crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
-                    "Tool not available",
-                ),
-            );
-        }
         if let Some(result) =
             missing_write_eligibility(tool, principal, &self.state.config.write_scope)
         {
@@ -61,11 +48,10 @@ impl McpGateway {
         let service_identity_headers = ServiceIdentityAssertion::new(
             &self.state.config.downstream_context_secret,
             &principal.subject,
-            workspace_id,
+            &workspace_id,
         )
         .and_then(|assertion| assertion.signed_headers())
         .map_err(signed_service_identity_headers_could_not_be_created)?;
-        let arguments = arguments.as_object().cloned().unwrap_or_default();
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self

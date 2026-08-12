@@ -44,11 +44,7 @@ impl ServerHandler for McpGateway {
             context.extensions.get::<Parts>(),
             &self.state.config.write_scope,
         );
-        let mut tools = list_available_mcp_tools(
-            &self.state.catalog,
-            self.state.config.allow_mutations,
-            can_write,
-        );
+        let mut tools = list_available_mcp_tools(&self.state.catalog, can_write);
         tools.push(list_workspaces_tool::tool());
         Ok(ListToolsResult {
             tools,
@@ -60,7 +56,7 @@ impl ServerHandler for McpGateway {
         if name == list_workspaces_tool::NAME {
             Some(list_workspaces_tool::tool())
         } else {
-            available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
+            available_mcp_tool(&self.state.catalog, name)
         }
     }
 
@@ -80,13 +76,8 @@ impl ServerHandler for McpGateway {
         let can_write = self
             .authenticated_mcp_principal(parts)?
             .can_write(&self.state.config.write_scope);
-        let tool = requested_available_mcp_tool(
-            &self.state.catalog,
-            &request.name,
-            self.state.config.allow_mutations,
-            can_write,
-        )?
-        .clone();
+        let tool =
+            requested_available_mcp_tool(&self.state.catalog, &request.name, can_write)?.clone();
         self.call_owning_service(
             &tool,
             Value::Object(request.arguments.unwrap_or_default()),
