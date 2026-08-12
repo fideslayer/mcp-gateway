@@ -11,7 +11,6 @@ mod validate_gateway_configuration_security_policy;
 pub struct GatewayConfiguration {
     pub bind: SocketAddr,
     pub require_auth: bool,
-    pub allow_mutations: bool,
     pub downstream_api_key: String,
     pub downstream_context_secret: String,
     pub auth_service_url: String,

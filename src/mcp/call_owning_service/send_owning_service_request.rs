@@ -40,13 +40,6 @@ impl McpGateway {
                 ),
             );
         }
-        if !self.state.config.allow_mutations && !tool.read_only {
-            return Ok(
-                crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
-                    "Tool not available",
-                ),
-            );
-        }
         if let Some(result) = missing_write_scope(tool, principal, &self.state.config.write_scope) {
             return Ok(result);
         }

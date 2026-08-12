@@ -19,8 +19,6 @@ impl GatewayConfiguration {
             .to_owned();
         let require_auth =
             read_gateway_configuration_environment::parse_bool("MCP_REQUIRE_AUTH", true)?;
-        let allow_mutations =
-            read_gateway_configuration_environment::parse_bool("MCP_ALLOW_MUTATIONS", false)?;
         let downstream_api_key =
             read_gateway_configuration_environment::required("MCP_DOWNSTREAM_API_KEY")?;
         let downstream_context_secret =
@@ -59,7 +57,6 @@ impl GatewayConfiguration {
         validate_gateway_configuration_security_policy::validate(
             bind,
             require_auth,
-            allow_mutations,
             &auth_service_url,
             &authorization_server,
             &resource_uri,
@@ -68,7 +65,6 @@ impl GatewayConfiguration {
         Ok(Self {
             bind,
             require_auth,
-            allow_mutations,
             downstream_api_key,
             downstream_context_secret,
             auth_service_url,

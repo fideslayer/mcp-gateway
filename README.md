@@ -17,10 +17,10 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 - `POST /mcp` — stateless MCP 2026-07-28 Streamable HTTP transport with MCP tool routing
 - `GET /health` — liveness endpoint
 - The OpenAPI-derived catalog is generated during the build from pinned canonical-contract submodules and embedded in the binary; startup never fetches or parses OpenAPI
-- Every supported OpenAPI operation becomes a namespaced MCP tool at build time; mutations remain hidden by default
+- Every supported OpenAPI operation becomes a namespaced MCP tool at build time
 - The gateway uses the current stateless MCP Streamable HTTP transport: it does not mint, require, or persist `mcp-session-id` values
 - `Authorization: Bearer <user-token>` is required by default for tool calls and is validated at the gateway; the original token is never forwarded downstream
-- Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
+- Mutations require the `fideslayer:write` scope in addition to the required read scope
 - Registry authorization remains authoritative: customer authentication, tenant/workspace/System authorization, and capability policy must be enforced by the Registry before state-changing operations
 - The gateway must preserve the shared Registry MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
 
@@ -42,7 +42,6 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `REGISTRY_URL` | `http://127.0.0.1:8787` | Registry base URL |
 | `MCP_OPENAPI_BASE_URLS` | `{"registry":REGISTRY_URL}` | JSON object mapping embedded service IDs to their runtime base URLs |
 | `MCP_REQUIRE_AUTH` | `true` | Require a Bearer token for tool calls |
-| `MCP_ALLOW_MUTATIONS` | `false` | Reserved for authenticated mutation rollout |
 | `MCP_DOWNSTREAM_API_KEY` | — | Internal Registry key |
 | `MCP_DOWNSTREAM_CONTEXT_SECRET` | — | HMAC key for signed downstream context assertions |
 | `AUTH_SERVICE_URL` | — | Trusted internal Auth Service base URL |
@@ -93,9 +92,7 @@ inside a different submodule. Do not copy contract files into this repository.
 Every supported operation is exposed under the stable namespaced tool name
 `<service-id>__<operation-id>`, preventing collisions between independent APIs.
 The generated input uses separate `path`, `query`, and `body` objects, which
-are sent to the configured REST operation. Runtime mutation policy filters
-non-read-only operations unless `MCP_ALLOW_MUTATIONS=true`; enabled mutations
-also require `MCP_WRITE_SCOPE`.
+are sent to the configured REST operation. Mutations require `MCP_WRITE_SCOPE`.
 
 The gateway uses [`rmcp`](https://crates.io/crates/rmcp)'s Streamable HTTP
 transport and dynamic `ServerHandler`; it does not hand-roll JSON-RPC or MCP
@@ -124,12 +121,12 @@ The gateway is fail-closed by default and now requires:
 
 - Auth Service validation of external Bearer tokens for the configured audience; the gateway does not fetch JWKS or verify Auth0 tokens.
 - Exact authenticated subject, authorized workspace selection, and `fideslayer:read` scope projection from Auth Service.
-- An additional `fideslayer:write` scope for every mutation, even when mutation exposure is enabled.
+- An additional `fideslayer:write` scope for every mutation.
 - HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
 - Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Registry.
 - A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.
 - No unsigned principal headers or customer's original `Authorization` header forwarded downstream.
-- Read-only OpenAPI operations only; mutations remain disabled by default.
+- Read-only OpenAPI operations require `fideslayer:read`; mutations also require `fideslayer:write`.
 
 The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, reject replayed nonces, and enforce final workspace/System ABAC. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
 

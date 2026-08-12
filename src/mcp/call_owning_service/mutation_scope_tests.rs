@@ -47,10 +47,8 @@ async fn capture_mutation(scopes: Vec<&str>) -> Arc<Mutex<Option<http::HeaderMap
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let tool = mutating_available_mcp_tool(format!("http://{}", listener.local_addr().unwrap()));
     tokio::spawn(axum::serve(listener, app).into_future());
-    let mut config = config();
-    config.allow_mutations = true;
     let gateway = McpGateway::new(Arc::new(AppState {
-        config,
+        config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),
     }));

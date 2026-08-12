@@ -5,18 +5,11 @@ use super::GatewayConfigurationError;
 pub(super) fn validate(
     bind: SocketAddr,
     require_auth: bool,
-    allow_mutations: bool,
     auth_service_url: &str,
     authorization_server: &str,
     resource_uri: &str,
     allow_loopback_http_resource: bool,
 ) -> Result<(), GatewayConfigurationError> {
-    if allow_mutations && !require_auth {
-        return Err(GatewayConfigurationError::Invalid(
-            "MCP_ALLOW_MUTATIONS",
-            "mutations require MCP_REQUIRE_AUTH=true".into(),
-        ));
-    }
     if !require_auth && !bind.ip().is_loopback() {
         return Err(GatewayConfigurationError::Invalid(
             "MCP_REQUIRE_AUTH",
