@@ -76,21 +76,11 @@ impl AvailableMcpToolCatalog {
         Ok(catalog)
     }
 
-    pub fn find_available_tool(
-        &self,
-        name: &str,
-        allow_mutations: bool,
-    ) -> Option<&AvailableMcpTool> {
-        self.0
-            .get(name)
-            .filter(|tool| allow_mutations || tool.read_only)
+    pub fn find_available_tool(&self, name: &str) -> Option<&AvailableMcpTool> {
+        self.0.get(name)
     }
 
-    pub fn list_available_tools(&self, allow_mutations: bool) -> Vec<Tool> {
-        self.0
-            .values()
-            .filter(|tool| allow_mutations || tool.read_only)
-            .map(AvailableMcpTool::tool)
-            .collect()
+    pub fn list_available_tools(&self) -> Vec<Tool> {
+        self.0.values().map(AvailableMcpTool::tool).collect()
     }
 }

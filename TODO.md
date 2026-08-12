@@ -153,7 +153,6 @@ The gateway is **not yet production-safe** until the remaining trust-boundary an
 - [ ] Add audit events with actor, workspace, System, tool, target, and decision.
 - [ ] Add negative tests for unauthorized, cross-tenant, duplicate, and replayed mutations.
 - [ ] Run a staged internal rollout before enabling any customer mutation.
-- [ ] Keep `MCP_ALLOW_MUTATIONS=false` until all gates pass.
 
 ## Definition of done
 

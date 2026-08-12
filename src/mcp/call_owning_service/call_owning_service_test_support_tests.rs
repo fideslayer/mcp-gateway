@@ -17,7 +17,6 @@ pub(super) fn config() -> GatewayConfiguration {
     GatewayConfiguration {
         bind: "127.0.0.1:8080".parse().unwrap(),
         require_auth: true,
-        allow_mutations: false,
         downstream_api_key: "internal-test-key".into(),
         downstream_context_secret: "context-signing-secret".into(),
         auth_service_url: "http://auth-service:8788".into(),

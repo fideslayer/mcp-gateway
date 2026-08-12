@@ -29,7 +29,7 @@ impl McpGateway {
     }
 
     fn requested_available_mcp_tool(&self, name: &str) -> Result<&AvailableMcpTool, McpError> {
-        find_available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
+        find_available_mcp_tool(&self.state.catalog, name)
             .ok_or_else(McpError::method_not_found::<rmcp::model::CallToolRequestMethod>)
     }
 }
@@ -44,8 +44,7 @@ impl ServerHandler for McpGateway {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
-        let mut tools =
-            list_available_mcp_tools(&self.state.catalog, self.state.config.allow_mutations);
+        let mut tools = list_available_mcp_tools(&self.state.catalog);
         tools.push(list_workspaces_tool::tool());
         Ok(ListToolsResult {
             tools,
@@ -57,8 +56,7 @@ impl ServerHandler for McpGateway {
         if name == list_workspaces_tool::NAME {
             Some(list_workspaces_tool::tool())
         } else {
-            find_available_mcp_tool(&self.state.catalog, name, self.state.config.allow_mutations)
-                .map(AvailableMcpTool::tool)
+            find_available_mcp_tool(&self.state.catalog, name).map(AvailableMcpTool::tool)
         }
     }
 

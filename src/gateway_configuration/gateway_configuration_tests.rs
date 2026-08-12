@@ -7,7 +7,6 @@ fn validation_allows_loopback_http_resource_only_when_explicitly_enabled() {
     let result = validate_gateway_configuration_security_policy::validate(
         "0.0.0.0:8080".parse().unwrap(),
         true,
-        false,
         "http://auth-service:8788",
         "https://issuer.example/",
         "http://127.0.0.1:8080/mcp",
@@ -21,7 +20,6 @@ fn validation_rejects_loopback_http_resource_without_explicit_opt_in() {
     let result = validate_gateway_configuration_security_policy::validate(
         "0.0.0.0:8080".parse().unwrap(),
         true,
-        false,
         "http://auth-service:8788",
         "https://issuer.example/",
         "http://127.0.0.1:8080/mcp",
@@ -35,7 +33,6 @@ fn validation_rejects_non_loopback_http_resource_even_when_opted_in() {
     let result = validate_gateway_configuration_security_policy::validate(
         "0.0.0.0:8080".parse().unwrap(),
         true,
-        false,
         "http://auth-service:8788",
         "https://issuer.example/",
         "http://mcp.example/mcp",
@@ -49,7 +46,6 @@ fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resou
     let config = GatewayConfiguration {
         bind: "127.0.0.1:8080".parse().unwrap(),
         require_auth: true,
-        allow_mutations: false,
         downstream_api_key: "internal-test-key".into(),
         downstream_context_secret: "context-signing-secret".into(),
         auth_service_url: "http://auth-service:8788".into(),
@@ -73,7 +69,6 @@ fn config_preserves_auth_service_policy() {
     let config = GatewayConfiguration {
         bind: "127.0.0.1:8080".parse().unwrap(),
         require_auth: true,
-        allow_mutations: false,
         downstream_api_key: "internal-test-key".into(),
         downstream_context_secret: "context-signing-secret".into(),
         auth_service_url: "http://auth-service:8788".into(),
@@ -86,5 +81,4 @@ fn config_preserves_auth_service_policy() {
         service_base_urls: BTreeMap::new(),
     };
     assert!(config.require_auth);
-    assert!(!config.allow_mutations);
 }
