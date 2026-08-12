@@ -40,6 +40,7 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
         workspace_id: Some("workspace_456".into()),
         workspace_ids: vec!["workspace_456".into()],
         scopes: vec!["fideslayer:read".into()],
+        effective_capabilities: vec![],
     });
     gateway
         .call_owning_service(

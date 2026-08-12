@@ -8,11 +8,11 @@ use crate::{
     },
 };
 
-pub(super) fn missing_write_scope(
+pub(super) fn missing_write_eligibility(
     tool: &AvailableMcpTool,
     principal: &AuthenticatedMcpPrincipal,
     write_scope: &str,
 ) -> Option<CallToolResult> {
-    (!tool.read_only && !principal.scopes.iter().any(|scope| scope == write_scope))
-        .then(|| create_failed_mcp_tool_call_result("Required write scope missing"))
+    (!tool.read_only && !principal.can_write(write_scope))
+        .then(|| create_failed_mcp_tool_call_result("Effective write capability missing"))
 }

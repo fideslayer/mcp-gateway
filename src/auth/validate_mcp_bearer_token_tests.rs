@@ -8,6 +8,9 @@ fn verified_authentication_service_response() -> AuthenticationServiceVerificati
         user_id: "auth0|ofek".into(),
         workspace_ids: vec!["workspace-main".into()],
         scopes: vec!["fideslayer:read".into()],
+        _requested_capabilities: vec![],
+        effective_capabilities: vec![],
+        _can_request_write: false,
     }
 }
 

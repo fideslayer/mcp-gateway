@@ -21,25 +21,37 @@ use crate::auth::AuthenticatedMcpPrincipal;
 
 #[tokio::test]
 async fn allows_mutations_with_the_separate_write_scope() {
-    assert_mutation_forwarded(vec!["fideslayer:read", "fideslayer:write"]).await;
+    assert_mutation_forwarded(
+        vec!["fideslayer:read", "fideslayer:write"],
+        vec!["read", "write"],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn denies_mutations_without_an_effective_write_capability() {
+    assert_mutation_blocked(vec!["fideslayer:read", "fideslayer:write"], vec!["read"]).await;
 }
 
 #[tokio::test]
 async fn denies_mutations_without_the_separate_write_scope() {
-    assert_mutation_blocked(vec!["fideslayer:read"]).await;
+    assert_mutation_blocked(vec!["fideslayer:read"], vec!["read", "write"]).await;
 }
 
-async fn assert_mutation_forwarded(scopes: Vec<&str>) {
-    let captured = capture_mutation(scopes).await;
+async fn assert_mutation_forwarded(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {
+    let captured = capture_mutation(scopes, effective_capabilities).await;
     assert!(captured.lock().unwrap().is_some());
 }
 
-async fn assert_mutation_blocked(scopes: Vec<&str>) {
-    let captured = capture_mutation(scopes).await;
+async fn assert_mutation_blocked(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {
+    let captured = capture_mutation(scopes, effective_capabilities).await;
     assert!(captured.lock().unwrap().is_none());
 }
 
-async fn capture_mutation(scopes: Vec<&str>) -> Arc<Mutex<Option<http::HeaderMap>>> {
+async fn capture_mutation(
+    scopes: Vec<&str>,
+    effective_capabilities: Vec<&str>,
+) -> Arc<Mutex<Option<http::HeaderMap>>> {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
         .route("/items", post(capture))
@@ -58,6 +70,7 @@ async fn capture_mutation(scopes: Vec<&str>) -> Arc<Mutex<Option<http::HeaderMap
         workspace_id: Some("workspace_456".into()),
         workspace_ids: vec!["workspace_456".into()],
         scopes: scopes.into_iter().map(Into::into).collect(),
+        effective_capabilities: effective_capabilities.into_iter().map(Into::into).collect(),
     });
     gateway
         .call_owning_service(

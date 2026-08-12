@@ -64,37 +64,4 @@ impl McpBearerTokenValidator {
             &self.required_scope,
         )
     }
-
-    pub(super) fn authenticated_principal_from_verification_response(
-        verified: AuthenticationServiceVerificationResponse,
-        headers: &http::HeaderMap,
-        required_scope: &str,
-    ) -> Result<AuthenticatedMcpPrincipal, &'static str> {
-        if verified.user_id.trim().is_empty() {
-            return Err("token subject missing");
-        }
-        if !verified.scopes.iter().any(|scope| scope == required_scope) {
-            return Err("required scope missing");
-        }
-        let workspace_id = headers
-            .get("x-fideslayer-workspace-id")
-            .and_then(|value| value.to_str().ok())
-            .filter(|value| is_safe_id(value));
-        if workspace_id.is_some_and(|id| !verified.workspace_ids.iter().any(|value| value == id)) {
-            return Err("workspace access denied");
-        }
-        Ok(AuthenticatedMcpPrincipal {
-            subject: verified.user_id,
-            workspace_id: workspace_id.map(str::to_owned),
-            workspace_ids: verified.workspace_ids,
-            scopes: verified.scopes,
-        })
-    }
-}
-
-fn is_safe_id(value: &str) -> bool {
-    !value.is_empty()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'@')
-        })
 }
