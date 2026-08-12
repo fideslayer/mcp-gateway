@@ -45,7 +45,9 @@ impl AvailableMcpToolCatalog {
             let tool = Tool::new(
                 generated_tool.name.clone(),
                 generated_tool.description,
-                std::sync::Arc::new(generated_tool.input_schema),
+                std::sync::Arc::new(super::add_workspace_selection::with_workspace_selection(
+                    generated_tool.input_schema,
+                )),
             )
             .with_annotations(
                 rmcp::model::ToolAnnotations::new().read_only(generated_tool.read_only),

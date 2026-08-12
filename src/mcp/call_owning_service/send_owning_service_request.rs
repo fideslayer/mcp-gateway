@@ -15,6 +15,7 @@ use super::{
         signed_service_identity_headers_could_not_be_created,
     },
     require_write_scope::missing_write_scope,
+    selected_workspace::selected_workspace_id,
 };
 
 impl McpGateway {
@@ -25,12 +26,9 @@ impl McpGateway {
         parts: &Parts,
     ) -> Result<CallToolResult, McpError> {
         let principal = self.authenticated_mcp_principal(parts)?;
-        let workspace_id = principal.workspace_id.as_deref().ok_or_else(|| {
-            McpError::invalid_params(
-                "Workspace selection required; call fideslayer_list_workspaces and send x-fideslayer-workspace-id on subsequent tool calls",
-                None,
-            )
-        })?;
+        let mut arguments = arguments.as_object().cloned().unwrap_or_default();
+        let workspace_id = selected_workspace_id(&arguments, principal)?;
+        arguments.remove("workspace_id");
         if !principal
             .scopes
             .iter()
@@ -55,11 +53,10 @@ impl McpGateway {
         let service_identity_headers = ServiceIdentityAssertion::new(
             &self.state.config.downstream_context_secret,
             &principal.subject,
-            workspace_id,
+            &workspace_id,
         )
         .and_then(|assertion| assertion.signed_headers())
         .map_err(signed_service_identity_headers_could_not_be_created)?;
-        let arguments = arguments.as_object().cloned().unwrap_or_default();
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self
