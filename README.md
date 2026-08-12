@@ -111,7 +111,7 @@ cargo install linecheck --version 1.2.0 --locked
 ./scripts/install-hooks.sh
 ```
 
-The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. CI runs the same check.
+The hook runs formatting, locked `cargo nextest` tests, Clippy with warnings denied, and `linecheck --config linecheck.yml`; it rejects any checked-in Rust file over 100 lines. CI runs the same checks. Install the test runner with `cargo install --locked cargo-nextest` if needed.
 
 Because contract submodules can be private, hosted CI needs read access to every
 referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions secret
