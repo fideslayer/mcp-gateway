@@ -13,9 +13,10 @@ use serde_json::Value;
 
 use super::{
     AppState,
-    available_mcp_tool_catalog::AvailableMcpTool,
+    can_principal_write::can_principal_write,
     custom_tools::{list_workspaces_service, list_workspaces_tool},
-    list_available_mcp_tools::{find_available_mcp_tool, list_available_mcp_tools},
+    list_available_mcp_tools::list_available_mcp_tools,
+    select_available_mcp_tool::{available_mcp_tool, requested_available_mcp_tool},
 };
 
 #[derive(Clone)]
@@ -27,11 +28,6 @@ impl McpGateway {
     pub fn new(state: Arc<AppState>) -> Self {
         Self { state }
     }
-
-    fn requested_available_mcp_tool(&self, name: &str) -> Result<&AvailableMcpTool, McpError> {
-        find_available_mcp_tool(&self.state.catalog, name)
-            .ok_or_else(McpError::method_not_found::<rmcp::model::CallToolRequestMethod>)
-    }
 }
 
 impl ServerHandler for McpGateway {
@@ -42,9 +38,13 @@ impl ServerHandler for McpGateway {
     async fn list_tools(
         &self,
         _: Option<PaginatedRequestParams>,
-        _: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
-        let mut tools = list_available_mcp_tools(&self.state.catalog);
+        let can_write = can_principal_write(
+            context.extensions.get::<Parts>(),
+            &self.state.config.write_scope,
+        );
+        let mut tools = list_available_mcp_tools(&self.state.catalog, can_write);
         tools.push(list_workspaces_tool::tool());
         Ok(ListToolsResult {
             tools,
@@ -56,7 +56,7 @@ impl ServerHandler for McpGateway {
         if name == list_workspaces_tool::NAME {
             Some(list_workspaces_tool::tool())
         } else {
-            find_available_mcp_tool(&self.state.catalog, name).map(AvailableMcpTool::tool)
+            available_mcp_tool(&self.state.catalog, name)
         }
     }
 
@@ -73,7 +73,11 @@ impl ServerHandler for McpGateway {
             let principal = self.authenticated_mcp_principal(parts)?;
             return Ok(list_workspaces_service::call(principal).into());
         }
-        let tool = self.requested_available_mcp_tool(&request.name)?.clone();
+        let can_write = self
+            .authenticated_mcp_principal(parts)?
+            .can_write(&self.state.config.write_scope);
+        let tool =
+            requested_available_mcp_tool(&self.state.catalog, &request.name, can_write)?.clone();
         self.call_owning_service(
             &tool,
             Value::Object(request.arguments.unwrap_or_default()),

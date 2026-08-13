@@ -14,7 +14,7 @@ use super::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
     },
-    require_write_scope::missing_write_scope,
+    require_write_scope::missing_write_eligibility,
     selected_workspace::selected_workspace_id,
 };
 
@@ -40,7 +40,9 @@ impl McpGateway {
                 ),
             );
         }
-        if let Some(result) = missing_write_scope(tool, principal, &self.state.config.write_scope) {
+        if let Some(result) =
+            missing_write_eligibility(tool, principal, &self.state.config.write_scope)
+        {
             return Ok(result);
         }
         let service_identity_headers = ServiceIdentityAssertion::new(

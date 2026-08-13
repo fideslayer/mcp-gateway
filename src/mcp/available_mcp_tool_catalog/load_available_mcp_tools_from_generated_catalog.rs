@@ -4,7 +4,8 @@ use reqwest::Method;
 use rmcp::model::Tool;
 
 use super::{
-    GeneratedMcpToolCatalogLoadError, generated_mcp_tool_catalog_schema::GeneratedMcpToolCatalog,
+    GeneratedMcpToolCatalogLoadError, add_workspace_selection::with_workspace_selection,
+    generated_mcp_tool_catalog_schema::GeneratedMcpToolCatalog,
 };
 
 #[derive(Clone, Debug)]
@@ -45,9 +46,7 @@ impl AvailableMcpToolCatalog {
             let tool = Tool::new(
                 generated_tool.name.clone(),
                 generated_tool.description,
-                std::sync::Arc::new(super::add_workspace_selection::with_workspace_selection(
-                    generated_tool.input_schema,
-                )),
+                std::sync::Arc::new(with_workspace_selection(generated_tool.input_schema)),
             )
             .with_annotations(
                 rmcp::model::ToolAnnotations::new().read_only(generated_tool.read_only),
@@ -76,11 +75,15 @@ impl AvailableMcpToolCatalog {
         Ok(catalog)
     }
 
-    pub fn find_available_tool(&self, name: &str) -> Option<&AvailableMcpTool> {
-        self.0.get(name)
+    pub fn find_available_tool(&self, can_write: bool, name: &str) -> Option<&AvailableMcpTool> {
+        self.0.get(name).filter(|tool| tool.read_only || can_write)
     }
 
-    pub fn list_available_tools(&self) -> Vec<Tool> {
-        self.0.values().map(AvailableMcpTool::tool).collect()
+    pub fn list_available_tools(&self, can_write: bool) -> Vec<Tool> {
+        self.0
+            .values()
+            .filter(|tool| tool.read_only || can_write)
+            .map(AvailableMcpTool::tool)
+            .collect()
     }
 }
