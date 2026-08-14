@@ -19,9 +19,9 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 - The OpenAPI-derived catalog is generated during the build from pinned canonical-contract submodules and embedded in the binary; startup never fetches or parses OpenAPI
 - Every supported OpenAPI operation becomes a namespaced MCP tool at build time; mutations remain hidden by default
 - The gateway uses the current stateless MCP Streamable HTTP transport: it does not mint, require, or persist `mcp-session-id` values
-- `Authorization: Bearer <user-token>` is required by default for tool calls and is validated at the gateway; the original token is never forwarded downstream
-- Mutations are disabled by default (`MCP_ALLOW_MUTATIONS=false`)
-- Registry authorization remains authoritative: customer authentication, tenant/workspace/System authorization, and capability policy must be enforced by the Registry before state-changing operations
+- `Authorization: Bearer *** is required by default for tool calls; Auth Service validates the user token and projects trusted subject, workspace, scope, and capability context
+- Mutation tools are visible only to principals with both `fideslayer:write` and Auth Service's effective `write` capability
+- Registry authorization remains authoritative: tenant/workspace/System authorization and capability policy must be enforced by the Registry before state-changing operations; the gateway never forwards the original user token downstream.
 - The gateway must preserve the shared Registry MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
 
 The internal FidesLayer agent and a customer's personal agent are different client roles, not different Registry contracts. The system has three distinct agent layers:
@@ -41,8 +41,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_GATEWAY_BIND` | `127.0.0.1:8080` | Listen address |
 | `REGISTRY_URL` | `http://127.0.0.1:8787` | Registry base URL |
 | `MCP_OPENAPI_BASE_URLS` | `{"registry":REGISTRY_URL}` | JSON object mapping embedded service IDs to their runtime base URLs |
-| `MCP_REQUIRE_AUTH` | `true` | Require a Bearer token for tool calls |
-| `MCP_ALLOW_MUTATIONS` | `false` | Enables mutation exposure only for principals with effective `write` capability |
+| `MCP_REQUIRE_AUTH` | `true` | Require an Auth0-issued Bearer token for tool calls; Auth Service validates it |
 | `MCP_DOWNSTREAM_API_KEY` | — | Internal Registry key |
 | `MCP_DOWNSTREAM_CONTEXT_SECRET` | — | HMAC key for signed downstream context assertions |
 | `AUTH_SERVICE_URL` | — | Trusted internal Auth Service base URL |
@@ -93,11 +92,12 @@ inside a different submodule. Do not copy contract files into this repository.
 Every supported operation is exposed under the stable namespaced tool name
 `<service-id>__<operation-id>`, preventing collisions between independent APIs.
 The generated input uses separate `path`, `query`, and `body` objects, which
-are sent to the configured REST operation. Runtime mutation policy filters
-non-read-only operations unless `MCP_ALLOW_MUTATIONS=true`. Even then, a
-principal must have both `MCP_WRITE_SCOPE` and Auth Service's effective `write`
-capability. The gateway never treats requested capability or `can_request_write`
-as write authorization. Auth Service responses that predate capability fields
+are sent to the configured REST operation. Non-read-only operations are visible
+and callable only when the authenticated principal has both `MCP_WRITE_SCOPE`
+and the effective `write` capability projected by Auth Service. There is no
+global mutation allowlist environment variable. The gateway never treats
+requested capability or `can_request_write` as write authorization. Auth Service
+responses that predate capability fields
 remain read-only, so mutations fail closed during a rolling deployment.
 
 The gateway uses [`rmcp`](https://crates.io/crates/rmcp)'s Streamable HTTP
@@ -128,7 +128,7 @@ The gateway is fail-closed by default and now requires:
 - Auth Service validation of external Bearer tokens for the configured audience; the gateway does not fetch JWKS or verify Auth0 tokens.
 - Exact authenticated subject, authorized workspace selection, and `fideslayer:read` scope projection from Auth Service.
 - `MCP_WRITE_SCOPE` plus Auth Service's effective `write` capability for every
-  mutation, even when mutation exposure is enabled.
+  mutation.
 - HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
 - Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Registry.
 - A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.
@@ -147,16 +147,35 @@ Both client classes use the same company-owned Registry MCP contract:
 
 ```mermaid
 flowchart LR
-  Custom[User Custom Agent<br/>customer Claude / Cursor / IDE] --> Gateway[Global MCP Gateway<br/>customer auth + policy]
-  UI[User-Facing Agent<br/>FidesLayer UI assistant] --> RegistryMCP[Shared FidesLayer Registry MCP contract]
-  Gateway --> RegistryMCP
-  RegistryMCP --> API[Registry<br/>tenant/workspace/System ABAC]
-  API --> Runtime[Runtime Agent<br/>short-lived Flow execution]
-  API --> Evidence[Reports + Evidence Bundles]
-  Runtime --> ExecMCP[Private execution MCPs<br/>browser / email / other services]
+  classDef client fill:#075985,stroke:#7dd3fc,color:#fff
+  classDef auth fill:#92400e,stroke:#fcd34d,color:#fff
+  classDef gateway fill:#065f46,stroke:#6ee7b7,color:#fff
+  classDef service fill:#7c2d12,stroke:#fdba74,color:#fff
+
+  Auth0[Auth0<br/>login + OAuth token issuance]:::auth
+  AuthService[Auth Service<br/>JWT validation + membership<br/>workspace + capability projection]:::auth
+  Web[Web user-facing agent]:::client
+  Custom[Customer agent<br/>Claude / Codex / Cursor]:::client
+  Gateway[Global MCP Gateway<br/>tool routing + external policy]:::gateway
+  Registry[Registry API<br/>final workspace / System ABAC]:::service
+
+  Web -->|silent OAuth / PKCE<br/>MCP-audience user JWT| Auth0
+  Custom -->|OAuth Authorization Code + PKCE<br/>MCP-audience user JWT| Auth0
+  Web -->|user JWT<br/>MCP tools/list + tools/call| Gateway
+  Custom -->|user JWT<br/>MCP tools/list + tools/call| Gateway
+  Gateway -->|validate JWT + trusted context| AuthService
+  Gateway -->|internal API key + signed assertion<br/>subject + workspace + nonce| Registry
 ```
 
-The shared contract owns Registry-domain tools and semantics. The gateway is an external boundary around that contract, not a second domain server. It authenticates the customer, carries the user context to the Registry, applies external capability/version policy, and prevents internal-only tools from appearing in customer discovery. The User-Facing Agent uses the same contract directly inside the authenticated FidesLayer experience. Runtime Agents are downstream execution workers: they receive scoped run context and use private execution MCPs, not the customer gateway surface.
+The web user-facing agent and a customer's Claude/Codex/Cursor agent are peer
+MCP clients of the public gateway. Auth0 owns login and token issuance; Auth
+Service validates the user JWT and projects trusted membership, workspace, scope,
+and capability context. The gateway routes authorized tool calls and translates
+them to the internal service boundary. It never forwards the original user JWT to
+Registry: Registry receives only the gateway's internal credential and signed
+subject/workspace assertion, then enforces final resource ABAC. Runtime execution
+agents and their private tools are a separate concern and are not part of this
+customer MCP surface.
 
 ### Boundary rules
 
