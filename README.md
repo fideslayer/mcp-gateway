@@ -41,7 +41,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_GATEWAY_BIND` | `127.0.0.1:8080` | Listen address |
 | `REGISTRY_URL` | `http://127.0.0.1:8787` | Registry base URL |
 | `MCP_OPENAPI_BASE_URLS` | `{"registry":REGISTRY_URL}` | JSON object mapping embedded service IDs to their runtime base URLs |
-| `MCP_REQUIRE_AUTH` | `true` | Require an Auth0-issued Bearer token for tool calls; Auth Service validates it |
+| `MCP_REQUIRE_AUTH` | `true` | Mandatory: Auth0-issued Bearer tokens are validated by Auth Service; `false` is rejected at startup |
 | `MCP_DOWNSTREAM_API_KEY` | — | Internal Registry key |
 | `MCP_DOWNSTREAM_CONTEXT_SECRET` | — | HMAC key for signed downstream context assertions |
 | `AUTH_SERVICE_URL` | — | Trusted internal Auth Service base URL |

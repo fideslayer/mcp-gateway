@@ -23,12 +23,12 @@ fn loads_read_only_and_mutating_tools_from_generated_mcp_tool_catalog() {
     assert!(
         read_only_names
             .iter()
-            .any(|name| name == "registry__get_api_flows")
+            .any(|name| name == "registry__get_api_v1_flows")
     );
     assert!(
         all_names
             .iter()
-            .any(|name| name == "registry__post_api_flows")
+            .any(|name| name == "registry__post_api_v1_flows")
     );
 }
 
@@ -45,5 +45,9 @@ fn hides_mutating_tools_when_principal_lacks_effective_write_capability() {
         .map(|tool| tool.name)
         .collect::<Vec<_>>();
 
-    assert!(!names.iter().any(|name| name == "registry__post_api_flows"));
+    assert!(
+        !names
+            .iter()
+            .any(|name| name == "registry__post_api_v1_flows")
+    );
 }

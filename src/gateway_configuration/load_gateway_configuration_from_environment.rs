@@ -55,7 +55,6 @@ impl GatewayConfiguration {
         let service_base_urls =
             read_service_base_urls_from_environment::service_base_urls(&registry_url)?;
         validate_gateway_configuration_security_policy::validate(
-            bind,
             require_auth,
             &auth_service_url,
             &authorization_server,

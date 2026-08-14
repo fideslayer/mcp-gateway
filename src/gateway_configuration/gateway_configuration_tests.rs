@@ -3,9 +3,21 @@ use std::collections::BTreeMap;
 use super::{GatewayConfiguration, validate_gateway_configuration_security_policy};
 
 #[test]
+fn validation_rejects_disabled_authentication_even_on_loopback() {
+    let result = validate_gateway_configuration_security_policy::validate(
+        false,
+        "http://auth-service:8788",
+        "https://issuer.example/",
+        "http://127.0.0.1:8080/mcp",
+        true,
+    );
+
+    assert!(result.is_err());
+}
+
+#[test]
 fn validation_allows_loopback_http_resource_only_when_explicitly_enabled() {
     let result = validate_gateway_configuration_security_policy::validate(
-        "0.0.0.0:8080".parse().unwrap(),
         true,
         "http://auth-service:8788",
         "https://issuer.example/",
@@ -18,7 +30,6 @@ fn validation_allows_loopback_http_resource_only_when_explicitly_enabled() {
 #[test]
 fn validation_rejects_loopback_http_resource_without_explicit_opt_in() {
     let result = validate_gateway_configuration_security_policy::validate(
-        "0.0.0.0:8080".parse().unwrap(),
         true,
         "http://auth-service:8788",
         "https://issuer.example/",
@@ -31,7 +42,6 @@ fn validation_rejects_loopback_http_resource_without_explicit_opt_in() {
 #[test]
 fn validation_rejects_non_loopback_http_resource_even_when_opted_in() {
     let result = validate_gateway_configuration_security_policy::validate(
-        "0.0.0.0:8080".parse().unwrap(),
         true,
         "http://auth-service:8788",
         "https://issuer.example/",
