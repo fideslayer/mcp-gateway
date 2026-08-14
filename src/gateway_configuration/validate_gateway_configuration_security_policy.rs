@@ -1,19 +1,16 @@
-use std::net::SocketAddr;
-
 use super::GatewayConfigurationError;
 
 pub(super) fn validate(
-    bind: SocketAddr,
     require_auth: bool,
     auth_service_url: &str,
     authorization_server: &str,
     resource_uri: &str,
     allow_loopback_http_resource: bool,
 ) -> Result<(), GatewayConfigurationError> {
-    if !require_auth && !bind.ip().is_loopback() {
+    if !require_auth {
         return Err(GatewayConfigurationError::Invalid(
             "MCP_REQUIRE_AUTH",
-            "authentication may be disabled only on loopback".into(),
+            "authentication is required for every MCP gateway deployment".into(),
         ));
     }
     if require_auth
