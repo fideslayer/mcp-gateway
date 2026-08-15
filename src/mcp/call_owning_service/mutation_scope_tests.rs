@@ -40,7 +40,8 @@ async fn denies_mutations_without_the_separate_write_scope() {
 
 async fn assert_mutation_forwarded(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {
     let captured = capture_mutation(scopes, effective_capabilities).await;
-    assert!(captured.lock().unwrap().is_some());
+    let headers = captured.lock().unwrap().take().unwrap();
+    assert_eq!(headers["authorization"], "Bearer caller-token");
 }
 
 async fn assert_mutation_blocked(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {
@@ -65,6 +66,9 @@ async fn capture_mutation(
         catalog: AvailableMcpToolCatalog::default(),
     }));
     let mut request = Request::new(());
+    request
+        .headers_mut()
+        .insert("authorization", "Bearer caller-token".parse().unwrap());
     request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
         workspace_id: Some("workspace_456".into()),

@@ -1,4 +1,4 @@
-use http::{HeaderMap, request::Parts};
+use http::{HeaderMap, header, request::Parts};
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::Value;
 
@@ -52,6 +52,9 @@ impl McpGateway {
         )
         .and_then(|assertion| assertion.signed_headers())
         .map_err(signed_service_identity_headers_could_not_be_created)?;
+        let caller_bearer = parts.headers.get(header::AUTHORIZATION).ok_or_else(|| {
+            McpError::internal_error("Caller bearer missing after authentication", None)
+        })?;
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self
@@ -59,6 +62,7 @@ impl McpGateway {
             .client
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
+            .header(header::AUTHORIZATION, caller_bearer)
             .headers(service_identity_headers)
             .headers(trace_headers)
             .query(&query(&arguments));
