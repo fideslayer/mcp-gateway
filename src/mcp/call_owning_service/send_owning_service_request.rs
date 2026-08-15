@@ -51,7 +51,7 @@ impl McpGateway {
             &workspace_id,
         )
         .and_then(|assertion| assertion.signed_headers())
-        .map_err(signed_service_identity_headers_could_not_be_created)?;
+        .map_err(|error| signed_service_identity_headers_could_not_be_created(&error))?;
         let caller_bearer = parts.headers.get(header::AUTHORIZATION).ok_or_else(|| {
             McpError::internal_error("Caller bearer missing after authentication", None)
         })?;
@@ -72,13 +72,13 @@ impl McpGateway {
         }
         .send()
         .await
-        .map_err(|error| owning_service_could_not_be_reached(tool, error))?;
+        .map_err(|error| owning_service_could_not_be_reached(tool, &error))?;
         let status = response.status();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);
         if !status.is_success() {
             return Ok(owning_service_rejected_request(tool, status));
         }
-        Ok(create_successful_mcp_tool_call_result(body))
+        Ok(create_successful_mcp_tool_call_result(&body))
     }
 
     pub(crate) fn authenticated_mcp_principal<'a>(

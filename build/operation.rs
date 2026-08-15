@@ -14,7 +14,7 @@ pub struct Tool {
     read_only: bool,
 }
 
-pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
+pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, String> {
     let paths = document
         .get("paths")
         .and_then(Value::as_object)
