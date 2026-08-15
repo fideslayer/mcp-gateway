@@ -14,7 +14,9 @@ use serde_json::Value;
 use super::{
     AppState,
     can_principal_write::can_principal_write,
-    custom_tools::{list_workspaces_service, list_workspaces_tool},
+    custom_tools::custom_tool_dispatch::{
+        call_custom_tool, custom_tools, find_custom_tool, is_custom_tool,
+    },
     list_available_mcp_tools::list_available_mcp_tools,
     select_available_mcp_tool::{available_mcp_tool, requested_available_mcp_tool},
 };
@@ -45,7 +47,7 @@ impl ServerHandler for McpGateway {
             &self.state.config.write_scope,
         );
         let mut tools = list_available_mcp_tools(&self.state.catalog, can_write);
-        tools.push(list_workspaces_tool::tool());
+        tools.extend(custom_tools(can_write));
         Ok(ListToolsResult {
             tools,
             ..Default::default()
@@ -53,11 +55,7 @@ impl ServerHandler for McpGateway {
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
-        if name == list_workspaces_tool::NAME {
-            Some(list_workspaces_tool::tool())
-        } else {
-            available_mcp_tool(&self.state.catalog, name)
-        }
+        find_custom_tool(name).or_else(|| available_mcp_tool(&self.state.catalog, name))
     }
 
     async fn call_tool(
@@ -69,9 +67,11 @@ impl ServerHandler for McpGateway {
             .extensions
             .get::<Parts>()
             .ok_or_else(|| McpError::internal_error("HTTP request context missing", None))?;
-        if request.name == list_workspaces_tool::NAME {
-            let principal = self.authenticated_mcp_principal(parts)?;
-            return Ok(list_workspaces_service::call(principal).into());
+        if is_custom_tool(&request.name) {
+            let principal = self.authenticated_mcp_principal(parts)?.clone();
+            return Ok(call_custom_tool(&self.state, parts, &principal, request)
+                .await
+                .into());
         }
         let can_write = self
             .authenticated_mcp_principal(parts)?
