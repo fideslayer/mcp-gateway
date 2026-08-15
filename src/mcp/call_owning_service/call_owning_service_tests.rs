@@ -20,7 +20,7 @@ use crate::{
 };
 
 #[tokio::test]
-async fn sends_only_signed_service_identity_headers_to_owning_service() {
+async fn forwards_caller_bearer_with_signed_service_identity_headers() {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
         .route("/items", get(capture))
@@ -35,6 +35,9 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
         catalog: AvailableMcpToolCatalog::default(),
     }));
     let mut request = Request::new(());
+    request
+        .headers_mut()
+        .insert("authorization", "Bearer caller-token".parse().unwrap());
     request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
         workspace_id: Some("workspace_456".into()),
@@ -58,5 +61,5 @@ async fn sends_only_signed_service_identity_headers_to_owning_service() {
         "workspace_456"
     );
     assert!(headers.contains_key("x-fideslayer-context-signature"));
-    assert!(!headers.contains_key("authorization"));
+    assert_eq!(headers["authorization"], "Bearer caller-token");
 }
