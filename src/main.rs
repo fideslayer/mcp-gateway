@@ -45,12 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         NeverSessionManager::default().into(),
         StreamableHttpServerConfig::default().with_legacy_session_mode(false),
     );
-    let app = Router::new()
-        .route("/health", get(health))
-        .route(
-            "/.well-known/oauth-protected-resource",
-            get(protected_resource_metadata),
-        )
+    let app = gateway_routes()
         .nest_service("/mcp", mcp_service)
         .with_state(state.clone());
     let app = match auth {
@@ -69,3 +64,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     axum::serve(listener, app).await?;
     Ok(())
 }
+
+fn gateway_routes() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/health", get(health))
+        .route(
+            "/.well-known/oauth-protected-resource",
+            get(protected_resource_metadata),
+        )
+        .route(
+            "/mcp/.well-known/oauth-protected-resource",
+            get(protected_resource_metadata),
+        )
+}
+
+#[cfg(test)]
+#[path = "main_tests.rs"]
+mod main_tests;
