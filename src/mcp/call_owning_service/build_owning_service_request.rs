@@ -13,13 +13,20 @@ pub(super) fn endpoint(
             path = path.replace(&format!("{{{name}}}"), &scalar(value));
         }
     }
-    if path.contains('{') {
+    if let Some(parameter) = missing_path_parameter(&path) {
         return Err(McpError::invalid_params(
-            "Required path parameter missing",
+            format!("Required path parameter missing: {parameter}"),
             None,
         ));
     }
     Ok(format!("{}{}", tool.base_url, path))
+}
+
+pub(super) fn missing_path_parameter(path: &str) -> Option<&str> {
+    path.strip_prefix(path.split('{').next()?)?
+        .strip_prefix('{')?
+        .split_once('}')
+        .map(|(parameter, _)| parameter)
 }
 
 pub(super) fn query(arguments: &Map<String, Value>) -> Vec<(String, String)> {
