@@ -1,4 +1,5 @@
 use rmcp::ErrorData as McpError;
+use serde_json::Value;
 use tracing::warn;
 
 use crate::mcp::{
@@ -26,7 +27,40 @@ pub(crate) fn owning_service_could_not_be_reached(
 pub(crate) fn owning_service_rejected_request(
     tool: &AvailableMcpTool,
     status: reqwest::StatusCode,
+    body: &Value,
 ) -> rmcp::model::CallToolResult {
-    warn!(%status, tool = %tool.name, "owning service rejected request");
+    warn!(
+        %status,
+        tool = %tool.name,
+        downstream_error = ?downstream_error_summary(body),
+        "owning service rejected request"
+    );
     create_failed_mcp_tool_call_result("Service request failed")
+}
+
+fn downstream_error_summary(body: &Value) -> Option<String> {
+    let error = body
+        .get("error")?
+        .as_str()?
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    (!error.is_empty()).then(|| error.chars().take(240).collect())
+}
+
+#[cfg(test)]
+mod map_owning_service_failure_to_mcp_error_tests {
+    use super::downstream_error_summary;
+
+    #[test]
+    fn summarizes_only_structured_downstream_error_messages() {
+        assert_eq!(
+            downstream_error_summary(&serde_json::json!({ "error": "invalid   environment" })),
+            Some("invalid environment".into())
+        );
+        assert_eq!(
+            downstream_error_summary(&serde_json::json!({ "detail": "ignored" })),
+            None
+        );
+    }
 }
