@@ -76,7 +76,7 @@ impl McpGateway {
         let status = response.status();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);
         if !status.is_success() {
-            return Ok(owning_service_rejected_request(tool, status));
+            return Ok(owning_service_rejected_request(tool, status, &body));
         }
         Ok(create_successful_mcp_tool_call_result(body))
     }
