@@ -13,4 +13,6 @@ printf '%s\n' '→ cargo clippy --locked --all-targets --all-features -- -D warn
 cargo clippy --locked --all-targets --all-features -- -D warnings
 printf '%s\n' '→ scripts/linecheck.sh'
 "$repo_root/scripts/linecheck.sh"
+printf '%s\n' '→ scripts/validate-registry-submodule.sh'
+"$repo_root/scripts/validate-registry-submodule.sh"
 printf '%s\n' 'Pre-push validation passed.'
