@@ -27,8 +27,19 @@ impl McpGateway {
     ) -> Result<CallToolResult, McpError> {
         let principal = self.authenticated_mcp_principal(parts)?;
         let mut arguments = arguments.as_object().cloned().unwrap_or_default();
-        let workspace_id = selected_workspace_id(&arguments, principal)?;
-        arguments.remove("workspace_id");
+        let service_identity_headers = if tool.requires_workspace_selection {
+            let workspace_id = selected_workspace_id(&arguments, principal)?;
+            arguments.remove("workspace_id");
+            ServiceIdentityAssertion::new(
+                &self.state.config.downstream_context_secret,
+                &principal.subject,
+                &workspace_id,
+            )
+            .and_then(|assertion| assertion.signed_headers())
+            .map_err(signed_service_identity_headers_could_not_be_created)?
+        } else {
+            HeaderMap::new()
+        };
         if !principal
             .scopes
             .iter()
@@ -45,13 +56,7 @@ impl McpGateway {
         {
             return Ok(result);
         }
-        let service_identity_headers = ServiceIdentityAssertion::new(
-            &self.state.config.downstream_context_secret,
-            &principal.subject,
-            &workspace_id,
-        )
-        .and_then(|assertion| assertion.signed_headers())
-        .map_err(signed_service_identity_headers_could_not_be_created)?;
+
         let caller_bearer = parts.headers.get(header::AUTHORIZATION).ok_or_else(|| {
             McpError::internal_error("Caller bearer missing after authentication", None)
         })?;
