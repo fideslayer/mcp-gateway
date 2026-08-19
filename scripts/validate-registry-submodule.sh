@@ -2,6 +2,9 @@
 set -eu
 
 repo_root=$(git rev-parse --show-toplevel)
+# Hooks export these variables for the superproject. Clear them before invoking
+# Git in the Registry submodule, otherwise its commands resolve incorrectly.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 submodule_path='openapi/contracts/registry'
 submodule_name="$submodule_path"
 
@@ -12,13 +15,15 @@ if [ "$branch" != 'main' ]; then
 fi
 
 submodule_root="$repo_root/$submodule_path"
-if [ ! -d "$submodule_root" ]; then
+if [ ! -e "$submodule_root/.git" ]; then
   printf '%s\n' "Registry submodule is not initialized at $submodule_path" >&2
   exit 1
 fi
 
 git -C "$submodule_root" fetch --quiet origin "$branch"
-pinned_commit=$(git -C "$repo_root" rev-parse "HEAD:$submodule_path")
+# Resolve the index gitlink so pre-commit can validate a staged Registry update
+# before that update becomes HEAD. Outside a commit, the index matches HEAD.
+pinned_commit=$(git -C "$repo_root" rev-parse ":$submodule_path")
 remote_commit=$(git -C "$submodule_root" rev-parse "origin/$branch")
 
 if [ "$pinned_commit" != "$remote_commit" ]; then

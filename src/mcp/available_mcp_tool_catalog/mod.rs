@@ -13,3 +13,5 @@ pub use load_available_mcp_tools_from_generated_catalog::{
 pub(crate) mod available_mcp_tool_catalog_test_support;
 #[cfg(test)]
 mod available_mcp_tool_catalog_tests;
+#[cfg(test)]
+mod workspace_transfer_tests;
