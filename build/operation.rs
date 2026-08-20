@@ -29,6 +29,9 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
             let Some(method) = method(method_name) else {
                 continue;
             };
+            if operation.get("x-mcp-expose").and_then(Value::as_bool) == Some(false) {
+                continue;
+            }
             tools.push(tool(service, path, item, operation, method)?);
         }
     }
@@ -59,7 +62,10 @@ fn tool(
         input_schema: schema::input(item, operation)?,
         method: method.into(),
         path: path.into(),
-        read_only: method == "GET",
+        read_only: operation
+            .get("x-mcp-read-only")
+            .and_then(Value::as_bool)
+            .unwrap_or(method == "GET"),
     })
 }
 
@@ -73,3 +79,7 @@ fn method(value: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+#[path = "operation_tests.rs"]
+mod tests;
