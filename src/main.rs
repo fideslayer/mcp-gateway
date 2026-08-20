@@ -26,6 +26,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         gateway_observability::initialize_gateway_observability("fideslayer-mcp-gateway")?;
     let config = GatewayConfiguration::load_from_environment()?;
     let bind = config.bind;
+    let resource_authority = config
+        .resource_uri
+        .parse::<http::Uri>()
+        .ok()
+        .and_then(|uri| uri.authority().map(ToOwned::to_owned));
+    let mut allowed_hosts = vec![
+        "localhost".to_owned(),
+        "127.0.0.1".to_owned(),
+        "::1".to_owned(),
+        "mcp-gateway".to_owned(),
+        "mcp-gateway:8080".to_owned(),
+    ];
+    if let Some(authority) = resource_authority {
+        allowed_hosts.push(authority.to_string());
+    }
     let client = Client::new();
     let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&config.service_base_urls)?;
     let auth = config.require_auth.then(|| {
@@ -43,7 +58,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mcp_service = StreamableHttpService::new(
         move || Ok(McpGateway::new(mcp_state.clone())),
         NeverSessionManager::default().into(),
-        StreamableHttpServerConfig::default().with_legacy_session_mode(false),
+        StreamableHttpServerConfig::default()
+            .with_allowed_hosts(allowed_hosts)
+            .with_legacy_session_mode(false),
     );
     let app = gateway_routes()
         .nest_service("/mcp", mcp_service)

@@ -20,7 +20,7 @@ use crate::{
 };
 
 #[tokio::test]
-async fn forwards_caller_bearer_with_signed_service_identity_headers() {
+async fn does_not_forward_caller_bearer_with_signed_service_identity_headers() {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
         .route("/items", get(capture))
@@ -61,5 +61,5 @@ async fn forwards_caller_bearer_with_signed_service_identity_headers() {
         "workspace_456"
     );
     assert!(headers.contains_key("x-fideslayer-context-signature"));
-    assert_eq!(headers["authorization"], "Bearer caller-token");
+    assert!(!headers.contains_key("authorization"));
 }
