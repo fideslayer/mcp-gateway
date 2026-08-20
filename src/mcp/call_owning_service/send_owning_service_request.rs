@@ -8,6 +8,7 @@ use crate::mcp::{
 };
 
 use super::{
+    add_selected_workspace_to_query::add_selected_workspace_to_query,
     build_owning_service_request::{endpoint, query},
     create_service_identity_assertion::ServiceIdentityAssertion,
     map_owning_service_failure_to_mcp_error::{
@@ -27,13 +28,21 @@ impl McpGateway {
     ) -> Result<CallToolResult, McpError> {
         let principal = self.authenticated_mcp_principal(parts)?;
         let mut arguments = arguments.as_object().cloned().unwrap_or_default();
-        let service_identity_headers = if tool.requires_workspace_selection {
+        let selected_workspace = if tool.requires_workspace_selection {
             let workspace_id = selected_workspace_id(&arguments, principal)?;
             arguments.remove("workspace_id");
+            Some(workspace_id)
+        } else {
+            None
+        };
+        if let Some(workspace_id) = selected_workspace.as_deref() {
+            add_selected_workspace_to_query(tool, &mut arguments, workspace_id)?;
+        }
+        let service_identity_headers = if let Some(workspace_id) = selected_workspace.as_deref() {
             ServiceIdentityAssertion::new(
                 &self.state.config.downstream_context_secret,
                 &principal.subject,
-                &workspace_id,
+                workspace_id,
             )
             .and_then(|assertion| assertion.signed_headers())
             .map_err(signed_service_identity_headers_could_not_be_created)?
@@ -80,15 +89,5 @@ impl McpGateway {
             return Ok(owning_service_rejected_request(tool, status, &body));
         }
         Ok(create_successful_mcp_tool_call_result(body))
-    }
-
-    pub(crate) fn authenticated_mcp_principal<'a>(
-        &'a self,
-        parts: &'a Parts,
-    ) -> Result<&'a crate::auth::AuthenticatedMcpPrincipal, McpError> {
-        parts
-            .extensions
-            .get::<crate::auth::AuthenticatedMcpPrincipal>()
-            .ok_or_else(|| McpError::internal_error("Authentication context missing", None))
     }
 }

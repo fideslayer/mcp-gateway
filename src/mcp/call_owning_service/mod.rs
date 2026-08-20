@@ -1,3 +1,5 @@
+mod add_selected_workspace_to_query;
+mod authenticated_mcp_principal;
 mod build_owning_service_request;
 #[cfg(test)]
 #[path = "build_owning_service_request_tests.rs"]
@@ -20,3 +22,5 @@ mod create_service_identity_assertion_tests;
 mod mutation_scope_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
+#[cfg(test)]
+mod workspace_query_tests;

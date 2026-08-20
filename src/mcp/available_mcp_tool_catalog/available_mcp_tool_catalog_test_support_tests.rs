@@ -18,6 +18,30 @@ pub(crate) fn read_only_available_mcp_tool(base_url: String) -> AvailableMcpTool
     }
 }
 
+pub(crate) fn workspace_query_tool(base_url: String) -> AvailableMcpTool {
+    let input_schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "object",
+                "properties": { "workspace_id": { "type": "string" } }
+            }
+        }
+    });
+    AvailableMcpTool {
+        name: "test__systems".into(),
+        method: Method::GET,
+        path: "/api/v1/systems".into(),
+        base_url,
+        read_only: true,
+        requires_workspace_selection: true,
+        tool: Tool::new(
+            "test__systems",
+            "test fixture",
+            Arc::new(input_schema.as_object().unwrap().clone()),
+        ),
+    }
+}
 pub(crate) fn unscoped_read_only_available_mcp_tool(base_url: String) -> AvailableMcpTool {
     AvailableMcpTool {
         name: "test__workspace_discovery".into(),
@@ -33,7 +57,6 @@ pub(crate) fn unscoped_read_only_available_mcp_tool(base_url: String) -> Availab
         ),
     }
 }
-
 pub(crate) fn mutating_available_mcp_tool(base_url: String) -> AvailableMcpTool {
     AvailableMcpTool {
         name: "test__write".into(),
