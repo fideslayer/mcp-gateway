@@ -29,7 +29,7 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
             let Some(method) = method(method_name) else {
                 continue;
             };
-            if operation.get("x-mcp-expose").and_then(Value::as_bool) == Some(false) {
+            if operation.get("x-mcp-hide").and_then(Value::as_bool) == Some(true) {
                 continue;
             }
             tools.push(tool(service, path, item, operation, method)?);
