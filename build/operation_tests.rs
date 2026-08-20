@@ -9,7 +9,7 @@ fn excludes_operations_marked_not_for_mcp() {
             "/hidden": {
                 "post": {
                     "operationId": "hidden",
-                    "x-mcp-expose": false
+                    "x-mcp-hide": true
                 }
             },
             "/shown": {
