@@ -62,7 +62,10 @@ fn tool(
         input_schema: schema::input(item, operation)?,
         method: method.into(),
         path: path.into(),
-        read_only: method == "GET",
+        read_only: operation
+            .get("x-mcp-read-only")
+            .and_then(Value::as_bool)
+            .unwrap_or(method == "GET"),
     })
 }
 
@@ -78,38 +81,5 @@ fn method(value: &str) -> Option<&'static str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::{Service, parse};
-
-    #[test]
-    fn excludes_operations_marked_not_for_mcp() {
-        let document = json!({
-            "paths": {
-                "/hidden": {
-                    "post": {
-                        "operationId": "hidden",
-                        "x-mcp-expose": false
-                    }
-                },
-                "/shown": {
-                    "post": {
-                        "operationId": "shown"
-                    }
-                }
-            }
-        });
-        let tools = parse(
-            document,
-            &Service {
-                id: "registry".to_string(),
-                spec_path: "registry/openapi.json".to_string(),
-            },
-        )
-        .expect("catalog parses");
-
-        assert_eq!(tools.len(), 1);
-        assert_eq!(tools[0].name, "registry__shown");
-    }
-}
+#[path = "operation_tests.rs"]
+mod tests;

@@ -27,12 +27,13 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
         "registry__get_report".to_string(),
         "registry__get_run".to_string(),
         "registry__list_flows".to_string(),
+        "registry__list_flows_for_precondition".to_string(),
         "registry__list_reports".to_string(),
         "registry__list_runs".to_string(),
     ]);
     let expected_mutations = BTreeSet::from([
         "registry__archive_run".to_string(),
-        "registry__create_flow".to_string(),
+        "registry__create_flow_after_discovery".to_string(),
         "registry__create_report".to_string(),
         "registry__create_run".to_string(),
         "registry__create_run_for_flow".to_string(),
