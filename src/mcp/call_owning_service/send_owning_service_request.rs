@@ -9,6 +9,7 @@ use crate::mcp::{
 
 use super::{
     build_owning_service_request::{endpoint, query},
+    create_discovery_catalog_result::create_discovery_catalog_result,
     create_service_identity_assertion::ServiceIdentityAssertion,
     map_owning_service_failure_to_mcp_error::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
@@ -75,10 +76,12 @@ impl McpGateway {
         .await
         .map_err(|error| owning_service_could_not_be_reached(tool, error))?;
         let status = response.status();
+        let response_headers = response.headers().clone();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);
         if !status.is_success() {
             return Ok(owning_service_rejected_request(tool, status, &body));
         }
+        let body = create_discovery_catalog_result(&tool.name, &response_headers, body);
         Ok(create_successful_mcp_tool_call_result(body))
     }
 
