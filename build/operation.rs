@@ -29,6 +29,9 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
             let Some(method) = method(method_name) else {
                 continue;
             };
+            if operation.get("x-mcp-expose").and_then(Value::as_bool) == Some(false) {
+                continue;
+            }
             tools.push(tool(service, path, item, operation, method)?);
         }
     }
@@ -71,5 +74,42 @@ fn method(value: &str) -> Option<&'static str> {
         "delete" => Some("DELETE"),
         "patch" => Some("PATCH"),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Service, parse};
+
+    #[test]
+    fn excludes_operations_marked_not_for_mcp() {
+        let document = json!({
+            "paths": {
+                "/hidden": {
+                    "post": {
+                        "operationId": "hidden",
+                        "x-mcp-expose": false
+                    }
+                },
+                "/shown": {
+                    "post": {
+                        "operationId": "shown"
+                    }
+                }
+            }
+        });
+        let tools = parse(
+            document,
+            &Service {
+                id: "registry".to_string(),
+                spec_path: "registry/openapi.json".to_string(),
+            },
+        )
+        .expect("catalog parses");
+
+        assert_eq!(tools.len(), 1);
+        assert_eq!(tools[0].name, "registry__shown");
     }
 }
