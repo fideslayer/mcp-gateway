@@ -18,3 +18,5 @@ mod call_owning_service_tests;
 mod create_service_identity_assertion_tests;
 #[cfg(test)]
 mod mutation_scope_tests;
+#[cfg(test)]
+mod workspace_discovery_tests;
