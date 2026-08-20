@@ -1,6 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use axum::{extract::State, http::HeaderMap};
+use axum::{
+    extract::{Query, State},
+    http::HeaderMap,
+};
 use serde_json::json;
 
 use crate::gateway_configuration::GatewayConfiguration;
@@ -9,6 +12,18 @@ pub(super) async fn capture(
     State(captured): State<Arc<Mutex<Option<HeaderMap>>>>,
     headers: HeaderMap,
 ) -> axum::Json<serde_json::Value> {
+    *captured.lock().unwrap() = Some(headers);
+    axum::Json(json!({"result": {}}))
+}
+
+pub(super) async fn capture_query(
+    State(captured): State<Arc<Mutex<Option<HeaderMap>>>>,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+) -> axum::Json<serde_json::Value> {
+    let mut headers = HeaderMap::new();
+    if let Some(workspace_id) = query.get("workspace_id") {
+        headers.insert("x-query-workspace-id", workspace_id.parse().unwrap());
+    }
     *captured.lock().unwrap() = Some(headers);
     axum::Json(json!({"result": {}}))
 }
