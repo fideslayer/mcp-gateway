@@ -34,6 +34,9 @@ async fn injects_selected_workspace_into_workspace_query_parameters() {
         catalog: AvailableMcpToolCatalog::default(),
     }));
     let mut request = Request::new(());
+    request
+        .headers_mut()
+        .insert("authorization", "Bearer caller-token".parse().unwrap());
     request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
         workspace_id: Some("workspace_456".into()),

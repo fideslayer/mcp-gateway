@@ -43,6 +43,9 @@ fn gateway() -> McpGateway {
 
 fn parts() -> http::request::Parts {
     let mut request = Request::new(());
+    request
+        .headers_mut()
+        .insert("authorization", "Bearer caller-token".parse().unwrap());
     request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
         workspace_id: None,
@@ -81,7 +84,7 @@ async fn selects_and_signs_the_workspace_named_in_the_path_group() {
         headers["x-fideslayer-context-workspace-id"],
         "workspace_456"
     );
-    assert!(!headers.contains_key("authorization"));
+    assert_eq!(headers["authorization"], "Bearer caller-token");
 }
 
 #[tokio::test]
