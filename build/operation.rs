@@ -19,7 +19,7 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
         .get("paths")
         .and_then(Value::as_object)
         .ok_or("OpenAPI document has no paths object")?;
-    let schemas = component_schemas::extract(&document);
+    let schemas = component_schemas::from_openapi_document(&document);
     let mut tools = Vec::new();
     for (path, item) in paths {
         let item = item.as_object().ok_or("path item must be an object")?;
