@@ -73,22 +73,31 @@ pnpm dlx @modelcontextprotocol/inspector --tui \
   --callback-url http://127.0.0.1:8765/oauth/callback
 ```
 
-The native OAuth client is pre-registered, and Auth0 deliberately disables dynamic client registration. Keep `--client-id` in the command and use the exact registered callback URL above. The Inspector's loopback listener handles the authorization response at `/oauth/callback`; registering or passing `/callback` lets the browser authorize but leaves the Inspector without the authorization code. Complete the browser OAuth flow when the Inspector opens it. The TUI then uses the acquired bearer token to discover and call the MCP tools available to the authenticated user. Use the client ID and callback URL configured for your environment; the values above are for the local development setup.
+The native OAuth client is pre-registered, so the Inspector TUI also works against tenants that disable dynamic client registration. Keep `--client-id` in the command and use the exact registered callback URL above. The Inspector's loopback listener handles the authorization response at `/oauth/callback`; registering or passing `/callback` lets the browser authorize but leaves the Inspector without the authorization code. Complete the browser OAuth flow when the Inspector opens it. The TUI then uses the acquired bearer token to discover and call the MCP tools available to the authenticated user. Use the client ID and callback URL configured for your environment; the values above are for the local development setup.
 
 ### Use Claude Code
 
-Claude Code, like every MCP SDK client, attempts Dynamic Client Registration
-unless it is given a client ID. Against this gateway that fails with:
+Generic MCP clients such as Claude Code register themselves with the
+authorization server (OAuth Dynamic Client Registration) and use a random
+loopback callback port. The FidesLayer Auth0 tenant enables registration
+(`fideslayer/infrastructure`, `infra/auth0`), so only the gateway URL is needed:
+
+```sh
+claude mcp add --transport http fideslayer http://127.0.0.1:8080/mcp
+```
+
+Run `/mcp` inside Claude Code, authenticate `fideslayer` in the browser, and
+accept the consent prompt for the `fideslayer:read` and `fideslayer:write`
+scopes. Against a tenant that disables registration the same command fails with:
 
 ```
 SDK auth failed: Dynamic Client Registration rejected (HTTP 400):
 {"statusCode":400,"error":"Bad Request","message":"dynamic client registration is disabled"}
 ```
 
-Add the server with the pre-registered client ID and pin the OAuth callback to
-the registered `http://localhost:8765/callback` loopback URL. Claude Code
-otherwise picks a random callback port, which Auth0 rejects as a callback URL
-mismatch:
+There, use the pre-registered Inspector client and pin the callback to its
+registered `http://localhost:8765/callback` loopback URL (a random port is a
+callback URL mismatch):
 
 ```sh
 claude mcp add --transport http fideslayer http://127.0.0.1:8080/mcp \
@@ -96,8 +105,7 @@ claude mcp add --transport http fideslayer http://127.0.0.1:8080/mcp \
   --callback-port 8765
 ```
 
-Then run `/mcp` inside Claude Code and authenticate `fideslayer` in the browser.
-The client is public (PKCE, no secret), so do not pass `--client-secret`.
+The client is public (PKCE, no secret), so never pass `--client-secret`.
 
 ### Multi-spec OpenAPI catalog
 
