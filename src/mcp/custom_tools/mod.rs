@@ -1,7 +1,5 @@
-#[path = "list_workspaces.service.rs"]
-pub(crate) mod list_workspaces_service;
-#[path = "list_workspaces.tool.rs"]
-pub(crate) mod list_workspaces_tool;
+mod list_workspaces;
 
-#[cfg(test)]
-mod list_workspaces_tool_tests;
+pub(crate) use list_workspaces::{
+    service as list_workspaces_service, tool as list_workspaces_tool,
+};
