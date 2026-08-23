@@ -67,11 +67,7 @@ impl McpGateway {
             return Ok(result);
         }
 
-        let authorization = parts
-            .headers
-            .get(http::header::AUTHORIZATION)
-            .cloned()
-            .ok_or_else(|| McpError::internal_error("Authentication header missing", None))?;
+        let authorization = parts.headers[http::header::AUTHORIZATION].clone();
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self

@@ -40,7 +40,6 @@ fn gateway() -> McpGateway {
         catalog: AvailableMcpToolCatalog::default(),
     }))
 }
-
 fn parts() -> http::request::Parts {
     let mut request = Request::new(());
     request
@@ -55,7 +54,6 @@ fn parts() -> http::request::Parts {
     });
     request.into_parts().0
 }
-
 #[tokio::test]
 async fn selects_and_signs_the_workspace_named_in_the_path_group() {
     let captured = Arc::new(Mutex::new(None));
