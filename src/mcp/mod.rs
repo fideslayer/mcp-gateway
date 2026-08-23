@@ -5,7 +5,11 @@ mod create_mcp_tool_call_result;
 mod custom_tools;
 mod handle_mcp_tool_call;
 mod list_available_mcp_tools;
+mod list_tools;
 mod select_available_mcp_tool;
+
+#[cfg(test)]
+mod list_tools_tests;
 
 pub use handle_mcp_tool_call::McpGateway;
 
