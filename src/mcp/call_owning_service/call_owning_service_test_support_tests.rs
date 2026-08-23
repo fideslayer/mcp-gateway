@@ -41,6 +41,7 @@ pub(super) fn config() -> GatewayConfiguration {
         write_scope: "fideslayer:write".into(),
         resource_uri: "https://mcp.example".into(),
         resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
+        allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: std::collections::BTreeMap::new(),
     }
 }

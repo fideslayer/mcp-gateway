@@ -1,8 +1,9 @@
 use std::net::SocketAddr;
 
 use super::{
-    GatewayConfiguration, GatewayConfigurationError, read_gateway_configuration_environment,
-    read_service_base_urls_from_environment, validate_gateway_configuration_security_policy,
+    GatewayConfiguration, GatewayConfigurationError, allowed_origins,
+    read_gateway_configuration_environment, read_service_base_urls_from_environment,
+    validate_gateway_configuration_security_policy,
 };
 
 impl GatewayConfiguration {
@@ -52,6 +53,7 @@ impl GatewayConfiguration {
                     resource_uri.trim_end_matches('/')
                 )
             });
+        let allowed_origins = allowed_origins::from_environment(&resource_uri)?;
         let service_base_urls =
             read_service_base_urls_from_environment::service_base_urls(&registry_url)?;
         validate_gateway_configuration_security_policy::validate(
@@ -73,6 +75,7 @@ impl GatewayConfiguration {
             write_scope,
             resource_uri,
             resource_metadata_url,
+            allowed_origins,
             service_base_urls,
         })
     }

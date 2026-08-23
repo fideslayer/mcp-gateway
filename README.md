@@ -48,6 +48,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `AUTH_SERVICE_API_KEY` | — | Internal key for Auth Service verification calls |
 | `MCP_AUTHORIZATION_SERVER` | — | HTTPS OAuth authorization-server URL advertised in protected-resource metadata |
 | `MCP_RESOURCE_URI` | `https://mcp.fideslayer.com` | Canonical public MCP resource URI; local Compose may explicitly use a loopback URI |
+| `MCP_ALLOWED_ORIGINS` | resource origin | Comma-separated browser origins allowed at the MCP transport boundary |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
@@ -60,6 +61,7 @@ curl http://127.0.0.1:8080/health
 ```
 
 The `/mcp` endpoint uses the MCP 2026-07-28 stateless Streamable HTTP transport. Each JSON-RPC request is an independent `POST /mcp` with the user's Bearer token. Responses are JSON or an SSE stream scoped to that request; the gateway does not issue or accept protocol-level sessions.
+It accepts only protocol version `2026-07-28`, requires matching per-request MCP metadata and HTTP headers, and rejects browser `Origin` values outside `MCP_ALLOWED_ORIGINS`.
 
 ### Use the MCP Inspector
 

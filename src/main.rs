@@ -2,9 +2,6 @@ mod auth;
 mod gateway_configuration;
 mod gateway_observability;
 mod mcp;
-
-use std::sync::Arc;
-
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::{Router, middleware, routing::get};
 use gateway_configuration::GatewayConfiguration;
@@ -16,10 +13,10 @@ use reqwest::Client;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpServerConfig, StreamableHttpService, session::never::NeverSessionManager,
 };
+use std::sync::Arc;
 use tokio::net::TcpListener;
 use tower_http::trace::TraceLayer;
 use tracing::info;
-
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _observability =
@@ -54,13 +51,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         client,
         catalog,
     });
+    let allowed_origins = state.config.allowed_origins.clone();
     let mcp_state = state.clone();
     let mcp_service = StreamableHttpService::new(
         move || Ok(McpGateway::new(mcp_state.clone())),
         NeverSessionManager::default().into(),
         StreamableHttpServerConfig::default()
             .with_allowed_hosts(allowed_hosts)
-            .with_legacy_session_mode(false),
+            .with_allowed_origins(allowed_origins)
+            .with_legacy_session_mode(false)
+            .with_stateless_protocol_metadata_required(true),
     );
     let app = gateway_routes()
         .nest_service("/mcp", mcp_service)

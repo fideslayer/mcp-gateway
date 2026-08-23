@@ -27,6 +27,7 @@ async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
             resource_uri: "http://127.0.0.1:8080/mcp".into(),
             resource_metadata_url: "http://127.0.0.1:8080/mcp/.well-known/oauth-protected-resource"
                 .into(),
+            allowed_origins: vec!["http://127.0.0.1:8080".into()],
             service_base_urls: BTreeMap::from([("registry".into(), "http://api:8787".into())]),
         },
         client: reqwest::Client::new(),
