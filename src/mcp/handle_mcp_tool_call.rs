@@ -4,8 +4,8 @@ use http::request::Parts;
 use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler,
     model::{
-        CallToolRequestParams, CallToolResponse, ListToolsResult, PaginatedRequestParams,
-        ServerCapabilities, ServerInfo, Tool,
+        CacheScope, CallToolRequestParams, CallToolResponse, ListToolsResult,
+        PaginatedRequestParams, ServerCapabilities, ServerInfo, Tool,
     },
     service::RequestContext,
 };
@@ -48,6 +48,12 @@ impl ServerHandler for McpGateway {
         tools.push(list_workspaces_tool::tool());
         Ok(ListToolsResult {
             tools,
+            // SEP-2549: clients negotiating protocol >= 2026-07-28 require cache
+            // directives on list results and reject the response without them.
+            // The catalog is per-principal (scope-gated), so it is private and
+            // never cached across callers.
+            ttl_ms: Some(0),
+            cache_scope: Some(CacheScope::Private),
             ..Default::default()
         })
     }
@@ -87,3 +93,7 @@ impl ServerHandler for McpGateway {
         .map(Into::into)
     }
 }
+
+#[cfg(test)]
+#[path = "handle_mcp_tool_call_tests.rs"]
+mod handle_mcp_tool_call_tests;
