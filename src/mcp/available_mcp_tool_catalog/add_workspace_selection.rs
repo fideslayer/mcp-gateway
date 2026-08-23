@@ -1,6 +1,8 @@
 use rmcp::model::JsonObject;
 use serde_json::{Map, Value};
 
+use super::workspace_parameter::group_contains_workspace_id;
+
 /// Adds the workspace selector required to scope every derived service tool.
 pub(super) fn with_workspace_selection(
     mut input_schema: JsonObject,
@@ -34,14 +36,4 @@ pub(super) fn with_workspace_selection(
         .expect("generated input schema required should be an array");
     required.push(Value::String("workspace_id".into()));
     input_schema
-}
-
-/// Reports whether the generated `path` or `query` group already carries `workspace_id`.
-pub(crate) fn group_contains_workspace_id(properties: &JsonObject, location: &str) -> bool {
-    properties
-        .get(location)
-        .and_then(Value::as_object)
-        .and_then(|group| group.get("properties"))
-        .and_then(Value::as_object)
-        .is_some_and(|group_properties| group_properties.contains_key("workspace_id"))
 }
