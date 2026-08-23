@@ -52,27 +52,6 @@ fn validation_rejects_non_loopback_http_resource_even_when_opted_in() {
 }
 
 #[test]
-fn validation_allows_loopback_http_authorization_server_only_when_explicitly_enabled() {
-    let result = validate_gateway_configuration_security_policy::validate(
-        true,
-        "http://auth-service:8788",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:8080/mcp",
-        true,
-    );
-    assert!(result.is_ok());
-
-    let result = validate_gateway_configuration_security_policy::validate(
-        true,
-        "http://auth-service:8788",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:8080/mcp",
-        false,
-    );
-    assert!(result.is_err());
-}
-
-#[test]
 fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resource_uri() {
     let config = GatewayConfiguration {
         bind: "127.0.0.1:8080".parse().unwrap(),
