@@ -1,6 +1,8 @@
 use rmcp::model::JsonObject;
 use serde_json::{Map, Value};
 
+use super::workspace_parameter::group_contains_workspace_id;
+
 /// Adds the workspace selector required to scope every derived service tool.
 pub(super) fn with_workspace_selection(
     mut input_schema: JsonObject,
@@ -21,13 +23,10 @@ pub(super) fn with_workspace_selection(
             "description": "Authorized FidesLayer workspace ID that scopes this operation."
         }),
     );
-    let query_contains_workspace_id = properties
-        .get("query")
-        .and_then(Value::as_object)
-        .and_then(|query| query.get("properties"))
-        .and_then(Value::as_object)
-        .is_some_and(|query_properties| query_properties.contains_key("workspace_id"));
-    if query_contains_workspace_id {
+    if ["path", "query"]
+        .iter()
+        .any(|location| group_contains_workspace_id(properties, location))
+    {
         return input_schema;
     }
     let required = input_schema

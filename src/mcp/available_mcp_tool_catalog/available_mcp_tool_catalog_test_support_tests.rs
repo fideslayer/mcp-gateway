@@ -68,3 +68,29 @@ pub(crate) fn mutating_available_mcp_tool(base_url: String) -> AvailableMcpTool 
         tool: Tool::new("test__write", "test fixture", Arc::new(Map::new())),
     }
 }
+pub(crate) fn workspace_path_tool(base_url: String) -> AvailableMcpTool {
+    let input_schema = serde_json::json!({
+        "type": "object",
+        "properties": {
+            "path": {
+                "type": "object",
+                "properties": { "workspace_id": { "type": "string" } },
+                "required": ["workspace_id"]
+            }
+        },
+        "required": ["path"]
+    });
+    AvailableMcpTool {
+        name: "test__export".into(),
+        method: Method::GET,
+        path: "/api/v1/workspaces/{workspace_id}/export".into(),
+        base_url,
+        read_only: true,
+        requires_workspace_selection: true,
+        tool: Tool::new(
+            "test__export",
+            "test fixture",
+            Arc::new(input_schema.as_object().unwrap().clone()),
+        ),
+    }
+}

@@ -8,7 +8,6 @@ use crate::mcp::{
 };
 
 use super::{
-    add_selected_workspace_to_query::add_selected_workspace_to_query,
     build_owning_service_request::{endpoint, query},
     create_discovery_catalog_result::create_discovery_catalog_result,
     create_service_identity_assertion::ServiceIdentityAssertion,
@@ -16,6 +15,7 @@ use super::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
     },
+    pin_selected_workspace::pin_selected_workspace,
     require_write_scope::missing_write_eligibility,
     selected_workspace::selected_workspace_id,
 };
@@ -37,7 +37,7 @@ impl McpGateway {
             None
         };
         if let Some(workspace_id) = selected_workspace.as_deref() {
-            add_selected_workspace_to_query(tool, &mut arguments, workspace_id)?;
+            pin_selected_workspace(tool, &mut arguments, workspace_id)?;
         }
         let service_identity_headers = if let Some(workspace_id) = selected_workspace.as_deref() {
             ServiceIdentityAssertion::new(
@@ -67,6 +67,7 @@ impl McpGateway {
             return Ok(result);
         }
 
+        let authorization = parts.headers[http::header::AUTHORIZATION].clone();
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self
@@ -74,6 +75,7 @@ impl McpGateway {
             .client
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
+            .header(http::header::AUTHORIZATION, authorization)
             .headers(service_identity_headers)
             .headers(trace_headers)
             .query(&query(&arguments));

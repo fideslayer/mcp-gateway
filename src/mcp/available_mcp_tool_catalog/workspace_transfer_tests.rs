@@ -56,3 +56,43 @@ fn exposes_workspace_discovery_without_requiring_a_workspace_selection() {
             })
     );
 }
+
+#[test]
+fn workspace_transfer_tools_select_the_workspace_from_the_path_and_inline_body_schemas() {
+    let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
+        "registry".to_string(),
+        "http://registry.test".to_string(),
+    )]))
+    .unwrap();
+    let export = catalog
+        .find_available_tool(false, "registry__export_workspace")
+        .expect("export tool")
+        .tool();
+    let decision = catalog
+        .find_available_tool(true, "registry__decide_workspace_import")
+        .expect("decision tool")
+        .tool();
+
+    assert_eq!(
+        export.input_schema["required"],
+        serde_json::json!(["path"]),
+        "path.workspace_id already selects the workspace"
+    );
+    assert_eq!(
+        export.input_schema["properties"]["path"]["required"],
+        serde_json::json!(["workspace_id"])
+    );
+    assert_eq!(
+        decision.input_schema["properties"]["body"]["properties"]["decision"]["enum"],
+        serde_json::json!(["approve", "deny"])
+    );
+    for tool in catalog.list_available_tools(true) {
+        assert!(
+            !serde_json::to_string(&tool.input_schema)
+                .unwrap()
+                .contains("$ref"),
+            "{} must not expose unresolved references",
+            tool.name
+        );
+    }
+}
