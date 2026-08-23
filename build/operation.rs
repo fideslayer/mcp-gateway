@@ -1,7 +1,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Service, references, schema};
+use super::{Service, component_schemas, schema};
 
 #[derive(Serialize)]
 pub struct Tool {
@@ -19,7 +19,7 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
         .get("paths")
         .and_then(Value::as_object)
         .ok_or("OpenAPI document has no paths object")?;
-    let schemas = references::component_schemas(&document);
+    let schemas = component_schemas::extract(&document);
     let mut tools = Vec::new();
     for (path, item) in paths {
         let item = item.as_object().ok_or("path item must be an object")?;
