@@ -8,7 +8,6 @@ use crate::mcp::{
 };
 
 use super::{
-    add_selected_workspace_to_query::add_selected_workspace_to_query,
     build_owning_service_request::{endpoint, query},
     create_discovery_catalog_result::create_discovery_catalog_result,
     create_service_identity_assertion::ServiceIdentityAssertion,
@@ -16,6 +15,7 @@ use super::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
     },
+    pin_selected_workspace::pin_selected_workspace,
     require_write_scope::missing_write_eligibility,
     selected_workspace::selected_workspace_id,
 };
@@ -37,7 +37,7 @@ impl McpGateway {
             None
         };
         if let Some(workspace_id) = selected_workspace.as_deref() {
-            add_selected_workspace_to_query(tool, &mut arguments, workspace_id)?;
+            pin_selected_workspace(tool, &mut arguments, workspace_id)?;
         }
         let service_identity_headers = if let Some(workspace_id) = selected_workspace.as_deref() {
             ServiceIdentityAssertion::new(

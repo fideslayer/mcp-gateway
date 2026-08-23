@@ -21,13 +21,10 @@ pub(super) fn with_workspace_selection(
             "description": "Authorized FidesLayer workspace ID that scopes this operation."
         }),
     );
-    let query_contains_workspace_id = properties
-        .get("query")
-        .and_then(Value::as_object)
-        .and_then(|query| query.get("properties"))
-        .and_then(Value::as_object)
-        .is_some_and(|query_properties| query_properties.contains_key("workspace_id"));
-    if query_contains_workspace_id {
+    if ["path", "query"]
+        .iter()
+        .any(|location| group_contains_workspace_id(properties, location))
+    {
         return input_schema;
     }
     let required = input_schema
@@ -37,4 +34,14 @@ pub(super) fn with_workspace_selection(
         .expect("generated input schema required should be an array");
     required.push(Value::String("workspace_id".into()));
     input_schema
+}
+
+/// Reports whether the generated `path` or `query` group already carries `workspace_id`.
+pub(crate) fn group_contains_workspace_id(properties: &JsonObject, location: &str) -> bool {
+    properties
+        .get(location)
+        .and_then(Value::as_object)
+        .and_then(|group| group.get("properties"))
+        .and_then(Value::as_object)
+        .is_some_and(|group_properties| group_properties.contains_key("workspace_id"))
 }

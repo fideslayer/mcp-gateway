@@ -1,4 +1,3 @@
-mod add_selected_workspace_to_query;
 mod authenticated_mcp_principal;
 mod build_owning_service_request;
 #[cfg(test)]
@@ -8,6 +7,7 @@ mod create_discovery_catalog_result;
 mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
 mod map_owning_service_failure_to_mcp_error;
+mod pin_selected_workspace;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
@@ -23,5 +23,7 @@ mod create_service_identity_assertion_tests;
 mod mutation_scope_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
+#[cfg(test)]
+mod workspace_path_tests;
 #[cfg(test)]
 mod workspace_query_tests;

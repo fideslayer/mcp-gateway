@@ -1,9 +1,15 @@
 #[path = "parameters.rs"]
 mod parameters;
+#[path = "references.rs"]
+mod references;
 
 use serde_json::{Map, Value};
 
-pub fn input(path: &Map<String, Value>, operation: &Map<String, Value>) -> Result<Value, String> {
+pub fn input(
+    path: &Map<String, Value>,
+    operation: &Map<String, Value>,
+    schemas: &Map<String, Value>,
+) -> Result<Value, String> {
     let mut properties = Map::new();
     let mut required = Vec::new();
     parameters::group(
@@ -42,7 +48,9 @@ pub fn input(path: &Map<String, Value>, operation: &Map<String, Value>) -> Resul
     if !required.is_empty() {
         output.insert("required".into(), Value::Array(required));
     }
-    Ok(Value::Object(output))
+    let mut output = Value::Object(output);
+    references::inline(&mut output, schemas)?;
+    Ok(output)
 }
 
 fn body(operation: &Map<String, Value>) -> Option<Value> {
