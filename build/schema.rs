@@ -1,9 +1,9 @@
 #[path = "parameters.rs"]
 mod parameters;
-#[path = "references.rs"]
-mod references;
 
 use serde_json::{Map, Value};
+
+use super::references;
 
 pub fn input(
     path: &Map<String, Value>,
