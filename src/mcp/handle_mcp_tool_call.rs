@@ -15,7 +15,7 @@ use super::{
     AppState,
     can_principal_write::can_principal_write,
     custom_tools::{list_workspaces_service, list_workspaces_tool},
-    list_available_mcp_tools::list_available_mcp_tools,
+    list_tools::list_tools,
     select_available_mcp_tool::{available_mcp_tool, requested_available_mcp_tool},
 };
 
@@ -44,12 +44,7 @@ impl ServerHandler for McpGateway {
             context.extensions.get::<Parts>(),
             &self.state.config.write_scope,
         );
-        let mut tools = list_available_mcp_tools(&self.state.catalog, can_write);
-        tools.push(list_workspaces_tool::tool());
-        Ok(ListToolsResult {
-            tools,
-            ..Default::default()
-        })
+        Ok(list_tools(&self.state.catalog, can_write))
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
