@@ -245,9 +245,9 @@ The gateway is a policy and compatibility boundary, not a second Registry data s
 ## Development quality gates
 
 ```sh
-cargo fmt -- --check
-cargo test
-cargo clippy --all-targets --all-features -- -D warnings
+cargo fmt --all -- --check
+cargo nextest run --locked
+cargo clippy --locked --all-targets --all-features -- -D warnings
 ```
 
 ## License
