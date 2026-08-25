@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use axum::{
-    body::Body,
+    body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
 use tower::ServiceExt;
@@ -11,9 +11,8 @@ use crate::{
     mcp::{AppState, available_mcp_tool_catalog::AvailableMcpToolCatalog},
 };
 
-#[tokio::test]
-async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
-    let state = Arc::new(AppState {
+fn test_state() -> Arc<AppState> {
+    Arc::new(AppState {
         config: GatewayConfiguration {
             bind: "127.0.0.1:8080".parse().unwrap(),
             require_auth: true,
@@ -36,16 +35,43 @@ async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
             "http://api:8787".into(),
         )]))
         .unwrap(),
-    });
+    })
+}
+
+#[tokio::test]
+async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
     let request = Request::get("/mcp/.well-known/oauth-protected-resource")
         .body(Body::empty())
         .unwrap();
 
     let response = super::gateway_routes()
-        .with_state(state)
+        .with_state(test_state())
         .oneshot(request)
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn mcp_relative_protected_resource_metadata_advertises_the_configured_contract() {
+    let response = super::gateway_routes()
+        .with_state(test_state())
+        .oneshot(
+            Request::get("/mcp/.well-known/oauth-protected-resource")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+        serde_json::json!({
+            "resource": "http://127.0.0.1:8080/mcp",
+            "authorization_servers": ["https://issuer.example/"],
+            "scopes_supported": ["fideslayer:read", "fideslayer:write"],
+        })
+    );
 }
