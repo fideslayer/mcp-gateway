@@ -65,4 +65,16 @@ mod tests {
             .is_err()
         );
     }
+
+    #[test]
+    fn rejects_an_origin_configuration_with_a_query() {
+        assert!(
+            origin(
+                "MCP_ALLOWED_ORIGINS",
+                "https://app.fideslayer.com?tenant=main",
+                false
+            )
+            .is_err()
+        );
+    }
 }
