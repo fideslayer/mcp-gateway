@@ -55,6 +55,13 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 
 ## Run and verify
 
+Initialize the pinned OpenAPI contract before building; the catalog generator
+reads it at build time:
+
+```sh
+git submodule update --init --recursive
+```
+
 ```sh
 cargo run
 curl http://127.0.0.1:8080/health
