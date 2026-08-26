@@ -20,6 +20,15 @@ use crate::{
 
 #[tokio::test]
 async fn injects_selected_workspace_into_workspace_query_parameters() {
+    assert_workspace_query_forwarded(json!({ "workspace_id": "workspace_456" })).await;
+}
+
+#[tokio::test]
+async fn injects_query_group_workspace_into_workspace_query_parameters() {
+    assert_workspace_query_forwarded(json!({ "query": { "workspace_id": "workspace_456" } })).await;
+}
+
+async fn assert_workspace_query_forwarded(arguments: serde_json::Value) {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
         .route("/api/v1/systems", get(capture_query))
@@ -45,11 +54,7 @@ async fn injects_selected_workspace_into_workspace_query_parameters() {
         effective_capabilities: vec![],
     });
     gateway
-        .call_owning_service(
-            &tool,
-            json!({ "workspace_id": "workspace_456" }),
-            &request.into_parts().0,
-        )
+        .call_owning_service(&tool, arguments, &request.into_parts().0)
         .await
         .unwrap();
     assert_eq!(
