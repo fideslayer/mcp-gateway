@@ -7,11 +7,11 @@ use axum::{Router, middleware, routing::get};
 use gateway_configuration::GatewayConfiguration;
 use mcp::{
     AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog, health,
-    protected_resource_metadata,
+    protected_resource_metadata, streamable_http_config,
 };
 use reqwest::Client;
 use rmcp::transport::streamable_http_server::{
-    StreamableHttpServerConfig, StreamableHttpService, session::never::NeverSessionManager,
+    StreamableHttpService, session::never::NeverSessionManager,
 };
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -56,11 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mcp_service = StreamableHttpService::new(
         move || Ok(McpGateway::new(mcp_state.clone())),
         NeverSessionManager::default().into(),
-        StreamableHttpServerConfig::default()
-            .with_allowed_hosts(allowed_hosts)
-            .with_allowed_origins(allowed_origins)
-            .with_legacy_session_mode(false)
-            .with_stateless_protocol_metadata_required(true),
+        streamable_http_config(allowed_hosts, allowed_origins),
     );
     let app = gateway_routes()
         .nest_service("/mcp", mcp_service)

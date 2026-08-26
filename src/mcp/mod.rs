@@ -8,8 +8,10 @@ mod list_available_mcp_tools;
 mod select_available_mcp_tool;
 #[path = "server_handler/server_handler.rs"]
 mod server_handler;
+mod transport;
 
 pub use handle_mcp_tool_call::McpGateway;
+pub(crate) use transport::streamable_http_config;
 
 #[derive(Clone)]
 pub struct AppState {
