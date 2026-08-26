@@ -3,7 +3,9 @@ use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::Value;
 
 use crate::mcp::{
-    McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
+    McpGateway,
+    authorize_mutation::{authorization_request, authorize},
+    available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
 
@@ -67,7 +69,38 @@ impl McpGateway {
             return Ok(result);
         }
 
-        let authorization = parts.headers[http::header::AUTHORIZATION].clone();
+        if !tool.read_only && self.state.config.enable_mutation_authorization {
+            let Some(workspace_id) = selected_workspace.as_deref() else {
+                return Ok(
+                    crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
+                        "Workspace selection required",
+                    ),
+                );
+            };
+            let Some(bearer_token) = parts.headers.get(http::header::AUTHORIZATION) else {
+                return Ok(
+                    crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
+                        "Authentication context missing",
+                    ),
+                );
+            };
+            let allowed = authorize(
+                &self.state.client,
+                &self.state.config.auth_service_url,
+                &self.state.config.auth_service_api_key,
+                bearer_token,
+                &authorization_request(tool, workspace_id),
+            )
+            .await;
+            if !matches!(allowed, Ok(true)) {
+                return Ok(
+                    crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
+                        "Mutation authorization denied",
+                    ),
+                );
+            }
+        }
+
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self
@@ -75,7 +108,6 @@ impl McpGateway {
             .client
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
-            .header(http::header::AUTHORIZATION, authorization)
             .headers(service_identity_headers)
             .headers(trace_headers)
             .query(&query(&arguments));
