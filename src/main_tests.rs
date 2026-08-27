@@ -23,6 +23,7 @@ fn test_state() -> Arc<AppState> {
             authorization_server: "https://issuer.example/".into(),
             required_scope: "fideslayer:read".into(),
             write_scope: "fideslayer:write".into(),
+            enable_mutation_authorization: false,
             resource_uri: "http://127.0.0.1:8080/mcp".into(),
             resource_metadata_url: "http://127.0.0.1:8080/mcp/.well-known/oauth-protected-resource"
                 .into(),

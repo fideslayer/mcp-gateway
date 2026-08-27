@@ -52,7 +52,7 @@ async fn forwards_workspace_discovery_without_a_workspace_selection_or_signed_co
         .unwrap();
 
     let headers = captured.lock().unwrap().take().unwrap();
-    assert_eq!(headers["authorization"], "Bearer caller-token");
+    assert!(!headers.contains_key("authorization"));
     assert!(!headers.contains_key("x-fideslayer-context-workspace-id"));
     assert!(!headers.contains_key("x-fideslayer-context-signature"));
 }

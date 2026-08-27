@@ -19,6 +19,7 @@ pub struct GatewayConfiguration {
     pub authorization_server: String,
     pub required_scope: String,
     pub write_scope: String,
+    pub enable_mutation_authorization: bool,
     pub resource_uri: String,
     pub resource_metadata_url: String,
     pub allowed_origins: Vec<String>,

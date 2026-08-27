@@ -65,6 +65,6 @@ async fn forwards_validated_caller_bearer_with_signed_service_identity_headers()
         "workspace_456"
     );
     assert!(headers.contains_key("x-fideslayer-context-signature"));
-    assert_eq!(headers["authorization"], "Bearer caller-token");
+    assert!(!headers.contains_key("authorization"));
     assert!(!headers.contains_key("x-untrusted-client-header"));
 }
