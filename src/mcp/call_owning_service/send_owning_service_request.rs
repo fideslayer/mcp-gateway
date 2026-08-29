@@ -3,13 +3,12 @@ use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::Value;
 
 use crate::mcp::{
-    McpGateway,
-    authorize_mutation::{authorization_request, authorize},
-    available_mcp_tool_catalog::AvailableMcpTool,
+    McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
 
 use super::{
+    authorize_tool_mutation::authorize_tool_mutation,
     build_owning_service_request::{endpoint, query},
     create_discovery_catalog_result::create_discovery_catalog_result,
     create_service_identity_assertion::ServiceIdentityAssertion,
@@ -18,7 +17,7 @@ use super::{
         signed_service_identity_headers_could_not_be_created,
     },
     pin_selected_workspace::pin_selected_workspace,
-    require_write_scope::missing_write_eligibility,
+    require_write_scope::{missing_required_scope, missing_write_eligibility},
     selected_workspace::selected_workspace_id,
 };
 
@@ -52,53 +51,24 @@ impl McpGateway {
         } else {
             HeaderMap::new()
         };
-        if !principal
-            .scopes
-            .iter()
-            .any(|scope| scope == &self.state.config.required_scope)
-        {
-            return Ok(
-                crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
-                    "Required scope missing",
-                ),
-            );
+        if let Some(result) = missing_required_scope(principal, &self.state.config.required_scope) {
+            return Ok(result);
         }
         if let Some(result) =
             missing_write_eligibility(tool, principal, &self.state.config.write_scope)
         {
             return Ok(result);
         }
-
-        if !tool.read_only && self.state.config.enable_mutation_authorization {
-            let Some(workspace_id) = selected_workspace.as_deref() else {
-                return Ok(
-                    crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
-                        "Workspace selection required",
-                    ),
-                );
-            };
-            let Some(bearer_token) = parts.headers.get(http::header::AUTHORIZATION) else {
-                return Ok(
-                    crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
-                        "Authentication context missing",
-                    ),
-                );
-            };
-            let allowed = authorize(
-                &self.state.client,
-                &self.state.config.auth_service_url,
-                &self.state.config.auth_service_api_key,
-                bearer_token,
-                &authorization_request(tool, workspace_id),
-            )
-            .await;
-            if !matches!(allowed, Ok(true)) {
-                return Ok(
-                    crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
-                        "Mutation authorization denied",
-                    ),
-                );
-            }
+        if let Err(result) = authorize_tool_mutation(
+            tool,
+            selected_workspace.as_deref(),
+            &parts.headers,
+            &self.state.client,
+            &self.state.config,
+        )
+        .await
+        {
+            return Ok(result);
         }
 
         let mut trace_headers = HeaderMap::new();

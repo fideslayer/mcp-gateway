@@ -39,7 +39,6 @@ pub(super) fn config() -> GatewayConfiguration {
         authorization_server: "https://issuer.example/".into(),
         required_scope: "fideslayer:read".into(),
         write_scope: "fideslayer:write".into(),
-        enable_mutation_authorization: false,
         resource_uri: "https://mcp.example".into(),
         resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
         allowed_origins: vec!["https://mcp.example".into()],
