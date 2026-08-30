@@ -12,6 +12,7 @@ jobs:
         with:
           submodules: recursive
           token: ${{ secrets.REGISTRY_READ_TOKEN || github.token }}
+      - run: scripts/validate-registry-submodule.sh
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
