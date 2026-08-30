@@ -32,4 +32,12 @@ fn invalid(id: &str, url: &str) -> bool {
             .all(|character| character.is_ascii_alphanumeric() || character == '_')
         || url.trim().is_empty()
         || url.trim() != url
+        || invalid_base_url(url)
+}
+
+fn invalid_base_url(url: &str) -> bool {
+    let Ok(uri) = url.parse::<http::Uri>() else {
+        return true;
+    };
+    !matches!(uri.scheme_str(), Some("http" | "https")) || uri.authority().is_none()
 }
