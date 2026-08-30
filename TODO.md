@@ -83,12 +83,10 @@ The gateway is **not yet production-safe** until the remaining trust-boundary an
 - [ ] Confirm HTTP `401` is used for authentication failures and HTTP `403` for authenticated authorization failures.
 - [ ] Confirm MCP discovery and authorization behavior with every supported client.
 
-### Session and request security
+### Stateless request and transport security
 
-- [ ] Bind `mcp-session-id` to the authenticated principal and workspace.
-- [ ] Reject session reuse by a different authenticated principal.
-- [ ] Define session expiry, cleanup, and bounded session storage.
-- [ ] Ensure session IDs are never treated as authentication.
+The gateway uses a stateless Streamable HTTP transport with `NeverSessionManager`; it does not issue, require, or persist `mcp-session-id` values. Session-binding, reuse, expiry, and storage work therefore does not apply to this service.
+
 - [ ] Add request body and tool-argument size limits.
 - [ ] Add per-request timeout and upstream timeout limits.
 - [ ] Add maximum upstream response size limits.
