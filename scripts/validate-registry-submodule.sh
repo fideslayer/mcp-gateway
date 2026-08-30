@@ -4,7 +4,7 @@ set -eu
 repo_root=$(git rev-parse --show-toplevel)
 # Hooks export these variables for the superproject. Clear them before invoking
 # Git in the Registry submodule, otherwise its commands resolve incorrectly.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+unset $(git rev-parse --local-env-vars)
 submodule_path='openapi/contracts/registry'
 submodule_name="$submodule_path"
 

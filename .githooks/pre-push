@@ -4,7 +4,7 @@ set -eu
 repo_root=$(git rev-parse --show-toplevel)
 # Git exports these while running hooks; leaving them set makes the submodule
 # commands below resolve against the superproject instead of Registry.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+unset $(git rev-parse --local-env-vars)
 cd "$repo_root"
 
 printf '%s\n' 'Running Rust pre-push validation...'
