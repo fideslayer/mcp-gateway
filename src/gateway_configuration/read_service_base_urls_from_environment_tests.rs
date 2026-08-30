@@ -38,3 +38,17 @@ fn rejects_invalid_service_ids_and_blank_urls() {
         );
     }
 }
+
+#[test]
+fn rejects_service_base_urls_without_an_http_authority() {
+    for raw in [
+        r#"{"registry":"not-a-url"}"#,
+        r#"{"registry":"https://"}"#,
+        r#"{"registry":"ftp://registry.example"}"#,
+    ] {
+        assert!(
+            parse_service_base_urls(raw).is_err(),
+            "expected {raw:?} to fail"
+        );
+    }
+}
