@@ -29,6 +29,8 @@ fn rejects_invalid_service_ids_and_blank_urls() {
         r#"{"":"https://registry.example"}"#,
         r#"{"registry-api":"https://registry.example"}"#,
         r#"{"registry":"  "}"#,
+        r#"{"registry":" https://registry.example"}"#,
+        r#"{"registry":"https://registry.example "}"#,
     ] {
         assert!(
             parse_service_base_urls(raw).is_err(),
