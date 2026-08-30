@@ -79,7 +79,7 @@ pnpm dlx @modelcontextprotocol/inspector --tui \
   --transport http \
   --server-url http://127.0.0.1:8080/mcp \
   --client-id rdn0mTT2VUzOf73LNSrZXZiND74dtoo0 \
-  --callback-url http://127.0.0.1:8765/oauth/callback
+  --callback-url http://localhost:6274/oauth/callback
 ```
 
 The native OAuth client is pre-registered, so the Inspector TUI also works against tenants that disable dynamic client registration. Keep `--client-id` in the command and use the exact registered callback URL above. The Inspector's loopback listener handles the authorization response at `/oauth/callback`; registering or passing `/callback` lets the browser authorize but leaves the Inspector without the authorization code. Complete the browser OAuth flow when the Inspector opens it. The TUI then uses the acquired bearer token to discover and call the MCP tools available to the authenticated user. Use the client ID and callback URL configured for your environment; the values above are for the local development setup.
