@@ -42,7 +42,7 @@ fn origin(
     let authority = uri.authority().ok_or_else(|| {
         GatewayConfigurationError::Invalid(variable, "must include an authority".into())
     })?;
-    if !allow_resource_path && (uri.path() != "/" || uri.query().is_some()) {
+    if !allow_resource_path && (uri.path() != "/" || uri.query().is_some() || value.contains('#')) {
         return Err(GatewayConfigurationError::Invalid(
             variable,
             "entries must be origins without a path or query".into(),

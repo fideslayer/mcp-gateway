@@ -13,3 +13,13 @@ fn configured_origins_trim_blanks_and_deduplicate_the_resource_origin() {
         ["https://mcp.fideslayer.com", "https://app.fideslayer.com"]
     );
 }
+
+#[test]
+fn rejects_an_origin_configuration_with_a_fragment() {
+    let result = allowed_origins::from_configured_values(
+        "https://mcp.fideslayer.com/mcp",
+        Some("https://app.fideslayer.com#callback"),
+    );
+
+    assert!(result.is_err());
+}
