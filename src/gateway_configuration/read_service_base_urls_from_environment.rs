@@ -31,4 +31,5 @@ fn invalid(id: &str, url: &str) -> bool {
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || character == '_')
         || url.trim().is_empty()
+        || url.trim() != url
 }
