@@ -39,5 +39,9 @@ fn invalid_base_url(url: &str) -> bool {
     let Ok(uri) = url.parse::<http::Uri>() else {
         return true;
     };
-    !matches!(uri.scheme_str(), Some("http" | "https")) || uri.authority().is_none()
+    !matches!(uri.scheme_str(), Some("http" | "https"))
+        || uri.authority().is_none()
+        || uri
+            .path_and_query()
+            .is_some_and(|path_and_query| path_and_query.query().is_some())
 }
