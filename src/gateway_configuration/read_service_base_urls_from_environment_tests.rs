@@ -52,3 +52,13 @@ fn rejects_service_base_urls_without_an_http_authority() {
         );
     }
 }
+
+#[test]
+fn rejects_service_base_urls_with_queries() {
+    let raw = r#"{"registry":"https://registry.example?source=environment"}"#;
+
+    assert!(
+        parse_service_base_urls(raw).is_err(),
+        "expected {raw:?} to fail"
+    );
+}
