@@ -37,4 +37,6 @@ mod allowed_origins_configuration_tests;
 #[cfg(test)]
 mod gateway_configuration_tests;
 #[cfg(test)]
+mod read_service_base_urls_from_environment_tests;
+#[cfg(test)]
 mod validate_gateway_configuration_security_policy_tests;
