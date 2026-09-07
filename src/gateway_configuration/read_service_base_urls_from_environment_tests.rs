@@ -24,6 +24,11 @@ fn rejects_invalid_json_service_base_urls() {
 }
 
 #[test]
+fn rejects_empty_service_base_url_maps() {
+    assert!(parse_service_base_urls("{}").is_err());
+}
+
+#[test]
 fn rejects_invalid_service_ids_and_blank_urls() {
     for raw in [
         r#"{"":"https://registry.example"}"#,
