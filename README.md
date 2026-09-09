@@ -19,7 +19,7 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 - The OpenAPI-derived catalog is generated during the build from pinned canonical-contract submodules and embedded in the binary; startup never fetches or parses OpenAPI
 - Every supported OpenAPI operation becomes a namespaced MCP tool at build time; mutations remain hidden by default
 - The gateway uses the current stateless MCP Streamable HTTP transport: it does not mint, require, or persist `mcp-session-id` values
-- `Authorization: Bearer *** is required by default for tool calls; Auth Service validates the user token and projects trusted subject, workspace, scope, and capability context
+- `Authorization: Bearer <access-token>` is required by default for tool calls; Auth Service validates the user token and projects trusted subject, workspace, scope, and capability context
 - Mutation tools are visible only to principals with both `fideslayer:write` and Auth Service's effective `write` capability
 - Registry authorization remains authoritative: tenant/workspace/System authorization and capability policy must be enforced by the Registry before state-changing operations; the gateway never forwards the original user token downstream.
 - The gateway must preserve the shared Registry MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
