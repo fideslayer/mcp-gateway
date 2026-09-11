@@ -9,8 +9,8 @@ Implemented in the gateway:
 - `rmcp` Streamable HTTP transport.
 - Read-only product tool surface.
 - Default mutation deny-list.
-- RS256 JWT validation against configured JWKS.
-- Issuer, audience, expiry, subject, workspace claim, and required-scope validation.
+- Bearer token validation delegated to the Auth Service (`AUTH_SERVICE_URL/v1/verify`).
+- Auth Service projects a trusted subject, workspace membership, and scope/capability context for each request.
 - Protected Resource Metadata endpoint.
 - HTTP `401` authentication failures with OAuth resource metadata challenge.
 - Internal `MCP_DOWNSTREAM_API_KEY` instead of customer Bearer-token passthrough.
