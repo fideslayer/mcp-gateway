@@ -1,11 +1,10 @@
-use http::{HeaderMap, request::Parts};
-use rmcp::{ErrorData as McpError, model::CallToolResult};
-use serde_json::Value;
-
 use crate::mcp::{
     McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
+use http::{HeaderMap, request::Parts};
+use rmcp::{ErrorData as McpError, model::CallToolResult};
+use serde_json::Value;
 
 use super::{
     authorize_tool_mutation::authorize_tool_mutation,
@@ -19,6 +18,7 @@ use super::{
     pin_selected_workspace::pin_selected_workspace,
     require_write_scope::{missing_required_scope, missing_write_eligibility},
     selected_workspace::selected_workspace_id,
+    verified_bearer_headers::verified_bearer_headers,
 };
 
 impl McpGateway {
@@ -70,7 +70,6 @@ impl McpGateway {
         {
             return Ok(result);
         }
-
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self
@@ -79,6 +78,7 @@ impl McpGateway {
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
             .headers(service_identity_headers)
+            .headers(verified_bearer_headers(parts)?)
             .headers(trace_headers)
             .query(&query(&arguments));
         let response = match arguments.get("body") {

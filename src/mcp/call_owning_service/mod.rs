@@ -12,6 +12,9 @@ mod pin_selected_workspace;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
+mod verified_bearer_headers;
+#[cfg(test)]
+mod verified_bearer_headers_tests;
 
 #[cfg(test)]
 #[path = "call_owning_service_test_support_tests.rs"]

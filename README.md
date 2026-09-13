@@ -21,7 +21,7 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 - The gateway uses the current stateless MCP Streamable HTTP transport: it does not mint, require, or persist `mcp-session-id` values
 - `Authorization: Bearer <access-token>` is required by default for tool calls; Auth Service validates the user token and projects trusted subject, workspace, scope, and capability context
 - Mutation tools are visible only to principals with both `fideslayer:write` and Auth Service's effective `write` capability
-- Registry authorization remains authoritative: tenant/workspace/System authorization and capability policy must be enforced by the Registry before state-changing operations; the gateway never forwards the original user token downstream.
+- Registry authorization remains authoritative: tenant/workspace/System authorization and capability policy must be enforced by the Registry before state-changing operations; the gateway forwards the Auth Service-validated bearer only to configured trusted owning services so they can obtain authoritative Auth Service decisions.
 - The gateway must preserve the shared Registry MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
 
 The internal FidesLayer agent and a customer's personal agent are different client roles, not different Registry contracts. The system has three distinct agent layers:
@@ -187,7 +187,7 @@ The gateway is fail-closed by default and now requires:
 - HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
 - Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Registry.
 - A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.
-- No unsigned principal headers or customer's original `Authorization` header forwarded downstream.
+- No unsigned principal or arbitrary client headers forwarded downstream. The validated bearer accompanies the internal key and signed context only to deployment-configured trusted owning services; HTTP redirects are never followed.
 - Read-only OpenAPI operations only; mutations remain disabled by default.
 
 The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, reject replayed nonces, and enforce final workspace/System ABAC. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
@@ -219,16 +219,19 @@ flowchart LR
   Web -->|user JWT<br/>MCP tools/list + tools/call| Gateway
   Custom -->|user JWT<br/>MCP tools/list + tools/call| Gateway
   Gateway -->|validate JWT + trusted context| AuthService
-  Gateway -->|internal API key + signed assertion<br/>subject + workspace + nonce| Registry
+  Gateway -->|validated bearer + internal API key<br/>signed subject + workspace + nonce| Registry
 ```
 
 The web user-facing agent and a customer's Claude/Codex/Cursor agent are peer
 MCP clients of the public gateway. Auth0 owns login and token issuance; Auth
 Service validates the user JWT and projects trusted membership, workspace, scope,
 and capability context. The gateway routes authorized tool calls and translates
-them to the internal service boundary. It never forwards the original user JWT to
-Registry: Registry receives only the gateway's internal credential and signed
-subject/workspace assertion, then enforces final resource ABAC. Runtime execution
+them to configured trusted owning services. Registry receives the validated user
+bearer, the gateway's internal credential, and the signed subject/workspace
+assertion. Registry uses that bearer with Auth Service's existing authorization
+and membership endpoints and enforces final resource ABAC. Signed scope is not a
+substitute for that policy decision. Service destinations come only from deployment
+configuration and the embedded catalog, never tool arguments; redirects are disabled. Runtime execution
 agents and their private tools are a separate concern and are not part of this
 customer MCP surface.
 
