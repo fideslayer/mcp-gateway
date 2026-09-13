@@ -1,0 +1,39 @@
+#!/usr/bin/env sh
+# Mandatory network regression gate: no live credentials or product databases.
+set -eu
+root=$(git rev-parse --show-toplevel)
+unset $(git rev-parse --local-env-vars)
+cd "$root"
+python=${SIGNED_REST_PYTHON:-python3}
+"$python" -c 'import mcp, cryptography, httpx'
+: "${AUTH_SERVICE_SOURCE:?Set AUTH_SERVICE_SOURCE to the Auth Service checkout (see docs/signed-rest-testing.md)}"
+registry=${REGISTRY_SOURCE:-$root/openapi/contracts/registry}
+container=${SIGNED_REST_POSTGRES_CONTAINER:-fideslayer-signed-rest-test-$$}
+owned=false
+cleanup() {
+  if [ "$owned" = true ]; then docker rm -fv "$container" >/dev/null; fi
+}
+trap cleanup EXIT HUP INT TERM
+if [ -z "${SIGNED_REST_POSTGRES_CONTAINER:-}" ]; then
+  docker run -d --name "$container" -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test \
+    -e POSTGRES_DB=test -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
+  owned=true
+fi
+ready=false
+for attempt in $(seq 1 60); do
+  if docker exec "$container" pg_isready -U test >/dev/null 2>&1; then ready=true; break; fi
+  sleep 1
+done
+if [ "$ready" != true ]; then printf '%s\n' 'Disposable PostgreSQL failed readiness' >&2; exit 1; fi
+cargo build --locked --manifest-path "$AUTH_SERVICE_SOURCE/Cargo.toml" --bin fideslayer-auth-service
+cargo build --locked --manifest-path "$registry/Cargo.toml" --bin registry
+cargo build --locked --bin fideslayer-mcp-gateway
+# Cargo's target directory can be shared explicitly by callers.
+auth_target=${CARGO_TARGET_DIR:-$AUTH_SERVICE_SOURCE/target}
+registry_target=${CARGO_TARGET_DIR:-$registry/target}
+gateway_target=${CARGO_TARGET_DIR:-$root/target}
+"$python" "$root/scripts/signed_rest_e2e.py" \
+  --auth-bin "$auth_target/debug/fideslayer-auth-service" \
+  --registry-bin "$registry_target/debug/registry" \
+  --gateway-bin "$gateway_target/debug/fideslayer-mcp-gateway" \
+  --postgres-container "$container"
