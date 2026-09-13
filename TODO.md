@@ -65,9 +65,9 @@ The gateway is **not yet production-safe** until the remaining trust-boundary an
 
 ### Token and credential handling
 
-- [ ] Keep the original customer `Authorization` header out of all downstream requests.
+- [x] Forward only the validated bearer to configured trusted owning services for authoritative Auth Service policy checks; reject redirects.
 - [ ] Keep the internal downstream key out of logs, traces, errors, and MCP tool content.
-- [ ] Add regression coverage proving customer tokens are never forwarded downstream.
+- [x] Cover validated bearer forwarding, arbitrary-header exclusion, and redirect credential isolation.
 - [ ] Decide whether startup JWKS loading is sufficient or add safe JWKS refresh on key rotation.
 - [ ] Add bounded timeouts and failure behavior for JWKS retrieval.
 - [ ] Consider certificate/TLS pinning or a tightly controlled issuer/JWKS allowlist where operationally appropriate.

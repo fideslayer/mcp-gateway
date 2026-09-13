@@ -31,6 +31,7 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
         "registry__list_report_versions".to_string(),
         "registry__list_reports".to_string(),
         "registry__list_runs".to_string(),
+        "registry__list_run_suites".to_string(),
     ]);
     let expected_mutations = BTreeSet::from([
         "registry__archive_run".to_string(),
@@ -44,8 +45,8 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
         "registry__delete_run".to_string(),
         "registry__execute_run".to_string(),
         "registry__review_run".to_string(),
-        "registry__start_runs_alias".to_string(),
-        "registry__start_validation_runs".to_string(),
+        "registry__create_run_suite".to_string(),
+        "registry__start_run_suite_runs".to_string(),
         "registry__stop_run".to_string(),
         "registry__unarchive_run".to_string(),
         "registry__update_flow".to_string(),

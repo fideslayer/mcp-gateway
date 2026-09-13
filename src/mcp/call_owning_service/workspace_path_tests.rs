@@ -82,7 +82,7 @@ async fn selects_and_signs_the_workspace_named_in_the_path_group() {
         headers["x-fideslayer-context-workspace-id"],
         "workspace_456"
     );
-    assert!(!headers.contains_key("authorization"));
+    assert_eq!(headers["authorization"], "Bearer caller-token");
 }
 
 #[tokio::test]

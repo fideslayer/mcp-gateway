@@ -45,7 +45,7 @@ async fn allow_mutation() -> Json<serde_json::Value> {
 async fn assert_mutation_forwarded(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {
     let captured = capture_mutation(scopes, effective_capabilities).await;
     let headers = captured.lock().unwrap().take().unwrap();
-    assert!(!headers.contains_key("authorization"));
+    assert_eq!(headers["authorization"], "Bearer caller-token");
 }
 
 async fn assert_mutation_blocked(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {

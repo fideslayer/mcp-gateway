@@ -1,4 +1,19 @@
 #[test]
+fn caller_cannot_select_a_service_destination() {
+    use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::read_only_available_mcp_tool;
+    let tool = read_only_available_mcp_tool("https://registry.example".into());
+    let arguments = serde_json::from_value(serde_json::json!({
+        "base_url": "https://attacker.example", "url": "https://attacker.example",
+        "endpoint": "https://attacker.example", "headers": {"authorization": "spoofed"}
+    }))
+    .unwrap();
+    assert_eq!(
+        super::build_owning_service_request::endpoint(&tool, &arguments).unwrap(),
+        "https://registry.example/items"
+    );
+}
+
+#[test]
 fn missing_path_parameter_names_the_first_unsubstituted_parameter() {
     assert_eq!(
         super::build_owning_service_request::missing_path_parameter(

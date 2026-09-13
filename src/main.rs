@@ -2,6 +2,7 @@ mod auth;
 mod gateway_configuration;
 mod gateway_observability;
 mod mcp;
+mod trusted_http_client;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::{Router, middleware, routing::get};
 use gateway_configuration::GatewayConfiguration;
@@ -9,7 +10,6 @@ use mcp::{
     AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog, health,
     protected_resource_metadata, streamable_http_config,
 };
-use reqwest::Client;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpService, session::never::NeverSessionManager,
 };
@@ -38,7 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(authority) = resource_authority {
         allowed_hosts.push(authority.to_string());
     }
-    let client = Client::new();
+    let client = trusted_http_client::build()?;
     let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&config.service_base_urls)?;
     let auth = config.require_auth.then(|| {
         Arc::new(McpBearerTokenValidator::from_config(
