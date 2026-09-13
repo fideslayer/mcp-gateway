@@ -22,6 +22,7 @@ import uuid
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives import hashes
 import httpx
+from signed_rest_observer import RegistryObserver
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -143,6 +144,7 @@ def main():
     prefix = 'signed_rest_' + uuid.uuid4().hex
     databases = [prefix + '_auth', prefix + '_registry']
     processes = []
+    observer = None
     def sql(query):
         subprocess.run(['docker', 'exec', container, 'psql', '-U', dbuser, '-d', env['POSTGRES_DB'], '-c', query], check=True, stdout=subprocess.DEVNULL)
     with tempfile.TemporaryDirectory(prefix='signed-rest-e2e-') as temp:
@@ -158,9 +160,10 @@ def main():
             token = payload + '.' + b64(private.sign(payload.encode(), padding.PKCS1v15(), hashes.SHA256()))
             dburls = [f"postgresql://{dbuser}:{env.get('POSTGRES_PASSWORD', '')}@127.0.0.1:{hostport}/{db}" for db in databases]
             common = {'PATH': os.environ['PATH'], 'HOME': os.environ['HOME'], 'AUTH_SERVICE_URL': au, 'AUTH_SERVICE_API_KEY': 'e2e-service-key', 'RUST_LOG': 'warn'}
+            observer = RegistryObserver(ru)
             configs = [(args.auth_bin, au, {'AUTH_SERVICE_BIND_ADDR': f'127.0.0.1:{ap}', 'AUTH_SERVICE_DATABASE_URL': dburls[0], 'AUTH0_ISSUER': claims['iss'], 'AUTH0_AUDIENCE': claims['aud'], 'AUTH0_JWKS_JSON': json.dumps(jwks)}),
                 (args.registry_bin, ru, {'API_BIND_ADDR': f'127.0.0.1:{rp}', 'API_DATABASE_URL': dburls[1], 'API_ARTIFACTS_DIR': temp, 'MCP_API_KEY': 'e2e-gateway-key', 'MCP_GATEWAY_CONTEXT_SECRET': 'e2e-context-secret'}),
-                (args.gateway_bin, gu, {'MCP_GATEWAY_BIND': f'127.0.0.1:{gp}', 'REGISTRY_URL': ru, 'MCP_DOWNSTREAM_API_KEY': 'e2e-gateway-key', 'MCP_DOWNSTREAM_CONTEXT_SECRET': 'e2e-context-secret', 'MCP_AUTHORIZATION_SERVER': claims['iss'], 'MCP_RESOURCE_URI': gu + '/mcp', 'MCP_ALLOW_LOOPBACK_HTTP_RESOURCE': 'true'})]
+                (args.gateway_bin, gu, {'MCP_GATEWAY_BIND': f'127.0.0.1:{gp}', 'REGISTRY_URL': observer.url, 'MCP_DOWNSTREAM_API_KEY': 'e2e-gateway-key', 'MCP_DOWNSTREAM_CONTEXT_SECRET': 'e2e-context-secret', 'MCP_AUTHORIZATION_SERVER': claims['iss'], 'MCP_RESOURCE_URI': gu + '/mcp', 'MCP_ALLOW_LOOPBACK_HTTP_RESOURCE': 'true'})]
             for binary, url, config in configs:
                 log = open(Path(temp) / (Path(binary).name + '.log'), 'w+')
                 process = subprocess.Popen([str(Path(binary).resolve())], env={**common, **config}, stdout=log, stderr=log)
@@ -175,7 +178,9 @@ def main():
                     time.sleep(.1)
                 else: raise RuntimeError('health timeout: ' + url)
             asyncio.run(exercise(au, ru, gu, token, args.expect_red))
+            observer.verify()
         finally:
+            if observer is not None: observer.close()
             for process in reversed(processes):
                 process.terminate()
                 process.wait(timeout=10)

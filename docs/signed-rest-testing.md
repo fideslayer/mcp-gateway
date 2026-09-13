@@ -10,11 +10,12 @@ checking out the repositories. Registry GitHub Actions need not be enabled.
 - Docker with permission to start `postgres:17-alpine` (or a disposable PostgreSQL
   container explicitly named with `test`, with POSTGRES_USER/PASSWORD/DB and a
   loopback published port).
-- Python virtual environment, independent of any agent installation:
-  `python3 -m venv .venv-signed-rest` then
+- Python 3.11+ virtual environment, independent of any agent installation:
+  `python3.12 -m venv .venv-signed-rest` then
   `.venv-signed-rest/bin/pip install -r scripts/signed-rest-requirements.txt`.
 - Initialized Registry contract submodule (`git submodule update --init`).
-- A checkout of Auth Service including `/v1/service/workspace-actions/check`.
+- A checkout of Auth Service including `/v1/service/workspace-actions/check`
+  (merged revision `d68bd68358537724237b669eb087fff83c64ff20` or a successor).
   Set `AUTH_SERVICE_SOURCE` to that checkout. Set `SIGNED_REST_PYTHON` to your
   virtual environment's absolute Python path. No developer-specific paths are
   embedded in the gate. `REGISTRY_SOURCE` can select a candidate Registry checkout
@@ -29,7 +30,9 @@ sh scripts/check-signed-rest.sh
 The gate builds all three real binaries from the chosen sources, starts fresh
 PostgreSQL by default, creates random isolated databases and a temporary RSA JWT
 and JWKS, starts services on ephemeral loopback ports, then calls the authenticated
-MCP generated REST tools. It never loads application credentials. Cleanup stops
+MCP generated REST tools. A transparent loopback observer forwards actual Registry
+responses and asserts that no Authorization header crosses that boundary; it does
+not replace Registry or Auth Service with fixtures. It never loads application credentials. Cleanup stops
 test processes, drops only the generated test databases and removes only the
 container it created. `SIGNED_REST_POSTGRES_CONTAINER` reuses an explicitly named
 disposable test container without removing it. The selected source revisions are

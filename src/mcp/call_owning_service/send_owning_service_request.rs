@@ -18,7 +18,6 @@ use super::{
     pin_selected_workspace::pin_selected_workspace,
     require_write_scope::{missing_required_scope, missing_write_eligibility},
     selected_workspace::selected_workspace_id,
-    verified_bearer_headers::verified_bearer_headers,
 };
 
 impl McpGateway {
@@ -78,7 +77,6 @@ impl McpGateway {
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
             .headers(service_identity_headers)
-            .headers(verified_bearer_headers(parts)?)
             .headers(trace_headers)
             .query(&query(&arguments));
         let response = match arguments.get("body") {
