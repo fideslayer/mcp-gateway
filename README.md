@@ -223,17 +223,12 @@ flowchart LR
   Gateway -->|internal API key<br/>signed subject + workspace + nonce| Registry
 ```
 
-The web user-facing agent and a customer's Claude/Codex/Cursor agent are peer
-MCP clients of the public gateway. Auth0 owns login and token issuance; Auth
-Service validates the user JWT and projects trusted membership, workspace, scope,
-and capability context. The gateway routes authorized tool calls and translates
-them to configured trusted owning services. Registry receives only the gateway's internal credential and signed subject/workspace
-assertion. Registry verifies both and uses Auth Service's service-authenticated
-workspace action endpoint for current membership and role decisions. Signed scope
-is not a substitute for that policy decision. Service destinations come only from deployment
-configuration and the embedded catalog, never tool arguments; redirects are disabled. Runtime execution
-agents and their private tools are a separate concern and are not part of this
-customer MCP surface.
+The web user-facing agent and a customer's agent share this public MCP contract.
+Auth Service owns identity and authorization; Registry enforces its decisions.
+Gateway forwards signed service identity, never the caller bearer. Protocol
+invariants live alongside `src/mcp/call_owning_service/`; regression prerequisites
+are available with `sh scripts/check-signed-rest.sh --help`. Runtime agents and
+their private tools remain separate from this customer MCP surface.
 
 ### Boundary rules
 
