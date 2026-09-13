@@ -1,7 +1,48 @@
-"""Real generated Gateway -> Registry -> Auth Service regression, disposable DBs only.
-Run with Hermes' Python (mcp + cryptography), --auth-bin, --registry-bin,
---gateway-bin and --postgres-container. --expect-red proves pre-fix export failure.
-No live credentials or application data are read or mutated.
+"""Mandatory real Gateway -> Registry -> Auth Service regression gate.
+
+Pre-push invokes check-signed-rest.sh; CI can run that same command after checking
+out the repositories. No live credentials or application data are read/mutated.
+
+Prerequisites:
+  Rust/Cargo plus repository-native nextest and linecheck; Docker; Python 3.11+.
+  python3.12 -m venv .venv-signed-rest
+  .venv-signed-rest/bin/pip install -r scripts/signed-rest-requirements.txt
+  git submodule update --init
+  Auth Service checkout with /v1/service/workspace-actions/check (merged revision
+  d68bd68358537724237b669eb087fff83c64ff20 or a successor).
+
+Run the complete gate from the Gateway checkout:
+  AUTH_SERVICE_SOURCE=/absolute/path/auth-service \\
+  SIGNED_REST_PYTHON="$PWD/.venv-signed-rest/bin/python" \\
+  sh scripts/check-signed-rest.sh
+
+REGISTRY_SOURCE optionally selects a candidate Registry checkout; default is the
+contract submodule. The gate builds all three binaries. PostgreSQL 17 is started
+with a loopback published port and removed afterward. To reuse a disposable
+container, set SIGNED_REST_POSTGRES_CONTAINER: its name must include 'test', and
+POSTGRES_USER/PASSWORD/DB and a published port must be configured. Only generated
+random databases are dropped in reused containers. Missing prerequisites fail
+closed, never bypass the hook. CARGO_TARGET_DIR optionally shares build artifacts.
+
+This module's direct CLI accepts prebuilt binaries for before/after comparison.
+--expect-red requires generated export failure AND actual signed REST HTTP 401;
+normal delivery never runs red mode. Temporary RSA JWT/JWKS and random isolated
+PostgreSQL databases exercise actual services, not fixture authorization replies.
+A transparent loopback observer forwards real Registry responses and asserts no
+Authorization header crosses the Gateway -> Registry boundary.
+
+Coverage: Auth canonical subject/membership, unchanged direct bearer export,
+generated export/system creation, Flow instructions round-trip and import-plan;
+missing/wrong key, missing/tampered/expired signature, malformed Authorization
+no-downgrade, workspace mismatch, nonmember and wrong Auth service key. Rejected
+writes must leave export unchanged. Owner/member/archived policy and additional
+signature edges are protected in owning service unit suites. No finite suite
+proves regressions impossible. Processes and generated databases are cleaned up.
+
+Canonical bundle version is the string '2.0.0'; Flow definitions use instructions,
+not legacy skill. Numeric version 2 is not silently converted: migrate a copy
+explicitly before planning. Existing user bundles are never rewritten/imported.
+Import-plan is non-mutating. Generated typed Registry contracts own the schema.
 """
 import argparse
 import asyncio
@@ -130,7 +171,7 @@ def rejection_headers(wid):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ['auth-bin', 'registry-bin', 'gateway-bin', 'postgres-container']:
         parser.add_argument('--' + name, required=True)
     parser.add_argument('--expect-red', action='store_true')

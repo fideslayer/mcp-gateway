@@ -5,8 +5,9 @@ root=$(git rev-parse --show-toplevel)
 unset $(git rev-parse --local-env-vars)
 cd "$root"
 python=${SIGNED_REST_PYTHON:-python3}
+if [ "${1:-}" = "--help" ]; then exec "$python" scripts/signed_rest_e2e.py --help; fi
 "$python" -c 'import mcp, cryptography, httpx'
-: "${AUTH_SERVICE_SOURCE:?Set AUTH_SERVICE_SOURCE to the Auth Service checkout (see docs/signed-rest-testing.md)}"
+: "${AUTH_SERVICE_SOURCE:?Set AUTH_SERVICE_SOURCE to the Auth Service checkout (see scripts/check-signed-rest.sh --help)}"
 registry=${REGISTRY_SOURCE:-$root/openapi/contracts/registry}
 container=${SIGNED_REST_POSTGRES_CONTAINER:-fideslayer-signed-rest-test-$$}
 owned=false
