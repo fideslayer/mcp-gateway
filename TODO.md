@@ -65,9 +65,9 @@ The gateway is **not yet production-safe** until the remaining trust-boundary an
 
 ### Token and credential handling
 
-- [x] Forward only the validated bearer to configured trusted owning services for authoritative Auth Service policy checks; reject redirects.
+- [x] Never forward the caller bearer to owning services; verify signed identity and authoritative Auth Service decisions; reject redirects.
 - [ ] Keep the internal downstream key out of logs, traces, errors, and MCP tool content.
-- [x] Cover validated bearer forwarding, arbitrary-header exclusion, and redirect credential isolation.
+- [x] Cover no-bearer forwarding, arbitrary-header exclusion, and redirect credential isolation.
 - [ ] Decide whether startup JWKS loading is sufficient or add safe JWKS refresh on key rotation.
 - [ ] Add bounded timeouts and failure behavior for JWKS retrieval.
 - [ ] Consider certificate/TLS pinning or a tightly controlled issuer/JWKS allowlist where operationally appropriate.
