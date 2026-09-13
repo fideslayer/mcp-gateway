@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::available_mcp_tool;
+use super::{available_mcp_tool, requested_available_mcp_tool};
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpToolCatalog;
 
 fn catalog() -> AvailableMcpToolCatalog {
@@ -21,6 +21,15 @@ fn returns_read_only_tool_by_name() {
 #[test]
 fn hides_mutating_tool_from_unprivileged_lookup() {
     assert!(available_mcp_tool(&catalog(), "registry__create_run").is_none());
+}
+
+#[test]
+fn returns_mutating_tool_for_privileged_call_lookup() {
+    let catalog = catalog();
+    let tool = requested_available_mcp_tool(&catalog, "registry__create_run", true)
+        .expect("privileged mutation lookup should succeed");
+
+    assert_eq!(tool.name, "registry__create_run");
 }
 
 #[test]
