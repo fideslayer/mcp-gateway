@@ -1,3 +1,6 @@
+#[path = "operation_description.rs"]
+mod operation_description;
+
 use serde::Serialize;
 use serde_json::Value;
 
@@ -52,15 +55,11 @@ fn tool(
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
         .ok_or("operationId must be a non-empty string")?;
-    let description = operation
-        .get("summary")
-        .and_then(Value::as_str)
-        .or_else(|| operation.get("description").and_then(Value::as_str))
-        .unwrap_or(local);
+    let description = operation_description::description(operation, local);
     Ok(Tool {
         name: format!("{}__{local}", service.id),
         service_id: service.id.clone(),
-        description: description.into(),
+        description,
         input_schema: schema::input(item, operation, schemas)?,
         method: method.into(),
         path: path.into(),

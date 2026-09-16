@@ -16,4 +16,6 @@ pub(crate) mod available_mcp_tool_catalog_test_support;
 #[cfg(test)]
 mod available_mcp_tool_catalog_tests;
 #[cfg(test)]
+mod horizontal_flow_tests;
+#[cfg(test)]
 mod workspace_transfer_tests;
