@@ -11,4 +11,5 @@ pub(crate) fn tool() -> Tool {
         "List workspace IDs authorized for this user. Pass a selected ID as workspace_id in subsequent tool calls.",
         Arc::new(Map::from_iter([("type".into(), json!("object"))])),
     )
+    .with_annotations(rmcp::model::ToolAnnotations::new().read_only(true))
 }
