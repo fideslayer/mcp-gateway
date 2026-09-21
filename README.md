@@ -22,6 +22,7 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 - `Authorization: Bearer <access-token>` is required by default for tool calls; Auth Service validates the user token and projects trusted subject, workspace, scope, and capability context
 - Mutation tools are visible only to principals with both `fideslayer:write` and Auth Service's effective `write` capability
 - Registry authorization remains authoritative: tenant/workspace/System authorization and capability policy must be enforced by the Registry before state-changing operations; the gateway never forwards the caller bearer to owning services; Registry verifies the internal key and signed identity, then requests an authoritative Auth Service membership/action decision.
+- The gateway uses insertion-preserving JSON maps when relaying owning-service results as MCP text. Object property order and array order remain owner-defined; the gateway adds no workspace-specific sorting policy. JSON whitespace is compacted, not forwarded verbatim.
 - The gateway must preserve the shared Registry MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
 
 The internal FidesLayer agent and a customer's personal agent are different client roles, not different Registry contracts. The system has three distinct agent layers:

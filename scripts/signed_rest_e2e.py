@@ -139,6 +139,14 @@ async def exercise(auth_url, registry_url, gateway_url, token, red):
                 exported = json.loads(result.content[0].text)
                 if 'body' in exported: exported = exported['body']
                 checked('export preserves instructions', exported['systems'][0]['flows'][0]['instructions'], 'Verify the disposable test state.')
+                async with httpx.AsyncClient() as direct:
+                    upstream = await direct.get(export_url, headers=bearer)
+                    upstream.raise_for_status()
+                checked('MCP text preserves exact Registry export bytes', result.content[0].text == upstream.text, True)
+                checked('System property priority', list(exported['systems'][0]), ['name', 'environments', 'flows'])
+                repeated = await session.call_tool('registry__export_workspace', {'path': {'workspace_id': wid}, 'workspace_id': wid})
+                assert not repeated.is_error, str(repeated)
+                checked('repeated MCP export bytes are deterministic', repeated.content[0].text == result.content[0].text, True)
                 tools = await session.list_tools()
                 schema = next(tool.input_schema for tool in tools.tools if tool.name == 'registry__plan_workspace_import')
                 checked('generated plan schema has canonical instructions', 'instructions' in json.dumps(schema), True)
