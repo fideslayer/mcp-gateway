@@ -30,6 +30,8 @@ mod create_service_identity_assertion_tests;
 #[cfg(test)]
 mod mutation_scope_tests;
 #[cfg(test)]
+mod response_order_tests;
+#[cfg(test)]
 mod workspace_discovery_tests;
 #[cfg(test)]
 mod workspace_path_tests;
