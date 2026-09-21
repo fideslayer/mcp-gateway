@@ -143,6 +143,7 @@ async def exercise(auth_url, registry_url, gateway_url, token, red):
                     upstream = await direct.get(export_url, headers=bearer)
                     upstream.raise_for_status()
                 checked('MCP text preserves exact Registry export bytes', result.content[0].text == upstream.text, True)
+                checked('Export root property order', list(exported), ['version', 'systems'])
                 checked('System property priority', list(exported['systems'][0]), ['name', 'environments', 'flows'])
                 repeated = await session.call_tool('registry__export_workspace', {'path': {'workspace_id': wid}, 'workspace_id': wid})
                 assert not repeated.is_error, str(repeated)
