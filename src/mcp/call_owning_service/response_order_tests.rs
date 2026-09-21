@@ -26,17 +26,16 @@ const OTHER: &str =
 
 #[tokio::test]
 async fn preserves_owner_json_order_through_http_to_mcp_text() {
-    assert_response(EXPORT.to_owned()).await;
-    assert_response(OTHER.to_owned()).await;
-    // Pretty bytes must also pass through untouched (preserve_order keeps key order).
+    assert_response(EXPORT.to_owned(), EXPORT).await;
+    assert_response(OTHER.to_owned(), OTHER).await;
+    // Pretty upstream bytes are emitted compact, with key order unchanged.
     let value: serde_json::Value = serde_json::from_str(EXPORT).unwrap();
     let keys: Vec<_> = value.as_object().unwrap().keys().collect();
     assert_eq!(keys, ["version", "systems"]);
-    assert_response(serde_json::to_string_pretty(&value).unwrap()).await;
+    assert_response(serde_json::to_string_pretty(&value).unwrap(), EXPORT).await;
 }
 
-async fn assert_response(body: String) {
-    let expected = body.clone();
+async fn assert_response(body: String, expected: &str) {
     let app = Router::new().route(
         "/api/v1/workspaces/{workspace_id}/export",
         get(move || {
