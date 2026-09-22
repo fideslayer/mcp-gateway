@@ -21,8 +21,12 @@ pub(super) async fn capture_query(
     Query(query): Query<std::collections::HashMap<String, String>>,
 ) -> axum::Json<serde_json::Value> {
     let mut headers = HeaderMap::new();
-    if let Some(workspace_id) = query.get("workspace_id") {
-        headers.insert("x-query-workspace-id", workspace_id.parse().unwrap());
+    for (name, value) in &query {
+        let header_name = format!("x-query-{}", name.replace('_', "-"));
+        headers.insert(
+            header_name.parse::<http::header::HeaderName>().unwrap(),
+            value.parse().unwrap(),
+        );
     }
     *captured.lock().unwrap() = Some(headers);
     axum::Json(json!({"result": {}}))

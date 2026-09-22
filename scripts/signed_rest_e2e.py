@@ -210,6 +210,11 @@ def main():
             token = payload + '.' + b64(private.sign(payload.encode(), padding.PKCS1v15(), hashes.SHA256()))
             dburls = [f"postgresql://{dbuser}:{env.get('POSTGRES_PASSWORD', '')}@127.0.0.1:{hostport}/{db}" for db in databases]
             common = {'PATH': os.environ['PATH'], 'HOME': os.environ['HOME'], 'AUTH_SERVICE_URL': au, 'AUTH_SERVICE_API_KEY': 'e2e-service-key', 'RUST_LOG': 'warn'}
+            # Registry now validates Flow layout with an isolated Chromium process.
+            # Forward only operator-selected renderer paths, never general credentials.
+            for key in ('FLOW_BUDGET_CHROMIUM', 'FLOW_BUDGET_FONT_DIR', 'TMPDIR'):
+                if key in os.environ:
+                    common[key] = os.environ[key]
             observer = RegistryObserver(ru)
             configs = [(args.auth_bin, au, {'AUTH_SERVICE_BIND_ADDR': f'127.0.0.1:{ap}', 'AUTH_SERVICE_DATABASE_URL': dburls[0], 'AUTH0_ISSUER': claims['iss'], 'AUTH0_AUDIENCE': claims['aud'], 'AUTH0_JWKS_JSON': json.dumps(jwks)}),
                 (args.registry_bin, ru, {'API_BIND_ADDR': f'127.0.0.1:{rp}', 'API_DATABASE_URL': dburls[1], 'API_ARTIFACTS_DIR': temp, 'MCP_API_KEY': 'e2e-gateway-key', 'MCP_GATEWAY_CONTEXT_SECRET': 'e2e-context-secret'}),
