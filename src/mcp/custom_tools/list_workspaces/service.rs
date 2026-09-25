@@ -1,5 +1,11 @@
 use rmcp::model::CallToolResult;
-use serde_json::json;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+#[derive(Serialize, JsonSchema)]
+pub(crate) struct WorkspaceList {
+    pub workspace_ids: Vec<String>,
+}
 
 use crate::{
     auth::AuthenticatedMcpPrincipal,
@@ -7,5 +13,10 @@ use crate::{
 };
 
 pub(crate) fn call(principal: &AuthenticatedMcpPrincipal) -> CallToolResult {
-    create_successful_mcp_tool_call_result(json!({ "workspace_ids": principal.workspace_ids }))
+    create_successful_mcp_tool_call_result(
+        serde_json::to_value(WorkspaceList {
+            workspace_ids: principal.workspace_ids.clone(),
+        })
+        .expect("workspace list serialization"),
+    )
 }

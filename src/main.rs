@@ -19,6 +19,9 @@ use tower_http::trace::TraceLayer;
 use tracing::info;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if mcp::tool_contract::export_if_requested()? {
+        return Ok(());
+    }
     let _observability =
         gateway_observability::initialize_gateway_observability("fideslayer-mcp-gateway")?;
     let config = GatewayConfiguration::load_from_environment()?;

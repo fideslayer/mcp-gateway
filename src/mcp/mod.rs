@@ -5,6 +5,7 @@ mod can_principal_write;
 mod create_mcp_tool_call_result;
 mod custom_tools;
 mod handle_mcp_tool_call;
+pub(crate) mod tool_contract;
 
 #[cfg(test)]
 mod authorize_mutation_tests;
