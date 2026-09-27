@@ -169,12 +169,14 @@ cargo install linecheck --version 1.2.0 --locked
 ./scripts/install-hooks.sh
 ```
 
-The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. CI runs the same check.
+The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. GitHub Actions only builds
+images and runs no tests, so the hook is the only gate.
 
-Because contract submodules can be private, hosted CI needs read access to every
-referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions secret
-with read-only access to `fideslayer/registry`; CI falls back to its repository
-token when that token already has the required access.
+Because contract submodules can be private, the image build needs read access to
+every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
+secret with read-only access to `fideslayer/registry`; the workflow falls back to
+its repository token when that token already has the required access.
+
 
 ## Security boundary
 
