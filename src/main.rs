@@ -1,6 +1,7 @@
 mod auth;
 mod gateway_configuration;
 mod gateway_observability;
+mod gateway_telemetry_logs;
 mod mcp;
 mod trusted_http_client;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
