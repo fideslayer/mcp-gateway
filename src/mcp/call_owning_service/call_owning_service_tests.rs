@@ -20,7 +20,7 @@ use crate::{
 };
 
 #[tokio::test]
-async fn forwards_validated_caller_bearer_with_signed_service_identity_headers() {
+async fn forwards_only_signed_service_identity_never_caller_bearer() {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
         .route("/items", get(capture))

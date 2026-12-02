@@ -1,11 +1,10 @@
-use http::{HeaderMap, request::Parts};
-use rmcp::{ErrorData as McpError, model::CallToolResult};
-use serde_json::Value;
-
 use crate::mcp::{
     McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
+use http::{HeaderMap, request::Parts};
+use rmcp::{ErrorData as McpError, model::CallToolResult};
+use serde_json::Value;
 
 use super::{
     authorize_tool_mutation::authorize_tool_mutation,
@@ -70,7 +69,6 @@ impl McpGateway {
         {
             return Ok(result);
         }
-
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self

@@ -1,3 +1,10 @@
+//! Owning-service dispatch trusts only deployment-owned catalog destinations.
+//! Authenticate the MCP caller through Auth Service, check mutation capabilities,
+//! and sign the selected subject/workspace. Downstream receives the internal key
+//! and HMAC assertion, never the caller Authorization or arbitrary client headers.
+//! Registry verifies the assertion and obtains current Auth Service decisions.
+//! The shared HTTP client rejects redirects to prevent credential redirection.
+
 mod authenticated_mcp_principal;
 mod authorize_tool_mutation;
 mod build_owning_service_request;
@@ -21,7 +28,11 @@ mod call_owning_service_tests;
 #[cfg(test)]
 mod create_service_identity_assertion_tests;
 #[cfg(test)]
+mod list_runs_query_tests;
+#[cfg(test)]
 mod mutation_scope_tests;
+#[cfg(test)]
+mod response_order_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
 #[cfg(test)]

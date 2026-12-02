@@ -19,6 +19,19 @@ fn lists_private_non_cacheable_tools_including_workspace_discovery() {
 }
 
 #[test]
+fn workspace_discovery_advertises_read_only_on_the_mcp_wire() {
+    let result = build_result(&AvailableMcpToolCatalog::default(), false);
+    let json = serde_json::to_value(result).expect("serialize");
+    let tool = json["tools"]
+        .as_array()
+        .expect("tools array")
+        .iter()
+        .find(|tool| tool["name"] == "fideslayer_list_workspaces")
+        .expect("workspace discovery tool");
+    assert_eq!(tool["annotations"]["readOnlyHint"], true);
+}
+
+#[test]
 fn serializes_cache_directives_with_mcp_wire_names() {
     let result = build_result(&AvailableMcpToolCatalog::default(), false);
 

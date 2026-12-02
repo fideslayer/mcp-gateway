@@ -1,2 +1,4 @@
 /target
 .env
+/.venv-signed-rest/
+__pycache__/
