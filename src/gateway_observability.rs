@@ -2,38 +2,19 @@
 
 use std::time::Duration;
 
-use http::{HeaderMap, Request};
+use http::HeaderMap;
 use opentelemetry::{global, trace::TracerProvider as _};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
-use opentelemetry_http::{HeaderExtractor, HeaderInjector};
+use opentelemetry_http::HeaderInjector;
 use opentelemetry_otlp::{Protocol, WithExportConfig};
 use opentelemetry_sdk::{Resource, trace::SdkTracerProvider};
-use tracing::{Span, debug, info_span};
+use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::{EnvFilter, Layer as _, layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::gateway_telemetry_logs::{log_bridge_filter, logger_provider};
 
 pub use crate::gateway_telemetry_logs::TelemetryGuard;
-
-/// Builds an inbound server span whose parent is the W3C context sent by the caller.
-pub(crate) fn create_gateway_request_trace_span<B>(request: &Request<B>) -> Span {
-    let span = info_span!(
-        "request",
-        method = %request.method(),
-        uri = %request.uri(),
-        version = ?request.version(),
-    );
-    global::get_text_map_propagator(|propagator| {
-        if span
-            .set_parent(propagator.extract(&HeaderExtractor(request.headers())))
-            .is_err()
-        {
-            debug!("request span already had an OpenTelemetry parent");
-        }
-    });
-    span
-}
 
 /// Adds the current tracing span's W3C context to downstream HTTP headers.
 pub(crate) fn inject_current_trace_context_headers(headers: &mut HeaderMap) {
