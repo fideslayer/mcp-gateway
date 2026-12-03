@@ -1,6 +1,7 @@
 mod auth;
 mod gateway_configuration;
 mod gateway_observability;
+mod gateway_request_trace;
 mod gateway_telemetry_logs;
 mod mcp;
 mod trusted_http_client;
@@ -16,7 +17,6 @@ use rmcp::transport::streamable_http_server::{
 };
 use std::sync::Arc;
 use tokio::net::TcpListener;
-use tower_http::trace::TraceLayer;
 use tracing::info;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -69,10 +69,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )),
         None => app,
     };
-    let app = app.layer(
-        TraceLayer::new_for_http()
-            .make_span_with(gateway_observability::create_gateway_request_trace_span),
-    );
+    let app = gateway_request_trace::trace_gateway_requests(app);
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");
     axum::serve(listener, app).await?;
