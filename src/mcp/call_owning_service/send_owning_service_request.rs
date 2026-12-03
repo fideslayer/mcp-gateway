@@ -67,7 +67,7 @@ impl McpGateway {
         )
         .await
         {
-            return Ok(result);
+            return Ok(*result);
         }
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
