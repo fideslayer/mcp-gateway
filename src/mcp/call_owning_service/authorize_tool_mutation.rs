@@ -17,19 +17,19 @@ pub(super) async fn authorize_tool_mutation(
     headers: &HeaderMap,
     client: &reqwest::Client,
     config: &GatewayConfiguration,
-) -> Result<(), CallToolResult> {
+) -> Result<(), Box<CallToolResult>> {
     if tool.read_only {
         return Ok(());
     }
     let Some(workspace_id) = workspace_id else {
-        return Err(create_failed_mcp_tool_call_result(
+        return Err(Box::new(create_failed_mcp_tool_call_result(
             "Workspace selection required",
-        ));
+        )));
     };
     let Some(bearer_token) = headers.get(http::header::AUTHORIZATION) else {
-        return Err(create_failed_mcp_tool_call_result(
+        return Err(Box::new(create_failed_mcp_tool_call_result(
             "Authentication context missing",
-        ));
+        )));
     };
     let allowed = authorize(
         client,
@@ -42,8 +42,8 @@ pub(super) async fn authorize_tool_mutation(
     if matches!(allowed, Ok(true)) {
         Ok(())
     } else {
-        Err(create_failed_mcp_tool_call_result(
+        Err(Box::new(create_failed_mcp_tool_call_result(
             "Mutation authorization denied",
-        ))
+        )))
     }
 }
