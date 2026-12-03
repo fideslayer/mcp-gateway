@@ -1,3 +1,5 @@
+use crate::gateway_request_trace::mark_request_span_failed;
+use http::request::Parts;
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::warn;
@@ -19,8 +21,10 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
 pub(crate) fn owning_service_could_not_be_reached(
     tool: &AvailableMcpTool,
     error: reqwest::Error,
+    parts: &Parts,
 ) -> McpError {
     warn!(%error, tool = %tool.name, "owning service could not be reached");
+    mark_request_span_failed(&parts.extensions);
     McpError::internal_error("Service unavailable", None)
 }
 
@@ -28,7 +32,11 @@ pub(crate) fn owning_service_rejected_request(
     tool: &AvailableMcpTool,
     status: reqwest::StatusCode,
     body: &Value,
+    parts: &Parts,
 ) -> rmcp::model::CallToolResult {
+    if status.is_server_error() {
+        mark_request_span_failed(&parts.extensions);
+    }
     warn!(
         %status,
         tool = %tool.name,
