@@ -20,7 +20,7 @@ use crate::{
 };
 
 #[tokio::test]
-async fn forwards_caller_bearer_with_signed_service_identity_headers() {
+async fn forwards_only_signed_service_identity_never_caller_bearer() {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
         .route("/items", get(capture))
@@ -38,6 +38,10 @@ async fn forwards_caller_bearer_with_signed_service_identity_headers() {
     request
         .headers_mut()
         .insert("authorization", "Bearer caller-token".parse().unwrap());
+    request.headers_mut().insert(
+        "x-untrusted-client-header",
+        "must-not-forward".parse().unwrap(),
+    );
     request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
         workspace_id: Some("workspace_456".into()),
@@ -61,5 +65,6 @@ async fn forwards_caller_bearer_with_signed_service_identity_headers() {
         "workspace_456"
     );
     assert!(headers.contains_key("x-fideslayer-context-signature"));
-    assert_eq!(headers["authorization"], "Bearer caller-token");
+    assert!(!headers.contains_key("authorization"));
+    assert!(!headers.contains_key("x-untrusted-client-header"));
 }

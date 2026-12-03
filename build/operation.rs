@@ -1,7 +1,10 @@
+#[path = "operation_description.rs"]
+mod operation_description;
+
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Service, schema};
+use super::{Service, component_schemas, schema};
 
 #[derive(Serialize)]
 pub struct Tool {
@@ -19,6 +22,7 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
         .get("paths")
         .and_then(Value::as_object)
         .ok_or("OpenAPI document has no paths object")?;
+    let schemas = component_schemas::from_openapi_document(&document);
     let mut tools = Vec::new();
     for (path, item) in paths {
         let item = item.as_object().ok_or("path item must be an object")?;
@@ -29,7 +33,10 @@ pub fn parse(document: Value, service: &Service) -> Result<Vec<Tool>, String> {
             let Some(method) = method(method_name) else {
                 continue;
             };
-            tools.push(tool(service, path, item, operation, method)?);
+            if operation.get("x-mcp-hide").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
+            tools.push(tool(service, path, item, operation, method, &schemas)?);
         }
     }
     Ok(tools)
@@ -41,25 +48,25 @@ fn tool(
     item: &serde_json::Map<String, Value>,
     operation: &serde_json::Map<String, Value>,
     method: &str,
+    schemas: &serde_json::Map<String, Value>,
 ) -> Result<Tool, String> {
     let local = operation
         .get("operationId")
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
         .ok_or("operationId must be a non-empty string")?;
-    let description = operation
-        .get("summary")
-        .and_then(Value::as_str)
-        .or_else(|| operation.get("description").and_then(Value::as_str))
-        .unwrap_or(local);
+    let description = operation_description::description(operation, local);
     Ok(Tool {
         name: format!("{}__{local}", service.id),
         service_id: service.id.clone(),
-        description: description.into(),
-        input_schema: schema::input(item, operation)?,
+        description,
+        input_schema: schema::input(item, operation, schemas)?,
         method: method.into(),
         path: path.into(),
-        read_only: method == "GET",
+        read_only: operation
+            .get("x-mcp-read-only")
+            .and_then(Value::as_bool)
+            .unwrap_or(method == "GET"),
     })
 }
 
@@ -73,3 +80,7 @@ fn method(value: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+#[path = "operation_tests.rs"]
+mod tests;

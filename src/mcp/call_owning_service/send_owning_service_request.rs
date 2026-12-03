@@ -1,20 +1,22 @@
-use http::{HeaderMap, header, request::Parts};
-use rmcp::{ErrorData as McpError, model::CallToolResult};
-use serde_json::Value;
-
 use crate::mcp::{
     McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
+use http::{HeaderMap, request::Parts};
+use rmcp::{ErrorData as McpError, model::CallToolResult};
+use serde_json::Value;
 
 use super::{
+    authorize_tool_mutation::authorize_tool_mutation,
     build_owning_service_request::{endpoint, query},
+    create_discovery_catalog_result::create_discovery_catalog_result,
     create_service_identity_assertion::ServiceIdentityAssertion,
     map_owning_service_failure_to_mcp_error::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
     },
-    require_write_scope::missing_write_eligibility,
+    pin_selected_workspace::pin_selected_workspace,
+    require_write_scope::{missing_required_scope, missing_write_eligibility},
     selected_workspace::selected_workspace_id,
 };
 
@@ -27,34 +29,46 @@ impl McpGateway {
     ) -> Result<CallToolResult, McpError> {
         let principal = self.authenticated_mcp_principal(parts)?;
         let mut arguments = arguments.as_object().cloned().unwrap_or_default();
-        let workspace_id = selected_workspace_id(&arguments, principal)?;
-        arguments.remove("workspace_id");
-        if !principal
-            .scopes
-            .iter()
-            .any(|scope| scope == &self.state.config.required_scope)
-        {
-            return Ok(
-                crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result(
-                    "Required scope missing",
-                ),
-            );
+        let selected_workspace = if tool.requires_workspace_selection {
+            let workspace_id = selected_workspace_id(&arguments, principal)?;
+            arguments.remove("workspace_id");
+            Some(workspace_id)
+        } else {
+            None
+        };
+        if let Some(workspace_id) = selected_workspace.as_deref() {
+            pin_selected_workspace(tool, &mut arguments, workspace_id)?;
+        }
+        let service_identity_headers = if let Some(workspace_id) = selected_workspace.as_deref() {
+            ServiceIdentityAssertion::new(
+                &self.state.config.downstream_context_secret,
+                &principal.subject,
+                workspace_id,
+            )
+            .and_then(|assertion| assertion.signed_headers())
+            .map_err(signed_service_identity_headers_could_not_be_created)?
+        } else {
+            HeaderMap::new()
+        };
+        if let Some(result) = missing_required_scope(principal, &self.state.config.required_scope) {
+            return Ok(result);
         }
         if let Some(result) =
             missing_write_eligibility(tool, principal, &self.state.config.write_scope)
         {
             return Ok(result);
         }
-        let service_identity_headers = ServiceIdentityAssertion::new(
-            &self.state.config.downstream_context_secret,
-            &principal.subject,
-            &workspace_id,
+        if let Err(result) = authorize_tool_mutation(
+            tool,
+            selected_workspace.as_deref(),
+            &parts.headers,
+            &self.state.client,
+            &self.state.config,
         )
-        .and_then(|assertion| assertion.signed_headers())
-        .map_err(signed_service_identity_headers_could_not_be_created)?;
-        let caller_bearer = parts.headers.get(header::AUTHORIZATION).ok_or_else(|| {
-            McpError::internal_error("Caller bearer missing after authentication", None)
-        })?;
+        .await
+        {
+            return Ok(*result);
+        }
         let mut trace_headers = HeaderMap::new();
         crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
         let request = self
@@ -62,7 +76,6 @@ impl McpGateway {
             .client
             .request(tool.method.clone(), endpoint(tool, &arguments)?)
             .header("x-mcp-api-key", &self.state.config.downstream_api_key)
-            .header(header::AUTHORIZATION, caller_bearer)
             .headers(service_identity_headers)
             .headers(trace_headers)
             .query(&query(&arguments));
@@ -74,20 +87,12 @@ impl McpGateway {
         .await
         .map_err(|error| owning_service_could_not_be_reached(tool, error))?;
         let status = response.status();
+        let response_headers = response.headers().clone();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);
         if !status.is_success() {
-            return Ok(owning_service_rejected_request(tool, status));
+            return Ok(owning_service_rejected_request(tool, status, &body));
         }
+        let body = create_discovery_catalog_result(&tool.name, &response_headers, body);
         Ok(create_successful_mcp_tool_call_result(body))
-    }
-
-    pub(crate) fn authenticated_mcp_principal<'a>(
-        &'a self,
-        parts: &'a Parts,
-    ) -> Result<&'a crate::auth::AuthenticatedMcpPrincipal, McpError> {
-        parts
-            .extensions
-            .get::<crate::auth::AuthenticatedMcpPrincipal>()
-            .ok_or_else(|| McpError::internal_error("Authentication context missing", None))
     }
 }

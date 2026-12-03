@@ -1,5 +1,9 @@
+#[path = "component_schemas.rs"]
+mod component_schemas;
 #[path = "operation.rs"]
 mod operation;
+#[path = "references.rs"]
+mod references;
 #[path = "schema.rs"]
 mod schema;
 

@@ -16,3 +16,11 @@ pub(super) fn missing_write_eligibility(
     (!tool.read_only && !principal.can_write(write_scope))
         .then(|| create_failed_mcp_tool_call_result("Effective write capability missing"))
 }
+
+pub(super) fn missing_required_scope(
+    principal: &AuthenticatedMcpPrincipal,
+    required_scope: &str,
+) -> Option<CallToolResult> {
+    (!principal.scopes.iter().any(|scope| scope == required_scope))
+        .then(|| create_failed_mcp_tool_call_result("Required scope missing"))
+}

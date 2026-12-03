@@ -2,6 +2,7 @@ use std::{collections::BTreeMap, net::SocketAddr};
 
 use thiserror::Error;
 
+mod allowed_origins;
 mod load_gateway_configuration_from_environment;
 mod read_gateway_configuration_environment;
 mod read_service_base_urls_from_environment;
@@ -18,8 +19,10 @@ pub struct GatewayConfiguration {
     pub authorization_server: String,
     pub required_scope: String,
     pub write_scope: String,
+
     pub resource_uri: String,
     pub resource_metadata_url: String,
+    pub allowed_origins: Vec<String>,
     pub service_base_urls: BTreeMap<String, String>,
 }
 
@@ -30,4 +33,10 @@ pub enum GatewayConfigurationError {
 }
 
 #[cfg(test)]
+mod allowed_origins_configuration_tests;
+#[cfg(test)]
 mod gateway_configuration_tests;
+#[cfg(test)]
+mod read_service_base_urls_from_environment_tests;
+#[cfg(test)]
+mod validate_gateway_configuration_security_policy_tests;
