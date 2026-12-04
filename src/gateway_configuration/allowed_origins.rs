@@ -33,22 +33,21 @@ fn origin(
     value: &str,
     allow_resource_path: bool,
 ) -> Result<String, GatewayConfigurationError> {
-    let uri = value
-        .parse::<http::Uri>()
-        .map_err(|error| GatewayConfigurationError::Invalid(variable, error.to_string()))?;
-    let scheme = uri.scheme_str().ok_or_else(|| {
-        GatewayConfigurationError::Invalid(variable, "must include a scheme".into())
-    })?;
-    let authority = uri.authority().ok_or_else(|| {
-        GatewayConfigurationError::Invalid(variable, "must include an authority".into())
-    })?;
-    if !allow_resource_path && (uri.path() != "/" || uri.query().is_some() || value.contains('#')) {
-        return Err(GatewayConfigurationError::Invalid(
-            variable,
+    let invalid = |reason: String| GatewayConfigurationError::Invalid(variable, reason);
+    let url = url::Url::parse(value).map_err(|error| invalid(error.to_string()))?;
+    if !allow_resource_path
+        && (url.path() != "/" || url.query().is_some() || url.fragment().is_some())
+    {
+        return Err(invalid(
             "entries must be origins without a path or query".into(),
         ));
     }
-    Ok(format!("{scheme}://{authority}"))
+    let origin = url.origin();
+    if !origin.is_tuple() {
+        return Err(invalid("must include a scheme and host".into()));
+    }
+    // WHATWG serialization: lowercases scheme/host and drops default ports.
+    Ok(origin.ascii_serialization())
 }
 
 #[cfg(test)]
@@ -85,5 +84,23 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn normalizes_default_port_and_case_like_a_browser_origin() {
+        assert_eq!(
+            origin(
+                "MCP_ALLOWED_ORIGINS",
+                "HTTPS://App.FidesLayer.com:443",
+                false
+            )
+            .unwrap(),
+            "https://app.fideslayer.com"
+        );
+    }
+
+    #[test]
+    fn rejects_an_origin_configuration_with_a_fragment() {
+        assert!(origin("MCP_ALLOWED_ORIGINS", "https://app.fideslayer.com#x", false).is_err());
     }
 }
