@@ -9,8 +9,8 @@ Implemented in the gateway:
 - `rmcp` Streamable HTTP transport.
 - Read-only product tool surface.
 - Default mutation deny-list.
-- RS256 JWT validation against configured JWKS.
-- Issuer, audience, expiry, subject, workspace claim, and required-scope validation.
+- Bearer token validation delegated to the Auth Service (`AUTH_SERVICE_URL/v1/verify`).
+- Auth Service projects a trusted subject, workspace membership, and scope/capability context for each request.
 - Protected Resource Metadata endpoint.
 - HTTP `401` authentication failures with OAuth resource metadata challenge.
 - Internal `MCP_DOWNSTREAM_API_KEY` instead of customer Bearer-token passthrough.
@@ -65,9 +65,9 @@ The gateway is **not yet production-safe** until the remaining trust-boundary an
 
 ### Token and credential handling
 
-- [ ] Keep the original customer `Authorization` header out of all downstream requests.
+- [x] Never forward the caller bearer to owning services; verify signed identity and authoritative Auth Service decisions; reject redirects.
 - [ ] Keep the internal downstream key out of logs, traces, errors, and MCP tool content.
-- [ ] Add regression coverage proving customer tokens are never forwarded downstream.
+- [x] Cover no-bearer forwarding, arbitrary-header exclusion, and redirect credential isolation.
 - [ ] Decide whether startup JWKS loading is sufficient or add safe JWKS refresh on key rotation.
 - [ ] Add bounded timeouts and failure behavior for JWKS retrieval.
 - [ ] Consider certificate/TLS pinning or a tightly controlled issuer/JWKS allowlist where operationally appropriate.
@@ -83,12 +83,10 @@ The gateway is **not yet production-safe** until the remaining trust-boundary an
 - [ ] Confirm HTTP `401` is used for authentication failures and HTTP `403` for authenticated authorization failures.
 - [ ] Confirm MCP discovery and authorization behavior with every supported client.
 
-### Session and request security
+### Stateless request and transport security
 
-- [ ] Bind `mcp-session-id` to the authenticated principal and workspace.
-- [ ] Reject session reuse by a different authenticated principal.
-- [ ] Define session expiry, cleanup, and bounded session storage.
-- [ ] Ensure session IDs are never treated as authentication.
+The gateway uses a stateless Streamable HTTP transport with `NeverSessionManager`; it does not issue, require, or persist `mcp-session-id` values. Session-binding, reuse, expiry, and storage work therefore does not apply to this service.
+
 - [ ] Add request body and tool-argument size limits.
 - [ ] Add per-request timeout and upstream timeout limits.
 - [ ] Add maximum upstream response size limits.

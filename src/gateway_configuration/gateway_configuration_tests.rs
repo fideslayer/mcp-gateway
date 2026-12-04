@@ -65,6 +65,7 @@ fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resou
         write_scope: "fideslayer:write".into(),
         resource_uri: "https://mcp.example".into(),
         resource_metadata_url: "http://127.0.0.1:8080/.well-known/oauth-protected-resource".into(),
+        allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: BTreeMap::new(),
     };
     assert_eq!(config.resource_uri, "https://mcp.example");
@@ -88,6 +89,7 @@ fn config_preserves_auth_service_policy() {
         write_scope: "fideslayer:write".into(),
         resource_uri: "https://mcp.example".into(),
         resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
+        allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: BTreeMap::new(),
     };
     assert!(config.require_auth);

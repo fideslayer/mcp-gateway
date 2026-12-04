@@ -15,6 +15,7 @@ pub struct AvailableMcpTool {
     pub path: String,
     pub base_url: String,
     pub read_only: bool,
+    pub requires_workspace_selection: bool,
     pub(super) tool: Tool,
 }
 
@@ -43,10 +44,15 @@ impl AvailableMcpToolCatalog {
             let method = Method::from_bytes(generated_tool.method.as_bytes()).map_err(|_| {
                 GeneratedMcpToolCatalogLoadError::InvalidHttpMethod(generated_tool.method.clone())
             })?;
+            let requires_workspace_selection =
+                !(method == Method::GET && generated_tool.path == "/api/v1/workspaces");
             let tool = Tool::new(
                 generated_tool.name.clone(),
                 generated_tool.description,
-                std::sync::Arc::new(with_workspace_selection(generated_tool.input_schema)),
+                std::sync::Arc::new(with_workspace_selection(
+                    generated_tool.input_schema,
+                    requires_workspace_selection,
+                )),
             )
             .with_annotations(
                 rmcp::model::ToolAnnotations::new().read_only(generated_tool.read_only),
@@ -62,6 +68,7 @@ impl AvailableMcpToolCatalog {
                         path: generated_tool.path,
                         base_url: base_url.trim_end_matches('/').into(),
                         read_only: generated_tool.read_only,
+                        requires_workspace_selection,
                         tool,
                     },
                 )

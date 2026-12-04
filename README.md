@@ -19,9 +19,9 @@ The docs-only MCP is a separate service at `https://docs.fideslayer.com/mcp`. It
 - The OpenAPI-derived catalog is generated during the build from pinned canonical-contract submodules and embedded in the binary; startup never fetches or parses OpenAPI
 - Every supported OpenAPI operation becomes a namespaced MCP tool at build time; mutations remain hidden by default
 - The gateway uses the current stateless MCP Streamable HTTP transport: it does not mint, require, or persist `mcp-session-id` values
-- `Authorization: Bearer *** is required by default for tool calls; Auth Service validates the user token and projects trusted subject, workspace, scope, and capability context
+- `Authorization: Bearer <access-token>` is required by default for tool calls; Auth Service validates the user token and projects trusted subject, workspace, scope, and capability context
 - Mutation tools are visible only to principals with both `fideslayer:write` and Auth Service's effective `write` capability
-- Registry authorization remains authoritative: tenant/workspace/System authorization and capability policy must be enforced by the Registry before state-changing operations; the gateway never forwards the original user token downstream.
+- Registry authorization remains authoritative: tenant/workspace/System authorization and capability policy must be enforced by the Registry before state-changing operations; the gateway never forwards the caller bearer to owning services; Registry verifies the internal key and signed identity, then requests an authoritative Auth Service membership/action decision.
 - The gateway must preserve the shared Registry MCP tool names, schemas, semantics, and error contract; it must not invent a parallel customer-only domain model
 
 The internal FidesLayer agent and a customer's personal agent are different client roles, not different Registry contracts. The system has three distinct agent layers:
@@ -48,11 +48,19 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `AUTH_SERVICE_API_KEY` | — | Internal key for Auth Service verification calls |
 | `MCP_AUTHORIZATION_SERVER` | — | HTTPS OAuth authorization-server URL advertised in protected-resource metadata |
 | `MCP_RESOURCE_URI` | `https://mcp.fideslayer.com` | Canonical public MCP resource URI; local Compose may explicitly use a loopback URI |
+| `MCP_ALLOWED_ORIGINS` | resource origin | Comma-separated browser origins allowed at the MCP transport boundary |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
 
 ## Run and verify
+
+Initialize the pinned OpenAPI contract before building; the catalog generator
+reads it at build time:
+
+```sh
+git submodule update --init --recursive
+```
 
 ```sh
 cargo run
@@ -60,6 +68,53 @@ curl http://127.0.0.1:8080/health
 ```
 
 The `/mcp` endpoint uses the MCP 2026-07-28 stateless Streamable HTTP transport. Each JSON-RPC request is an independent `POST /mcp` with the user's Bearer token. Responses are JSON or an SSE stream scoped to that request; the gateway does not issue or accept protocol-level sessions.
+It accepts only protocol version `2026-07-28`, requires matching per-request MCP metadata and HTTP headers, and rejects browser `Origin` values outside `MCP_ALLOWED_ORIGINS`.
+
+### Use the MCP Inspector
+
+With the local gateway running and an OAuth client registered for the callback URL, launch the MCP Inspector TUI with the gateway endpoint and that client's ID:
+
+```sh
+pnpm dlx @modelcontextprotocol/inspector --tui \
+  --transport http \
+  --server-url http://127.0.0.1:8080/mcp \
+  --client-id rdn0mTT2VUzOf73LNSrZXZiND74dtoo0 \
+  --callback-url http://localhost:6274/oauth/callback
+```
+
+The native OAuth client is pre-registered, so the Inspector TUI also works against tenants that disable dynamic client registration. Keep `--client-id` in the command and use the exact registered callback URL above. The Inspector's loopback listener handles the authorization response at `/oauth/callback`; registering or passing `/callback` lets the browser authorize but leaves the Inspector without the authorization code. Complete the browser OAuth flow when the Inspector opens it. The TUI then uses the acquired bearer token to discover and call the MCP tools available to the authenticated user. Use the client ID and callback URL configured for your environment; the values above are for the local development setup.
+
+### Use Claude Code
+
+Generic MCP clients such as Claude Code register themselves with the
+authorization server (OAuth Dynamic Client Registration) and use a random
+loopback callback port. The FidesLayer Auth0 tenant enables registration
+(`fideslayer/infrastructure`, `infra/auth0`), so only the gateway URL is needed:
+
+```sh
+claude mcp add --transport http fideslayer http://127.0.0.1:8080/mcp
+```
+
+Run `/mcp` inside Claude Code, authenticate `fideslayer` in the browser, and
+accept the consent prompt for the `fideslayer:read` and `fideslayer:write`
+scopes. Against a tenant that disables registration the same command fails with:
+
+```
+SDK auth failed: Dynamic Client Registration rejected (HTTP 400):
+{"statusCode":400,"error":"Bad Request","message":"dynamic client registration is disabled"}
+```
+
+There, use the pre-registered Inspector client and pin the callback to its
+registered `http://localhost:8765/callback` loopback URL (a random port is a
+callback URL mismatch):
+
+```sh
+claude mcp add --transport http fideslayer http://127.0.0.1:8080/mcp \
+  --client-id rdn0mTT2VUzOf73LNSrZXZiND74dtoo0 \
+  --callback-port 8765
+```
+
+The client is public (PKCE, no secret), so never pass `--client-secret`.
 
 ### Multi-spec OpenAPI catalog
 
@@ -114,12 +169,14 @@ cargo install linecheck --version 1.2.0 --locked
 ./scripts/install-hooks.sh
 ```
 
-The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. CI runs the same check.
+The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. GitHub Actions only builds
+images and runs no tests, so the hook is the only gate.
 
-Because contract submodules can be private, hosted CI needs read access to every
-referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions secret
-with read-only access to `fideslayer/registry`; CI falls back to its repository
-token when that token already has the required access.
+Because contract submodules can be private, the image build needs read access to
+every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
+secret with read-only access to `fideslayer/registry`; the workflow falls back to
+its repository token when that token already has the required access.
+
 
 ## Security boundary
 
@@ -132,10 +189,11 @@ The gateway is fail-closed by default and now requires:
 - HTTP `401` with Protected Resource Metadata discovery for invalid credentials.
 - Internal `MCP_DOWNSTREAM_API_KEY` and required `MCP_DOWNSTREAM_CONTEXT_SECRET` for the Registry.
 - A versioned HMAC-SHA256 context assertion containing subject, workspace, epoch issuance time, and a per-request nonce.
-- No unsigned principal headers or customer's original `Authorization` header forwarded downstream.
+- No caller bearer, unsigned principal, or arbitrary client headers forwarded downstream. The internal key and signed context go only to configured owning services; HTTP redirects are never followed.
 - Read-only OpenAPI operations only; mutations remain disabled by default.
 
-The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, reject replayed nonces, and enforce final workspace/System ABAC. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
+The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, authenticate the nonce, and enforce final workspace/System authorization. The v1
+assertion has a short freshness window but no single-use nonce replay store. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
 
 The assertion uses `v1\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}` as its canonical payload and sends `x-fideslayer-context-version`, `-sub`, `-workspace-id`, `-issued-at`, `-nonce`, and `-signature` headers. Signatures are lowercase hexadecimal HMAC-SHA256 values.
 
@@ -164,18 +222,15 @@ flowchart LR
   Web -->|user JWT<br/>MCP tools/list + tools/call| Gateway
   Custom -->|user JWT<br/>MCP tools/list + tools/call| Gateway
   Gateway -->|validate JWT + trusted context| AuthService
-  Gateway -->|internal API key + signed assertion<br/>subject + workspace + nonce| Registry
+  Gateway -->|internal API key<br/>signed subject + workspace + nonce| Registry
 ```
 
-The web user-facing agent and a customer's Claude/Codex/Cursor agent are peer
-MCP clients of the public gateway. Auth0 owns login and token issuance; Auth
-Service validates the user JWT and projects trusted membership, workspace, scope,
-and capability context. The gateway routes authorized tool calls and translates
-them to the internal service boundary. It never forwards the original user JWT to
-Registry: Registry receives only the gateway's internal credential and signed
-subject/workspace assertion, then enforces final resource ABAC. Runtime execution
-agents and their private tools are a separate concern and are not part of this
-customer MCP surface.
+The web user-facing agent and a customer's agent share this public MCP contract.
+Auth Service owns identity and authorization; Registry enforces its decisions.
+Gateway forwards signed service identity, never the caller bearer. Protocol
+invariants live alongside `src/mcp/call_owning_service/`; regression prerequisites
+are available with `sh scripts/check-signed-rest.sh --help`. Runtime agents and
+their private tools remain separate from this customer MCP surface.
 
 ### Boundary rules
 
@@ -190,9 +245,9 @@ The gateway is a policy and compatibility boundary, not a second Registry data s
 ## Development quality gates
 
 ```sh
-cargo fmt -- --check
-cargo test
-cargo clippy --all-targets --all-features -- -D warnings
+cargo fmt --all -- --check
+cargo nextest run --locked
+cargo clippy --locked --all-targets --all-features -- -D warnings
 ```
 
 ## License

@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use axum::{Router, routing::post};
+use axum::{Json, Router, routing::post};
 use http::request::Request;
 use serde_json::json;
 
@@ -38,10 +38,14 @@ async fn denies_mutations_without_the_separate_write_scope() {
     assert_mutation_blocked(vec!["fideslayer:read"], vec!["read", "write"]).await;
 }
 
+async fn allow_mutation() -> Json<serde_json::Value> {
+    Json(json!({ "allow": true }))
+}
+
 async fn assert_mutation_forwarded(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {
     let captured = capture_mutation(scopes, effective_capabilities).await;
     let headers = captured.lock().unwrap().take().unwrap();
-    assert_eq!(headers["authorization"], "Bearer caller-token");
+    assert!(!headers.contains_key("authorization"));
 }
 
 async fn assert_mutation_blocked(scopes: Vec<&str>, effective_capabilities: Vec<&str>) {
@@ -55,13 +59,17 @@ async fn capture_mutation(
 ) -> Arc<Mutex<Option<http::HeaderMap>>> {
     let captured = Arc::new(Mutex::new(None));
     let app = Router::new()
+        .route("/v1/authorize", post(allow_mutation))
         .route("/items", post(capture))
         .with_state(Arc::clone(&captured));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let tool = mutating_available_mcp_tool(format!("http://{}", listener.local_addr().unwrap()));
+    let service_url = format!("http://{}", listener.local_addr().unwrap());
+    let tool = mutating_available_mcp_tool(service_url.clone());
     tokio::spawn(axum::serve(listener, app).into_future());
+    let mut config = config();
+    config.auth_service_url = service_url;
     let gateway = McpGateway::new(Arc::new(AppState {
-        config: config(),
+        config,
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),
     }));

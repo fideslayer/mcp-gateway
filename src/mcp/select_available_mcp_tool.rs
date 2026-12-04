@@ -5,6 +5,10 @@ use super::{
     list_available_mcp_tools::find_available_mcp_tool,
 };
 
+#[cfg(test)]
+#[path = "select_available_mcp_tool_tests.rs"]
+mod select_available_mcp_tool_tests;
+
 pub(super) fn requested_available_mcp_tool<'a>(
     catalog: &'a AvailableMcpToolCatalog,
     name: &str,

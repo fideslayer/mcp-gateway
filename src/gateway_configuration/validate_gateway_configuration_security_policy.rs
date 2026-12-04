@@ -21,10 +21,16 @@ pub(super) fn validate(
             "must use HTTP or HTTPS".into(),
         ));
     }
-    if require_auth && !authorization_server.starts_with("https://") {
+    let loopback_authorization_server = authorization_server.starts_with("http://127.0.0.1:")
+        || authorization_server.starts_with("http://localhost:");
+    if require_auth
+        && !authorization_server.starts_with("https://")
+        && !(allow_loopback_http_resource && loopback_authorization_server)
+    {
         return Err(GatewayConfigurationError::Invalid(
             "MCP_AUTHORIZATION_SERVER",
-            "public authorization endpoints must use HTTPS".into(),
+            "must use HTTPS unless MCP_ALLOW_LOOPBACK_HTTP_RESOURCE=true and targets loopback"
+                .into(),
         ));
     }
     let loopback_resource = resource_uri.starts_with("http://127.0.0.1/")
