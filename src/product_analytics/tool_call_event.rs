@@ -4,6 +4,15 @@ use crate::gateway_configuration::PostHogConfiguration;
 
 pub(crate) const EVENT_NAME: &str = "mcp tool called";
 
+/// Client-supplied names never reach PostHog. Only known tool names pass through.
+pub(crate) fn reported_tool_name(requested: &str, known: bool) -> String {
+    if known {
+        requested.to_owned()
+    } else {
+        "unknown".to_owned()
+    }
+}
+
 pub(crate) enum ToolCallOutcome {
     Ok,
     Error,

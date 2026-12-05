@@ -11,9 +11,12 @@ use serde_json::Value;
 use crate::mcp::{
     McpGateway,
     custom_tools::{list_workspaces_service, list_workspaces_tool},
+    list_available_mcp_tools::find_available_mcp_tool,
     select_available_mcp_tool::requested_available_mcp_tool,
 };
-use crate::product_analytics::{ToolCallEvent, ToolCallOutcome, emit_tool_call_event};
+use crate::product_analytics::{
+    ToolCallEvent, ToolCallOutcome, emit_tool_call_event, reported_tool_name,
+};
 
 pub(super) async fn call_tool(
     gateway: &McpGateway,
@@ -21,7 +24,9 @@ pub(super) async fn call_tool(
     context: RequestContext<RoleServer>,
 ) -> Result<CallToolResponse, McpError> {
     let started = Instant::now();
-    let tool = request.name.to_string();
+    let known_tool = request.name == list_workspaces_tool::NAME
+        || find_available_mcp_tool(&gateway.state.catalog, &request.name, true).is_some();
+    let tool = reported_tool_name(&request.name, known_tool);
     let attribution = context.extensions.get::<Parts>().and_then(|parts| {
         let principal = gateway.authenticated_mcp_principal(parts).ok()?;
         let can_write = principal.can_write(&gateway.state.config.write_scope);
