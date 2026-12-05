@@ -20,6 +20,8 @@ mod authorize_redirect_tests;
 #[cfg(test)]
 mod authorize_reject_tests;
 #[cfg(test)]
+mod authorize_validation_tests;
+#[cfg(test)]
 mod callback_expiry_tests;
 #[cfg(test)]
 mod callback_redirect_tests;
@@ -33,6 +35,10 @@ mod oauth_test_state;
 mod pending_authorization_store_tests;
 #[cfg(test)]
 mod register_client_tests;
+#[cfg(test)]
+mod register_no_auth0_tests;
+#[cfg(test)]
+mod token_auth0_passthrough_tests;
 #[cfg(test)]
 mod token_form_fields_tests;
 #[cfg(test)]
