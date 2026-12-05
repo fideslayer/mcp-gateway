@@ -5,7 +5,7 @@ use crate::{
     mcp::{AppState, available_mcp_tool_catalog::AvailableMcpToolCatalog},
 };
 
-pub(crate) fn oauth_test_state(resource_uri: &str) -> Arc<AppState> {
+pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>) -> Arc<AppState> {
     Arc::new(AppState {
         config: GatewayConfiguration {
             bind: "127.0.0.1:8080".parse().unwrap(),
@@ -22,6 +22,7 @@ pub(crate) fn oauth_test_state(resource_uri: &str) -> Arc<AppState> {
             allowed_origins: vec!["http://127.0.0.1:8080".into()],
             service_base_urls: BTreeMap::from([("registry".into(), "http://api:8787".into())]),
             posthog: None,
+            oauth_client_id: oauth_client_id.map(str::to_owned),
         },
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
