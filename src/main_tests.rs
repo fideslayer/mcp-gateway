@@ -13,6 +13,7 @@ use crate::{
 
 fn test_state() -> Arc<AppState> {
     Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: GatewayConfiguration {
             bind: "127.0.0.1:8080".parse().unwrap(),
             require_auth: true,
