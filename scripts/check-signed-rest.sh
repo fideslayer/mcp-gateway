@@ -9,6 +9,8 @@ if [ "${1:-}" = "--help" ]; then exec "$python" scripts/signed_rest_e2e.py --hel
 "$python" -c 'import mcp, cryptography, httpx'
 : "${AUTH_SERVICE_SOURCE:?Set AUTH_SERVICE_SOURCE to the Auth Service checkout (see scripts/check-signed-rest.sh --help)}"
 registry=${REGISTRY_SOURCE:-$root/openapi/contracts/registry}
+: "${FLOW_BUDGET_FONT_DIR:=$registry/assets/flow-fonts}"
+export FLOW_BUDGET_FONT_DIR
 container=${SIGNED_REST_POSTGRES_CONTAINER:-fideslayer-signed-rest-test-$$}
 owned=false
 cleanup() {
