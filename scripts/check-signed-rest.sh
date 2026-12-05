@@ -15,6 +15,15 @@ if [ -z "${FLOW_BUDGET_CHROMIUM:-}" ]; then
   FLOW_BUDGET_CHROMIUM=$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -n 1)
 fi
 export FLOW_BUDGET_CHROMIUM
+# Without these, the Registry falls back to container-only /usr/local paths and returns 500.
+if [ ! -x "$FLOW_BUDGET_CHROMIUM" ]; then
+  printf '%s\n' 'Set FLOW_BUDGET_CHROMIUM to a headless Chromium (npx playwright install chromium-headless-shell); the Registry needs it to check Flow layout' >&2
+  exit 1
+fi
+if [ ! -f "$FLOW_BUDGET_FONT_DIR/sans.ttf" ]; then
+  printf '%s\n' 'Set FLOW_BUDGET_FONT_DIR to a directory with sans.ttf (git submodule update --init); the Registry needs it to check Flow layout' >&2
+  exit 1
+fi
 container=${SIGNED_REST_POSTGRES_CONTAINER:-fideslayer-signed-rest-test-$$}
 owned=false
 cleanup() {
