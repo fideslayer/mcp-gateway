@@ -56,6 +56,7 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -234,7 +235,13 @@ def main():
                         raise RuntimeError(log.read())
                     time.sleep(.1)
                 else: raise RuntimeError('health timeout: ' + url)
-            asyncio.run(exercise(au, ru, gu, token, args.expect_red))
+            try:
+                asyncio.run(exercise(au, ru, gu, token, args.expect_red))
+            except Exception:
+                # Print the Registry log before the temp dir is removed.
+                log_lines = (Path(temp) / (Path(args.registry_bin).name + '.log')).read_text(errors='replace').splitlines()
+                print('\n'.join(log_lines[-40:]), file=sys.stderr)
+                raise
             observer.verify()
         finally:
             if observer is not None: observer.close()
