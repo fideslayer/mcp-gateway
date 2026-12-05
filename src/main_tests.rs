@@ -88,7 +88,7 @@ async fn mcp_relative_protected_resource_metadata_advertises_the_configured_cont
         serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
         serde_json::json!({
             "resource": "http://127.0.0.1:8080/mcp",
-            "authorization_servers": ["https://issuer.example/"],
+            "authorization_servers": ["http://127.0.0.1:8080/mcp"],
             "scopes_supported": ["fideslayer:read", "fideslayer:write"],
         })
     );

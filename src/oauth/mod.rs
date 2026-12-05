@@ -38,5 +38,6 @@ mod token_form_fields_tests;
 #[cfg(test)]
 mod token_proxy_tests;
 
+pub(crate) use gateway_origin::gateway_origin;
 pub use oauth_routes::oauth_routes;
 pub use pending_authorization_store::PendingAuthorizationStore;
