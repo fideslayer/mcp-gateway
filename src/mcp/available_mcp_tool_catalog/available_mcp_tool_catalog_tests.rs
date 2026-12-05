@@ -48,6 +48,7 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
         "registry__create_run_suite".to_string(),
         "registry__start_run_suite_runs".to_string(),
         "registry__stop_run".to_string(),
+        "registry__submit_run_result".to_string(),
         "registry__unarchive_run".to_string(),
         "registry__update_flow".to_string(),
         "registry__update_report".to_string(),
