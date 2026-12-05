@@ -34,8 +34,18 @@ fn payload_has_capture_shape_with_only_allowed_properties() {
     let properties = payload["properties"].as_object().unwrap();
     let mut keys: Vec<&str> = properties.keys().map(String::as_str).collect();
     keys.sort_unstable();
-    assert_eq!(keys, ["can_write", "duration_ms", "outcome", "tool"]);
+    assert_eq!(
+        keys,
+        [
+            "$geoip_disable",
+            "can_write",
+            "duration_ms",
+            "outcome",
+            "tool"
+        ]
+    );
     assert_eq!(properties["outcome"], "ok");
+    assert_eq!(properties["$geoip_disable"], true);
 }
 
 #[test]

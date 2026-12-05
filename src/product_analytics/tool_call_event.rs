@@ -49,6 +49,7 @@ pub(crate) fn plan_tool_call_event(
             "outcome": outcome,
             "duration_ms": event.duration_ms,
             "can_write": event.can_write,
+            "$geoip_disable": true,
         },
     });
     Some((format!("{}/i/v0/e/", config.host), payload))
