@@ -11,6 +11,10 @@ if [ "${1:-}" = "--help" ]; then exec "$python" scripts/signed_rest_e2e.py --hel
 registry=${REGISTRY_SOURCE:-$root/openapi/contracts/registry}
 : "${FLOW_BUDGET_FONT_DIR:=$registry/assets/flow-fonts}"
 export FLOW_BUDGET_FONT_DIR
+if [ -z "${FLOW_BUDGET_CHROMIUM:-}" ]; then
+  FLOW_BUDGET_CHROMIUM=$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -n 1)
+fi
+export FLOW_BUDGET_CHROMIUM
 container=${SIGNED_REST_POSTGRES_CONTAINER:-fideslayer-signed-rest-test-$$}
 owned=false
 cleanup() {
