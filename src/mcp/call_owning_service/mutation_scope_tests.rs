@@ -69,6 +69,7 @@ async fn capture_mutation(
     let mut config = config();
     config.auth_service_url = service_url;
     let gateway = McpGateway::new(Arc::new(AppState {
+        oauth_pending: Default::default(),
         config,
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),
