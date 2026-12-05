@@ -1,0 +1,61 @@
+use axum::http::StatusCode;
+
+use super::oauth_request_test_support::{CLIENT_ID, authorize_uri, body_text, get};
+use super::oauth_test_state::oauth_test_state;
+
+#[tokio::test]
+async fn rejects_a_wrong_client_id() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    let response = get(&state, &authorize_uri(&[("client_id", "other")])).await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn rejects_a_non_loopback_redirect_without_redirecting() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    let response = get(
+        &state,
+        &authorize_uri(&[("redirect_uri", "https://evil.example/cb")]),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert!(response.headers().get("location").is_none());
+}
+
+#[tokio::test]
+async fn rejects_a_missing_code_challenge_method() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    let response = get(
+        &state,
+        "/oauth/authorize?client_id=shared-public-client&redirect_uri=http%3A%2F%2Flocalhost%3A51234%2Fcallback&response_type=code&code_challenge=x",
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn rejects_a_plain_code_challenge_method() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    let response = get(
+        &state,
+        &authorize_uri(&[("code_challenge_method", "plain")]),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn answers_503_when_the_shared_client_is_not_configured() {
+    let state = oauth_test_state("https://mcp.example", None);
+    let response = get(&state, &authorize_uri(&[])).await;
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        body_text(response).await,
+        r#"{"error":"oauth_not_configured"}"#
+    );
+}
