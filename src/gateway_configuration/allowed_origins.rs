@@ -39,10 +39,14 @@ fn origin(
         && (url.path() != "/" || url.query().is_some() || url.fragment().is_some())
     {
         return Err(invalid(
-            "entries must be origins without a path or query".into(),
+            "entries must be origins without a path, query, or fragment".into(),
         ));
     }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(invalid("must not include a username or password".into()));
+    }
     let origin = url.origin();
+    // Opaque origins (e.g. chrome-extension://) fail startup. No option allows them.
     if !origin.is_tuple() {
         return Err(invalid("must include a scheme and host".into()));
     }
@@ -59,6 +63,31 @@ mod tests {
         assert_eq!(
             origin("MCP_RESOURCE_URI", "https://mcp.fideslayer.com/mcp", true).unwrap(),
             "https://mcp.fideslayer.com"
+        );
+    }
+
+    #[test]
+    fn drops_the_default_port_from_the_resource_uri() {
+        assert_eq!(
+            origin(
+                "MCP_RESOURCE_URI",
+                "https://mcp.fideslayer.com:443/mcp",
+                true
+            )
+            .unwrap(),
+            "https://mcp.fideslayer.com"
+        );
+    }
+
+    #[test]
+    fn rejects_an_origin_with_userinfo() {
+        assert!(
+            origin(
+                "MCP_ALLOWED_ORIGINS",
+                "https://u:p@app.fideslayer.com",
+                false
+            )
+            .is_err()
         );
     }
 
