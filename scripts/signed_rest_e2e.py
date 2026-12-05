@@ -17,7 +17,9 @@ Run the complete gate from the Gateway checkout:
   sh scripts/check-signed-rest.sh
 
 REGISTRY_SOURCE optionally selects a candidate Registry checkout; default is the
-contract submodule. The gate builds all three binaries. PostgreSQL 17 is started
+contract submodule. FLOW_BUDGET_CHROMIUM and FLOW_BUDGET_FONT_DIR select the Flow
+layout renderer; the shell gate defaults them (Playwright cache, submodule fonts).
+The gate builds all three binaries. PostgreSQL 17 is started
 with a loopback published port and removed afterward. To reuse a disposable
 container, set SIGNED_REST_POSTGRES_CONTAINER: its name must include 'test', and
 POSTGRES_USER/PASSWORD/DB and a published port must be configured. Only generated
