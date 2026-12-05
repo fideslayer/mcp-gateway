@@ -52,6 +52,8 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
+| `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |
+| `POSTHOG_HOST` | `https://eu.i.posthog.com` | PostHog capture host used when `POSTHOG_PROJECT_TOKEN` is set |
 
 ## Run and verify
 

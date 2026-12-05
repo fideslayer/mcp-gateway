@@ -4,6 +4,7 @@ mod gateway_observability;
 mod gateway_request_trace;
 mod gateway_telemetry_logs;
 mod mcp;
+mod product_analytics;
 mod trusted_http_client;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::{Router, middleware, routing::get};
