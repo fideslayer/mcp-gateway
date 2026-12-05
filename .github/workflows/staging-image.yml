@@ -36,7 +36,15 @@ jobs:
       # REGISTRY_READ_TOKEN reads only fideslayer/registry, so only the submodule uses it.
       - name: Read the registry submodule commit
         id: registry
-        run: echo "sha=$(git ls-tree HEAD openapi/contracts/registry | awk '{print $3}')" >> "$GITHUB_OUTPUT"
+        # An empty ref makes the next checkout fall back to registry main: fail instead.
+        run: |
+          set -euo pipefail
+          sha=$(git ls-tree HEAD openapi/contracts/registry | awk '{print $3}')
+          if ! printf '%s' "$sha" | grep -Eqx '[0-9a-f]{40}'; then
+            echo "::error::Registry gitlink SHA is empty or not 40 hex chars: '$sha'"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
