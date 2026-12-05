@@ -52,6 +52,8 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
+| `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |
+| `POSTHOG_HOST` | `https://eu.i.posthog.com` | PostHog capture host used when `POSTHOG_PROJECT_TOKEN` is set |
 
 ## Run and verify
 
@@ -169,12 +171,14 @@ cargo install linecheck --version 1.2.0 --locked
 ./scripts/install-hooks.sh
 ```
 
-The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. CI runs the same check.
+The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. GitHub Actions only builds
+images and runs no tests, so the hook is the only gate.
 
-Because contract submodules can be private, hosted CI needs read access to every
-referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions secret
-with read-only access to `fideslayer/registry`; CI falls back to its repository
-token when that token already has the required access.
+Because contract submodules can be private, the image build needs read access to
+every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
+secret with read-only access to `fideslayer/registry`; the workflow falls back to
+its repository token when that token already has the required access.
+
 
 ## Security boundary
 

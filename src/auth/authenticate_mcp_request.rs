@@ -27,6 +27,8 @@ pub async fn authenticate_mcp_request(
             next.run(request).await
         }
         Err(message) => {
+            // The reason is a fixed, credential-free label; never log the token.
+            tracing::warn!(reason = message, "mcp bearer token rejected");
             let mut headers = HeaderMap::new();
             let challenge = format!(
                 "Bearer resource_metadata=\"{}\"",
