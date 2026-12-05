@@ -50,6 +50,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
     });
     let state = Arc::new(AppState {
+        oauth_pending: Default::default(),
         config,
         client,
         catalog,
