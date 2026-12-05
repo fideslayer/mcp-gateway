@@ -28,6 +28,7 @@ fn test_state() -> Arc<AppState> {
                 .into(),
             allowed_origins: vec!["http://127.0.0.1:8080".into()],
             service_base_urls: BTreeMap::from([("registry".into(), "http://api:8787".into())]),
+            posthog: None,
         },
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(

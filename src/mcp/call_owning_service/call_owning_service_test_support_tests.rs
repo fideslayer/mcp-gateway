@@ -47,5 +47,6 @@ pub(super) fn config() -> GatewayConfiguration {
         resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
         allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: std::collections::BTreeMap::new(),
+        posthog: None,
     }
 }

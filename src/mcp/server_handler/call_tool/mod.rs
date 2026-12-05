@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use http::request::Parts;
 use rmcp::{
     ErrorData as McpError, RoleServer,
@@ -11,8 +13,45 @@ use crate::mcp::{
     custom_tools::{list_workspaces_service, list_workspaces_tool},
     select_available_mcp_tool::requested_available_mcp_tool,
 };
+use crate::product_analytics::{ToolCallEvent, ToolCallOutcome, emit_tool_call_event};
 
 pub(super) async fn call_tool(
+    gateway: &McpGateway,
+    request: CallToolRequestParams,
+    context: RequestContext<RoleServer>,
+) -> Result<CallToolResponse, McpError> {
+    let started = Instant::now();
+    let tool = request.name.to_string();
+    let attribution = context.extensions.get::<Parts>().and_then(|parts| {
+        let principal = gateway.authenticated_mcp_principal(parts).ok()?;
+        let can_write = principal.can_write(&gateway.state.config.write_scope);
+        Some((principal.subject.clone(), can_write))
+    });
+    let result = dispatch_tool_call(gateway, request, context).await;
+    if let Some((distinct_id, can_write)) = attribution {
+        let outcome = match &result {
+            Ok(CallToolResponse::Complete(response)) if response.is_error == Some(true) => {
+                ToolCallOutcome::Error
+            }
+            Err(_) => ToolCallOutcome::Error,
+            Ok(_) => ToolCallOutcome::Ok,
+        };
+        emit_tool_call_event(
+            &gateway.state.client,
+            gateway.state.config.posthog.as_ref(),
+            ToolCallEvent {
+                distinct_id,
+                tool,
+                outcome,
+                duration_ms: started.elapsed().as_millis() as u64,
+                can_write,
+            },
+        );
+    }
+    result
+}
+
+async fn dispatch_tool_call(
     gateway: &McpGateway,
     request: CallToolRequestParams,
     context: RequestContext<RoleServer>,

@@ -2,8 +2,11 @@ use std::{collections::BTreeMap, net::SocketAddr};
 
 use thiserror::Error;
 
+pub use posthog_configuration::PostHogConfiguration;
+
 mod allowed_origins;
 mod load_gateway_configuration_from_environment;
+mod posthog_configuration;
 mod read_gateway_configuration_environment;
 mod read_service_base_urls_from_environment;
 mod validate_gateway_configuration_security_policy;
@@ -24,6 +27,7 @@ pub struct GatewayConfiguration {
     pub resource_metadata_url: String,
     pub allowed_origins: Vec<String>,
     pub service_base_urls: BTreeMap<String, String>,
+    pub posthog: Option<PostHogConfiguration>,
 }
 
 #[derive(Debug, Error)]

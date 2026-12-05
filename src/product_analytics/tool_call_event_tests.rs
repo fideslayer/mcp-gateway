@@ -1,0 +1,51 @@
+use super::{ToolCallEvent, ToolCallOutcome, tool_call_event::plan_tool_call_event};
+use crate::gateway_configuration::PostHogConfiguration;
+
+fn config() -> PostHogConfiguration {
+    PostHogConfiguration {
+        project_token: "phc_public".into(),
+        host: "https://eu.i.posthog.com".into(),
+    }
+}
+
+fn event() -> ToolCallEvent {
+    ToolCallEvent {
+        distinct_id: "auth0|ofek".into(),
+        tool: "list_runs".into(),
+        outcome: ToolCallOutcome::Ok,
+        duration_ms: 42,
+        can_write: false,
+    }
+}
+
+#[test]
+fn payload_has_capture_shape_with_only_allowed_properties() {
+    let (url, payload) =
+        plan_tool_call_event(Some(&config()), &event(), "2026-12-05T10:00:00Z").unwrap();
+
+    assert_eq!(url, "https://eu.i.posthog.com/i/v0/e/");
+    assert_eq!(payload["api_key"], "phc_public");
+    assert_eq!(payload["event"], "mcp tool called");
+    assert_eq!(payload["distinct_id"], "auth0|ofek");
+    assert_eq!(payload["timestamp"], "2026-12-05T10:00:00Z");
+    let properties = payload["properties"].as_object().unwrap();
+    let mut keys: Vec<&str> = properties.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["can_write", "duration_ms", "outcome", "tool"]);
+    assert_eq!(properties["outcome"], "ok");
+}
+
+#[test]
+fn payload_marks_failed_calls_as_error() {
+    let failed = ToolCallEvent {
+        outcome: ToolCallOutcome::Error,
+        ..event()
+    };
+    let (_, payload) = plan_tool_call_event(Some(&config()), &failed, "t").unwrap();
+    assert_eq!(payload["properties"]["outcome"], "error");
+}
+
+#[test]
+fn disabled_configuration_plans_no_request() {
+    assert!(plan_tool_call_event(None, &event(), "t").is_none());
+}
