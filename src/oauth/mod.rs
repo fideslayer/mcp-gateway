@@ -1,4 +1,5 @@
 mod authorization_server_metadata;
+mod authorize_redirect;
 mod callback_redirect;
 mod encode_form;
 mod found_redirect;
@@ -10,9 +11,14 @@ mod oauth_routes;
 mod pending_authorization_store;
 mod register_client;
 mod token_form_fields;
+mod token_proxy;
 
 #[cfg(test)]
 mod authorization_server_metadata_tests;
+#[cfg(test)]
+mod authorize_redirect_tests;
+#[cfg(test)]
+mod authorize_reject_tests;
 #[cfg(test)]
 mod callback_expiry_tests;
 #[cfg(test)]
@@ -29,6 +35,8 @@ mod pending_authorization_store_tests;
 mod register_client_tests;
 #[cfg(test)]
 mod token_form_fields_tests;
+#[cfg(test)]
+mod token_proxy_tests;
 
 pub use oauth_routes::oauth_routes;
 pub use pending_authorization_store::PendingAuthorizationStore;
