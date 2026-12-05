@@ -17,7 +17,9 @@ Run the complete gate from the Gateway checkout:
   sh scripts/check-signed-rest.sh
 
 REGISTRY_SOURCE optionally selects a candidate Registry checkout; default is the
-contract submodule. The gate builds all three binaries. PostgreSQL 17 is started
+contract submodule. FLOW_BUDGET_CHROMIUM and FLOW_BUDGET_FONT_DIR select the Flow
+layout renderer; the shell gate defaults them (Playwright cache, submodule fonts).
+The gate builds all three binaries. PostgreSQL 17 is started
 with a loopback published port and removed afterward. To reuse a disposable
 container, set SIGNED_REST_POSTGRES_CONTAINER: its name must include 'test', and
 POSTGRES_USER/PASSWORD/DB and a published port must be configured. Only generated
@@ -54,6 +56,7 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.request
@@ -232,7 +235,13 @@ def main():
                         raise RuntimeError(log.read())
                     time.sleep(.1)
                 else: raise RuntimeError('health timeout: ' + url)
-            asyncio.run(exercise(au, ru, gu, token, args.expect_red))
+            try:
+                asyncio.run(exercise(au, ru, gu, token, args.expect_red))
+            except Exception:
+                # Print the Registry log before the temp dir is removed.
+                log_lines = (Path(temp) / (Path(args.registry_bin).name + '.log')).read_text(errors='replace').splitlines()
+                print('\n'.join(log_lines[-40:]), file=sys.stderr)
+                raise
             observer.verify()
         finally:
             if observer is not None: observer.close()
