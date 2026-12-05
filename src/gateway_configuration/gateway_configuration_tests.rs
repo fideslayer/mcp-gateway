@@ -68,6 +68,7 @@ fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resou
         allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: BTreeMap::new(),
         posthog: None,
+        oauth_client_id: None,
     };
     assert_eq!(config.resource_uri, "https://mcp.example");
     assert_eq!(
@@ -93,6 +94,7 @@ fn config_preserves_auth_service_policy() {
         allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: BTreeMap::new(),
         posthog: None,
+        oauth_client_id: None,
     };
     assert!(config.require_auth);
 }

@@ -28,6 +28,7 @@ pub struct GatewayConfiguration {
     pub allowed_origins: Vec<String>,
     pub service_base_urls: BTreeMap<String, String>,
     pub posthog: Option<PostHogConfiguration>,
+    pub oauth_client_id: Option<String>,
 }
 
 #[derive(Debug, Error)]
