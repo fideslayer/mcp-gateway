@@ -82,12 +82,12 @@ pub async fn authorize(
         ("audience", state.config.resource_uri.as_str()),
         ("scope", scope.as_str()),
     ]);
-    state.oauth_pending.insert(
-        gateway_state,
-        PendingAuthorization {
-            client_redirect_uri,
-            client_state: query.state,
-        },
-    );
+    let pending = PendingAuthorization {
+        client_redirect_uri,
+        client_state: query.state,
+    };
+    if !state.oauth_pending.insert(gateway_state, pending) {
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
+    }
     found_redirect(auth0_url.as_str())
 }
