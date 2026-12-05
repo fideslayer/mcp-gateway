@@ -79,7 +79,7 @@ impl GatewayConfiguration {
             resource_metadata_url,
             allowed_origins,
             service_base_urls,
-            posthog: PostHogConfiguration::from_environment(),
+            posthog: PostHogConfiguration::from_environment(allow_loopback_http_resource)?,
         })
     }
 }

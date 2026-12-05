@@ -12,11 +12,12 @@ fn config() -> PostHogConfiguration {
 
 fn event() -> ToolCallEvent {
     ToolCallEvent {
-        distinct_id: "auth0|ofek".into(),
+        distinct_id: "auth0|test-subject".into(),
         tool: "list_runs".into(),
         outcome: ToolCallOutcome::Ok,
         duration_ms: 42,
         can_write: false,
+        started_at: chrono::Utc::now(),
     }
 }
 
@@ -28,7 +29,7 @@ fn payload_has_capture_shape_with_only_allowed_properties() {
     assert_eq!(url, "https://eu.i.posthog.com/i/v0/e/");
     assert_eq!(payload["api_key"], "phc_public");
     assert_eq!(payload["event"], "mcp tool called");
-    assert_eq!(payload["distinct_id"], "auth0|ofek");
+    assert_eq!(payload["distinct_id"], "auth0|test-subject");
     assert_eq!(payload["timestamp"], "2026-12-05T10:00:00Z");
     let properties = payload["properties"].as_object().unwrap();
     let mut keys: Vec<&str> = properties.keys().map(String::as_str).collect();
@@ -66,7 +67,9 @@ fn capture_url_has_no_double_slash_for_trailing_slash_host() {
     let config = PostHogConfiguration::from_values(
         Some("phc_public".into()),
         Some("https://ph.example//".into()),
+        false,
     )
+    .unwrap()
     .unwrap();
     let (url, _) = plan_tool_call_event(Some(&config), &event(), "t").unwrap();
     assert_eq!(url, "https://ph.example/i/v0/e/");

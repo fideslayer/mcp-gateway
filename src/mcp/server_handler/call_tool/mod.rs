@@ -23,6 +23,7 @@ pub(super) async fn call_tool(
     request: CallToolRequestParams,
     context: RequestContext<RoleServer>,
 ) -> Result<CallToolResponse, McpError> {
+    let started_at = chrono::Utc::now();
     let started = Instant::now();
     let known_tool = request.name == list_workspaces_tool::NAME
         || find_available_mcp_tool(&gateway.state.catalog, &request.name, true).is_some();
@@ -34,13 +35,7 @@ pub(super) async fn call_tool(
     });
     let result = dispatch_tool_call(gateway, request, context).await;
     if let Some((distinct_id, can_write)) = attribution {
-        let outcome = match &result {
-            Ok(CallToolResponse::Complete(response)) if response.is_error == Some(true) => {
-                ToolCallOutcome::Error
-            }
-            Err(_) => ToolCallOutcome::Error,
-            Ok(_) => ToolCallOutcome::Ok,
-        };
+        let outcome = tool_call_outcome(&result);
         emit_tool_call_event(
             &gateway.state.client,
             gateway.state.config.posthog.as_ref(),
@@ -50,10 +45,21 @@ pub(super) async fn call_tool(
                 outcome,
                 duration_ms: started.elapsed().as_millis() as u64,
                 can_write,
+                started_at,
             },
         );
     }
     result
+}
+
+fn tool_call_outcome(result: &Result<CallToolResponse, McpError>) -> ToolCallOutcome {
+    match result {
+        Ok(CallToolResponse::Complete(response)) if response.is_error == Some(true) => {
+            ToolCallOutcome::Error
+        }
+        Err(_) => ToolCallOutcome::Error,
+        Ok(_) => ToolCallOutcome::Ok,
+    }
 }
 
 async fn dispatch_tool_call(
@@ -83,3 +89,7 @@ async fn dispatch_tool_call(
         .await
         .map(Into::into)
 }
+
+#[cfg(test)]
+#[path = "call_tool_tests.rs"]
+mod tests;

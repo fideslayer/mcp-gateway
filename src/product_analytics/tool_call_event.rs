@@ -25,6 +25,7 @@ pub(crate) struct ToolCallEvent {
     pub outcome: ToolCallOutcome,
     pub duration_ms: u64,
     pub can_write: bool,
+    pub started_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// Returns the capture payload, or `None` when product events are disabled.

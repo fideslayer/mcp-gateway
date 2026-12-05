@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use serde_json::Value;
+use tracing::Instrument;
 
 use super::tool_call_event::{ToolCallEvent, plan_tool_call_event};
 use crate::gateway_configuration::PostHogConfiguration;
@@ -13,12 +14,13 @@ pub(crate) fn emit_tool_call_event(
     config: Option<&PostHogConfiguration>,
     event: ToolCallEvent,
 ) {
-    let timestamp = chrono::Utc::now().to_rfc3339();
+    let timestamp = event.started_at.to_rfc3339();
     let Some((url, payload)) = plan_tool_call_event(config, &event, &timestamp) else {
         return;
     };
     let client = client.clone();
-    tokio::spawn(async move { capture(&client, &url, &payload).await });
+    // Detached capture tasks are dropped at shutdown, which is acceptable for analytics.
+    tokio::spawn(async move { capture(&client, &url, &payload).await }.in_current_span());
 }
 
 async fn capture(client: &reqwest::Client, url: &str, payload: &Value) {
