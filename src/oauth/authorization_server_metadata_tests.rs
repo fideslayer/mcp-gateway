@@ -8,7 +8,7 @@ use super::{oauth_routes, oauth_test_state::oauth_test_state};
 
 async fn metadata_response(resource_uri: &str) -> axum::response::Response {
     oauth_routes()
-        .with_state(oauth_test_state(resource_uri))
+        .with_state(oauth_test_state(resource_uri, None))
         .oneshot(
             Request::get("/.well-known/oauth-authorization-server")
                 .body(Body::empty())

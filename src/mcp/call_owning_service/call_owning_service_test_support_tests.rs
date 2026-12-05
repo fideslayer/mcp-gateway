@@ -48,5 +48,6 @@ pub(super) fn config() -> GatewayConfiguration {
         allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: std::collections::BTreeMap::new(),
         posthog: None,
+        oauth_client_id: None,
     }
 }

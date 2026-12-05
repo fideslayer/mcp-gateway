@@ -80,6 +80,10 @@ impl GatewayConfiguration {
             allowed_origins,
             service_base_urls,
             posthog: PostHogConfiguration::from_environment(allow_loopback_http_resource)?,
+            oauth_client_id: std::env::var("MCP_OAUTH_CLIENT_ID")
+                .ok()
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty()),
         })
     }
 }
