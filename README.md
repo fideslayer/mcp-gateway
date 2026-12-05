@@ -54,6 +54,9 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
 | `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |
 | `POSTHOG_HOST` | `https://eu.i.posthog.com` | PostHog capture host used when `POSTHOG_PROJECT_TOKEN` is set |
+| `MCP_OAUTH_CLIENT_ID` | — | Shared public Auth0 client ID returned to every MCP client by `/register`; blank or unset answers 503 on `/register`, `/oauth/authorize` and `/oauth/token` |
+
+The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback` and `/oauth/token`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI.
 
 ## Run and verify
 
