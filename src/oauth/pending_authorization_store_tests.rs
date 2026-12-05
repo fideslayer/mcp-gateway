@@ -1,6 +1,8 @@
 use std::time::{Duration, Instant};
 
-use super::pending_authorization_store::{PendingAuthorization, PendingAuthorizationStore};
+use super::pending_authorization_store::{
+    MAX_PENDING_AUTHORIZATIONS, PendingAuthorization, PendingAuthorizationStore,
+};
 
 fn pending() -> PendingAuthorization {
     PendingAuthorization {
@@ -53,4 +55,16 @@ fn unknown_state_is_not_found() {
             .take("missing")
             .is_none()
     );
+}
+
+#[test]
+fn insert_is_refused_at_the_cap_until_an_entry_is_taken() {
+    let store = PendingAuthorizationStore::default();
+    for index in 0..MAX_PENDING_AUTHORIZATIONS {
+        assert!(store.insert(format!("state-{index}"), pending()));
+    }
+    assert!(!store.insert("one-more".into(), pending()));
+
+    assert!(store.take("state-0").is_some());
+    assert!(store.insert("one-more".into(), pending()));
 }

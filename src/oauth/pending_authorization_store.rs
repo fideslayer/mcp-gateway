@@ -11,6 +11,8 @@ pub struct PendingAuthorization {
     pub client_state: Option<String>,
 }
 
+pub const MAX_PENDING_AUTHORIZATIONS: usize = 10_000;
+
 /// In-memory gateway state -> pending authorization. Entries expire and are single use.
 #[derive(Clone)]
 pub struct PendingAuthorizationStore {
@@ -32,8 +34,9 @@ impl PendingAuthorizationStore {
         }
     }
 
-    pub fn insert(&self, gateway_state: String, pending: PendingAuthorization) {
-        self.insert_at(gateway_state, pending, Instant::now());
+    /// False when the store is full of live entries; nothing is inserted then.
+    pub fn insert(&self, gateway_state: String, pending: PendingAuthorization) -> bool {
+        self.insert_at(gateway_state, pending, Instant::now())
     }
 
     pub fn take(&self, gateway_state: &str) -> Option<PendingAuthorization> {
@@ -45,10 +48,14 @@ impl PendingAuthorizationStore {
         gateway_state: String,
         pending: PendingAuthorization,
         now: Instant,
-    ) {
+    ) -> bool {
         let mut entries = self.lock();
         entries.retain(|_, (_, created)| now.duration_since(*created) < self.ttl);
+        if entries.len() >= MAX_PENDING_AUTHORIZATIONS {
+            return false;
+        }
         entries.insert(gateway_state, (pending, now));
+        true
     }
 
     pub(super) fn take_at(
