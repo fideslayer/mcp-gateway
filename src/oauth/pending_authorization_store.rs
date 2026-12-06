@@ -13,6 +13,7 @@ pub struct PendingAuthorization {
 
 pub const MAX_PENDING_AUTHORIZATIONS: usize = 10_000;
 
+// shortcut: pending state lives in this process, so it needs max_instances_per_service = 1 (infra cloud-run/variables.tf); upgrade: carry the client redirect in an HMAC-signed state with the hmac crate.
 /// In-memory gateway state -> pending authorization. Entries expire and are single use.
 #[derive(Clone)]
 pub struct PendingAuthorizationStore {
