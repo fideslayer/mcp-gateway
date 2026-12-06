@@ -2,6 +2,8 @@
 //! Authenticate the MCP caller through Auth Service, check mutation capabilities,
 //! and sign the selected subject/workspace. Downstream receives the internal key
 //! and HMAC assertion, never the caller Authorization or arbitrary client headers.
+//! Unscoped workspace discovery is the one exception: the Registry proxies it to
+//! Auth Service, which needs the caller bearer, so only that call forwards it.
 //! Registry verifies the assertion and obtains current Auth Service decisions.
 //! The shared HTTP client rejects redirects to prevent credential redirection.
 
@@ -19,6 +21,9 @@ mod pin_selected_workspace;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
+mod verified_bearer_headers;
+#[cfg(test)]
+mod verified_bearer_headers_tests;
 
 #[cfg(test)]
 #[path = "call_owning_service_test_support_tests.rs"]
