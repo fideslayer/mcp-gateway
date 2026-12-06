@@ -30,6 +30,7 @@ async fn forwards_only_signed_service_identity_never_caller_bearer() {
     tokio::spawn(axum::serve(listener, app).into_future());
     let tool = read_only_available_mcp_tool(format!("http://{address}"));
     let gateway = McpGateway::new(Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

@@ -47,6 +47,7 @@ async fn assert_response(body: String, expected: &str) {
     let tool = workspace_path_tool(format!("http://{}", listener.local_addr().unwrap()));
     let server = tokio::spawn(axum::serve(listener, app).into_future());
     let gateway = McpGateway::new(Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),
