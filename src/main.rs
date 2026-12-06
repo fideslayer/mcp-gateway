@@ -4,6 +4,8 @@ mod gateway_observability;
 mod gateway_request_trace;
 mod gateway_telemetry_logs;
 mod mcp;
+mod oauth;
+mod product_analytics;
 mod trusted_http_client;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::{Router, middleware, routing::get};
@@ -51,6 +53,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ))
     });
     let state = Arc::new(AppState {
+        oauth_pending: Default::default(),
         config,
         client,
         catalog,
@@ -90,6 +93,7 @@ fn gateway_routes() -> Router<Arc<AppState>> {
             "/mcp/.well-known/oauth-protected-resource",
             get(protected_resource_metadata),
         )
+        .merge(oauth::oauth_routes())
 }
 
 #[cfg(test)]

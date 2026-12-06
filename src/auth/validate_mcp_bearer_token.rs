@@ -6,6 +6,7 @@ use crate::gateway_configuration::GatewayConfiguration;
 use super::{
     AuthenticatedMcpPrincipal,
     authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+    log_rejected_verification::log_rejected_verification,
 };
 
 #[derive(Clone)]
@@ -47,11 +48,14 @@ impl McpBearerTokenValidator {
             ))
             .header("authorization", authorization)
             .header("x-auth-service-key", &self.auth_service_api_key)
+            // Google Frontend answers 411 Length Required to a bodyless HTTP/1.1 POST.
+            .header(http::header::CONTENT_LENGTH, "0")
             .headers(trace_headers)
             .send()
             .await
             .map_err(|_| "authentication service unavailable")?;
         if !response.status().is_success() {
+            log_rejected_verification(&response);
             return Err("token rejected");
         }
         let verified_principal = response
