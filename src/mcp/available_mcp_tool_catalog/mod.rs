@@ -18,6 +18,8 @@ mod available_mcp_tool_catalog_tests;
 #[cfg(test)]
 mod horizontal_flow_tests;
 #[cfg(test)]
+mod not_applicable_tool_tests;
+#[cfg(test)]
 #[path = "list_runs_query_fixture_tests.rs"]
 pub(crate) mod list_runs_query_fixture;
 #[cfg(test)]
