@@ -38,7 +38,8 @@ fn create_gateway_request_trace_span<B>(request: &http::Request<B>) -> Span {
     let span = info_span!(
         "request",
         method = %request.method(),
-        uri = %request.uri(),
+        // Path only: OAuth callbacks carry the authorization code in the query.
+        uri = %request.uri().path(),
         version = ?request.version(),
         http.response.status_code = Empty,
         otel.status_code = Empty,
