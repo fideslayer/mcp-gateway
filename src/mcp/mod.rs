@@ -37,7 +37,10 @@ pub async fn health() -> impl IntoResponse {
 pub async fn protected_resource_metadata(State(state): State<Arc<AppState>>) -> impl IntoResponse {
     Json(json!({
         "resource": state.config.resource_uri,
-        "authorization_servers": [crate::oauth::gateway_origin(&state.config.resource_uri)],
+        "authorization_servers": [match state.config.oauth_client_id {
+            Some(_) => crate::oauth::gateway_origin(&state.config.resource_uri),
+            None => state.config.authorization_server.clone(),
+        }],
         "scopes_supported": [
             state.config.required_scope,
             state.config.write_scope,
