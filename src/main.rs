@@ -96,3 +96,7 @@ fn gateway_routes() -> Router<Arc<AppState>> {
 #[cfg(test)]
 #[path = "main_tests.rs"]
 mod main_tests;
+
+#[cfg(test)]
+#[path = "protected_resource_metadata_tests.rs"]
+mod protected_resource_metadata_tests;
