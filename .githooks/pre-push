@@ -2,6 +2,9 @@
 set -eu
 
 repo_root=$(git rev-parse --show-toplevel)
+# Git exports these while running hooks; leaving them set makes the submodule
+# commands below resolve against the superproject instead of Registry.
+unset $(git rev-parse --local-env-vars)
 cd "$repo_root"
 
 printf '%s\n' 'Running Rust pre-push validation...'
@@ -13,4 +16,8 @@ printf '%s\n' '→ cargo clippy --locked --all-targets --all-features -- -D warn
 cargo clippy --locked --all-targets --all-features -- -D warnings
 printf '%s\n' '→ scripts/linecheck.sh'
 "$repo_root/scripts/linecheck.sh"
+printf '%s\n' '→ scripts/validate-registry-submodule.sh'
+"$repo_root/scripts/validate-registry-submodule.sh"
+printf '%s\n' '→ scripts/check-signed-rest.sh'
+sh "$repo_root/scripts/check-signed-rest.sh"
 printf '%s\n' 'Pre-push validation passed.'

@@ -5,7 +5,7 @@ RUN cargo build --release
 
 FROM debian:bookworm-slim
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends curl \
+    && apt-get install --yes --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --create-home --uid 10001 gateway
 COPY --from=build /src/target/release/fideslayer-mcp-gateway /usr/local/bin/fideslayer-mcp-gateway

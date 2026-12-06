@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::AvailableMcpToolCatalog;
 
 #[test]
-fn loads_read_only_and_mutating_tools_from_generated_mcp_tool_catalog() {
+fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write_gating() {
     let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
         "registry".to_string(),
         "http://registry.test".to_string(),
@@ -12,23 +12,63 @@ fn loads_read_only_and_mutating_tools_from_generated_mcp_tool_catalog() {
     let read_only_names = catalog
         .list_available_tools(false)
         .into_iter()
-        .map(|tool| tool.name)
-        .collect::<Vec<_>>();
+        .map(|tool| tool.name.into_owned())
+        .filter(|name| name.starts_with("registry__"))
+        .collect::<BTreeSet<_>>();
     let all_names = catalog
         .list_available_tools(true)
         .into_iter()
-        .map(|tool| tool.name)
-        .collect::<Vec<_>>();
+        .map(|tool| tool.name.into_owned())
+        .filter(|name| name.starts_with("registry__"))
+        .collect::<BTreeSet<_>>();
+    let expected_read_only = BTreeSet::from([
+        "registry__get_evidence".to_string(),
+        "registry__get_flow".to_string(),
+        "registry__get_report".to_string(),
+        "registry__get_run".to_string(),
+        "registry__list_flow_versions".to_string(),
+        "registry__list_flows".to_string(),
+        "registry__list_report_versions".to_string(),
+        "registry__list_reports".to_string(),
+        "registry__list_runs".to_string(),
+        "registry__list_run_suites".to_string(),
+    ]);
+    let expected_mutations = BTreeSet::from([
+        "registry__archive_run".to_string(),
+        "registry__create_flow_after_discovery".to_string(),
+        "registry__create_flow_version".to_string(),
+        "registry__create_report".to_string(),
+        "registry__create_report_version".to_string(),
+        "registry__create_run".to_string(),
+        "registry__create_run_for_flow".to_string(),
+        "registry__delete_report".to_string(),
+        "registry__delete_run".to_string(),
+        "registry__execute_run".to_string(),
+        "registry__review_run".to_string(),
+        "registry__create_run_suite".to_string(),
+        "registry__start_run_suite_runs".to_string(),
+        "registry__stop_run".to_string(),
+        "registry__submit_run_result".to_string(),
+        "registry__unarchive_run".to_string(),
+        "registry__update_flow".to_string(),
+        "registry__update_report".to_string(),
+        "registry__update_run".to_string(),
+    ]);
 
-    assert!(
-        read_only_names
-            .iter()
-            .any(|name| name == "registry__get_api_v1_flows")
-    );
-    assert!(
+    assert!(expected_read_only.is_subset(&read_only_names));
+    assert_eq!(
+        expected_read_only
+            .union(&expected_mutations)
+            .collect::<BTreeSet<_>>(),
         all_names
             .iter()
-            .any(|name| name == "registry__post_api_v1_flows")
+            .filter(|name| {
+                name.contains("flow")
+                    || name.contains("run")
+                    || name.contains("report")
+                    || name.contains("evidence")
+            })
+            .collect()
     );
 }
 
@@ -45,9 +85,5 @@ fn hides_mutating_tools_when_principal_lacks_effective_write_capability() {
         .map(|tool| tool.name)
         .collect::<Vec<_>>();
 
-    assert!(
-        !names
-            .iter()
-            .any(|name| name == "registry__post_api_v1_flows")
-    );
+    assert!(!names.iter().any(|name| name == "registry__create_flow"));
 }

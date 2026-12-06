@@ -1,6 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use axum::{extract::State, http::HeaderMap};
+use axum::{
+    extract::{Query, State},
+    http::HeaderMap,
+};
 use serde_json::json;
 
 use crate::gateway_configuration::GatewayConfiguration;
@@ -9,6 +12,22 @@ pub(super) async fn capture(
     State(captured): State<Arc<Mutex<Option<HeaderMap>>>>,
     headers: HeaderMap,
 ) -> axum::Json<serde_json::Value> {
+    *captured.lock().unwrap() = Some(headers);
+    axum::Json(json!({"result": {}}))
+}
+
+pub(super) async fn capture_query(
+    State(captured): State<Arc<Mutex<Option<HeaderMap>>>>,
+    Query(query): Query<std::collections::HashMap<String, String>>,
+) -> axum::Json<serde_json::Value> {
+    let mut headers = HeaderMap::new();
+    for (name, value) in &query {
+        let header_name = format!("x-query-{}", name.replace('_', "-"));
+        headers.insert(
+            header_name.parse::<http::header::HeaderName>().unwrap(),
+            value.parse().unwrap(),
+        );
+    }
     *captured.lock().unwrap() = Some(headers);
     axum::Json(json!({"result": {}}))
 }
@@ -26,6 +45,9 @@ pub(super) fn config() -> GatewayConfiguration {
         write_scope: "fideslayer:write".into(),
         resource_uri: "https://mcp.example".into(),
         resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
+        allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: std::collections::BTreeMap::new(),
+        posthog: None,
+        oauth_client_id: None,
     }
 }

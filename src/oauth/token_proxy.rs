@@ -1,0 +1,47 @@
+use std::sync::Arc;
+
+use axum::{
+    extract::{Form, State},
+    http::{StatusCode, header::CONTENT_TYPE},
+    response::{IntoResponse, Response},
+};
+
+use super::{
+    encode_form::encode_form, gateway_callback_uri::gateway_callback_uri, oauth_error::oauth_error,
+    token_form_fields::token_form_fields,
+};
+use crate::mcp::AppState;
+
+/// Forwards the token request to Auth0 and returns Auth0's status and body unchanged.
+pub async fn token(
+    State(state): State<Arc<AppState>>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let Some(client_id) = state.config.oauth_client_id.as_deref() else {
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+    };
+    if !fields.iter().any(|(key, _)| key == "grant_type") {
+        return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
+    }
+    let callback = gateway_callback_uri(&state.config.resource_uri);
+    let form = token_form_fields(fields, client_id, &callback);
+    let upstream = format!(
+        "{}/oauth/token",
+        state.config.authorization_server.trim_end_matches('/')
+    );
+    let Ok(response) = state
+        .client
+        .post(upstream)
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(encode_form(&form))
+        .send()
+        .await
+    else {
+        return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
+    };
+    let status = response.status();
+    let Ok(body) = response.bytes().await else {
+        return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
+    };
+    (status, [(CONTENT_TYPE, "application/json")], body).into_response()
+}

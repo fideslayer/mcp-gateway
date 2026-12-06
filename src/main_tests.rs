@@ -11,9 +11,9 @@ use crate::{
     mcp::{AppState, available_mcp_tool_catalog::AvailableMcpToolCatalog},
 };
 
-#[tokio::test]
-async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
-    let state = Arc::new(AppState {
+pub(crate) fn test_state() -> Arc<AppState> {
+    Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: GatewayConfiguration {
             bind: "127.0.0.1:8080".parse().unwrap(),
             require_auth: true,
@@ -27,7 +27,10 @@ async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
             resource_uri: "http://127.0.0.1:8080/mcp".into(),
             resource_metadata_url: "http://127.0.0.1:8080/mcp/.well-known/oauth-protected-resource"
                 .into(),
+            allowed_origins: vec!["http://127.0.0.1:8080".into()],
             service_base_urls: BTreeMap::from([("registry".into(), "http://api:8787".into())]),
+            posthog: None,
+            oauth_client_id: None,
         },
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
@@ -35,13 +38,32 @@ async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
             "http://api:8787".into(),
         )]))
         .unwrap(),
-    });
+    })
+}
+
+#[tokio::test]
+async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
     let request = Request::get("/mcp/.well-known/oauth-protected-resource")
         .body(Body::empty())
         .unwrap();
 
     let response = super::gateway_routes()
-        .with_state(state)
+        .with_state(test_state())
+        .oneshot(request)
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn serves_protected_resource_metadata_at_the_canonical_url() {
+    let request = Request::get("/.well-known/oauth-protected-resource")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = super::gateway_routes()
+        .with_state(test_state())
         .oneshot(request)
         .await
         .unwrap();

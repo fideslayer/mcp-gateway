@@ -3,3 +3,6 @@
 .env.*
 !.env.example
 target
+# Linked worktrees are local development state and must never enter Docker builds.
+.worktrees
+.agent-worktrees
