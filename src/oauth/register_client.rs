@@ -1,0 +1,48 @@
+use std::sync::Arc;
+
+use axum::{
+    Json,
+    body::Bytes,
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+};
+use serde::Deserialize;
+use serde_json::json;
+
+use super::{loopback_redirect_uri::is_loopback_redirect_uri, oauth_error::oauth_error};
+use crate::mcp::AppState;
+
+#[derive(Deserialize)]
+struct RegistrationRequest {
+    redirect_uris: Vec<String>,
+}
+
+/// RFC 7591. Every client gets the shared public client id; Auth0 is never called.
+pub async fn register_client(State(state): State<Arc<AppState>>, body: Bytes) -> Response {
+    let Some(client_id) = state.config.oauth_client_id.as_deref() else {
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+    };
+    let Ok(request) = serde_json::from_slice::<RegistrationRequest>(&body) else {
+        return oauth_error(StatusCode::BAD_REQUEST, "invalid_client_metadata");
+    };
+    let valid = !request.redirect_uris.is_empty()
+        && request
+            .redirect_uris
+            .iter()
+            .all(|uri| is_loopback_redirect_uri(uri));
+    if !valid {
+        return oauth_error(StatusCode::BAD_REQUEST, "invalid_redirect_uri");
+    }
+    (
+        StatusCode::CREATED,
+        Json(json!({
+            "client_id": client_id,
+            "redirect_uris": request.redirect_uris,
+            "token_endpoint_auth_method": "none",
+            "grant_types": ["authorization_code", "refresh_token"],
+            "response_types": ["code"],
+        })),
+    )
+        .into_response()
+}

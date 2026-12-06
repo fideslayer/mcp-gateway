@@ -1,9 +1,9 @@
 use std::net::SocketAddr;
 
 use super::{
-    GatewayConfiguration, GatewayConfigurationError, allowed_origins,
-    read_gateway_configuration_environment, read_service_base_urls_from_environment,
-    validate_gateway_configuration_security_policy,
+    GatewayConfiguration, GatewayConfigurationError, PostHogConfiguration, allowed_origins,
+    oauth_client_id, read_gateway_configuration_environment,
+    read_service_base_urls_from_environment, validate_gateway_configuration_security_policy,
 };
 
 impl GatewayConfiguration {
@@ -79,6 +79,10 @@ impl GatewayConfiguration {
             resource_metadata_url,
             allowed_origins,
             service_base_urls,
+            posthog: PostHogConfiguration::from_environment(allow_loopback_http_resource)?,
+            oauth_client_id: oauth_client_id::from_configured_value(
+                std::env::var("MCP_OAUTH_CLIENT_ID").ok(),
+            ),
         })
     }
 }

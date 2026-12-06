@@ -67,6 +67,8 @@ fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resou
         resource_metadata_url: "http://127.0.0.1:8080/.well-known/oauth-protected-resource".into(),
         allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: BTreeMap::new(),
+        posthog: None,
+        oauth_client_id: None,
     };
     assert_eq!(config.resource_uri, "https://mcp.example");
     assert_eq!(
@@ -91,6 +93,8 @@ fn config_preserves_auth_service_policy() {
         resource_metadata_url: "https://mcp.example/.well-known/oauth-protected-resource".into(),
         allowed_origins: vec!["https://mcp.example".into()],
         service_base_urls: BTreeMap::new(),
+        posthog: None,
+        oauth_client_id: None,
     };
     assert!(config.require_auth);
 }
