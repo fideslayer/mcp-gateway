@@ -38,6 +38,7 @@ async fn assert_workspace_query_forwarded(arguments: serde_json::Value) {
     tokio::spawn(axum::serve(listener, app).into_future());
     let tool = workspace_query_tool(format!("http://{address}"));
     let gateway = McpGateway::new(Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

@@ -6,10 +6,9 @@ use std::{
 use axum::{
     Router,
     extract::{Path, State},
-    http::HeaderMap,
     routing::get,
 };
-use http::request::Request;
+use http::{HeaderMap, request::Request};
 use serde_json::json;
 
 use super::call_owning_service_test_support::config;
@@ -35,6 +34,7 @@ async fn capture_path(
 
 fn gateway() -> McpGateway {
     McpGateway::new(Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),
