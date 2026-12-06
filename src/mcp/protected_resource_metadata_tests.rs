@@ -12,7 +12,7 @@ use crate::main_tests::test_state;
 async fn mcp_relative_protected_resource_metadata_advertises_the_configured_contract() {
     let mut state = (*test_state()).clone();
     state.config.oauth_client_id = Some("gateway-client".into());
-    let response = super::gateway_routes()
+    let response = crate::gateway_routes()
         .with_state(Arc::new(state))
         .oneshot(
             Request::get("/mcp/.well-known/oauth-protected-resource")
@@ -35,7 +35,7 @@ async fn mcp_relative_protected_resource_metadata_advertises_the_configured_cont
 
 #[tokio::test]
 async fn protected_resource_metadata_names_auth0_when_oauth_client_id_is_unset() {
-    let response = super::gateway_routes()
+    let response = crate::gateway_routes()
         .with_state(test_state())
         .oneshot(
             Request::get("/mcp/.well-known/oauth-protected-resource")

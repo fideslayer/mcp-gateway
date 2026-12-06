@@ -47,3 +47,7 @@ pub async fn protected_resource_metadata(State(state): State<Arc<AppState>>) -> 
         ],
     }))
 }
+
+#[cfg(test)]
+#[path = "protected_resource_metadata_tests.rs"]
+mod protected_resource_metadata_tests;
