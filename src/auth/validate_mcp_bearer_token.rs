@@ -48,6 +48,8 @@ impl McpBearerTokenValidator {
             ))
             .header("authorization", authorization)
             .header("x-auth-service-key", &self.auth_service_api_key)
+            // Google Frontend answers 411 Length Required to a bodyless HTTP/1.1 POST.
+            .header(http::header::CONTENT_LENGTH, "0")
             .headers(trace_headers)
             .send()
             .await

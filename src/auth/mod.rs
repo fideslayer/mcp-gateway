@@ -17,3 +17,5 @@ mod log_buffer_test_support;
 mod validate_mcp_bearer_token_log_tests;
 #[cfg(test)]
 mod validate_mcp_bearer_token_tests;
+#[cfg(test)]
+mod validate_mcp_bearer_token_verify_request_tests;
