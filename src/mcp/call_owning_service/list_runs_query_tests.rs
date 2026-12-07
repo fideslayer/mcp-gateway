@@ -32,6 +32,7 @@ async fn forwards_system_and_flow_filters_without_leaking_workspace_into_the_que
     tokio::spawn(axum::serve(listener, app).into_future());
     let tool = list_runs_query_tool(format!("http://{address}"));
     let gateway = McpGateway::new(Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

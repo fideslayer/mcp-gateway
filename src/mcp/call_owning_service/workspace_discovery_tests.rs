@@ -30,6 +30,7 @@ async fn forwards_workspace_discovery_without_a_workspace_selection_or_signed_co
         unscoped_read_only_available_mcp_tool(format!("http://{}", listener.local_addr().unwrap()));
     tokio::spawn(axum::serve(listener, app).into_future());
     let gateway = McpGateway::new(Arc::new(AppState {
+        oauth_pending: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),
@@ -52,7 +53,7 @@ async fn forwards_workspace_discovery_without_a_workspace_selection_or_signed_co
         .unwrap();
 
     let headers = captured.lock().unwrap().take().unwrap();
-    assert!(!headers.contains_key("authorization"));
+    assert_eq!(headers["authorization"], "Bearer caller-token");
     assert!(!headers.contains_key("x-fideslayer-context-workspace-id"));
     assert!(!headers.contains_key("x-fideslayer-context-signature"));
 }
