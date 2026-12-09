@@ -2,13 +2,15 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Query, State},
-    http::StatusCode,
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use reqwest::Url;
 use serde::Deserialize;
 
-use super::found_redirect::found_redirect;
+use super::{
+    browser_error_page::{expired_request_page, invalid_request_page},
+    found_redirect::found_redirect,
+};
 use crate::mcp::AppState;
 
 #[derive(Deserialize)]
@@ -29,14 +31,10 @@ pub async fn callback(
         .as_deref()
         .and_then(|gateway_state| state.oauth_pending.take(gateway_state))
     else {
-        return (
-            StatusCode::BAD_REQUEST,
-            "unknown or expired authorization state",
-        )
-            .into_response();
+        return expired_request_page();
     };
     let Ok(mut client_url) = Url::parse(&pending.client_redirect_uri) else {
-        return (StatusCode::BAD_REQUEST, "invalid client redirect_uri").into_response();
+        return invalid_request_page();
     };
     let mut params = Vec::new();
     if let Some(error) = query.error {

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FidesLayer · {{title}}</title>
+<style>
+:root { --ink: #111111; --paper: #ffffff; --muted: #5c5c5c; --nogo: #d6001c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { display: flex; flex-direction: column; gap: 16px; min-height: 100vh; padding: 32px 16px; }
+.masthead { display: flex; align-items: center; gap: 16px; font-size: 13px; font-weight: 500; letter-spacing: 0.78px; text-transform: uppercase; }
+.masthead span:last-child { flex: 1; text-align: center; color: var(--muted); }
+.masthead span:first-child { white-space: nowrap; }
+.rule { height: 4px; background: var(--ink); }
+.status { color: var(--nogo); font-size: 13px; font-weight: 500; letter-spacing: 0.78px; text-transform: uppercase; margin: 24px 0 0; }
+h1 { margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -0.8px; }
+.body { margin: 0; max-width: 560px; color: var(--muted); font-size: 18px; line-height: 1.4; }
+@media (min-width: 720px) { main { padding: 32px 64px; } }
+</style>
+</head>
+<body>
+<main>
+<header class="masthead"><span>FidesLayer</span><span>Approve agent access</span></header>
+<div class="rule" role="presentation"></div>
+<p class="status">{{status}}</p>
+<h1>{{title}}</h1>
+<p class="body">{{body}}</p>
+</main>
+</body>
+</html>
