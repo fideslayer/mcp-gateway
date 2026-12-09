@@ -43,7 +43,15 @@ pub(crate) fn owning_service_rejected_request(
         downstream_error = ?downstream_error_summary(body),
         "owning service rejected request"
     );
-    create_failed_mcp_tool_call_result("Service request failed")
+    create_failed_mcp_tool_call_result(rejected_request_message(status, body))
+}
+
+/// Names the downstream HTTP status and error text so callers can act on them.
+fn rejected_request_message(status: reqwest::StatusCode, body: &Value) -> String {
+    match downstream_error_summary(body) {
+        Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
+        None => format!("Service request failed (HTTP {})", status.as_u16()),
+    }
 }
 
 fn downstream_error_summary(body: &Value) -> Option<String> {
@@ -58,7 +66,22 @@ fn downstream_error_summary(body: &Value) -> Option<String> {
 
 #[cfg(test)]
 mod map_owning_service_failure_to_mcp_error_tests {
-    use super::downstream_error_summary;
+    use super::{downstream_error_summary, rejected_request_message};
+
+    #[test]
+    fn names_status_and_downstream_error_in_rejection_message() {
+        assert_eq!(
+            rejected_request_message(
+                reqwest::StatusCode::BAD_REQUEST,
+                &serde_json::json!({ "error": "only a ready local_agent Run accepts a submitted result" }),
+            ),
+            "Service request failed (HTTP 400): only a ready local_agent Run accepts a submitted result"
+        );
+        assert_eq!(
+            rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({})),
+            "Service request failed (HTTP 401)"
+        );
+    }
 
     #[test]
     fn summarizes_only_structured_downstream_error_messages() {
