@@ -7,7 +7,8 @@ name: Production image
 # as main's tree equals the tree of a develop commit with a staging image.
 # The copy is also tagged `main`, then the job dispatches the production
 # apply in fideslayer/infrastructure, which resolves each service from that tag,
-# and waits for it: the job fails if the deploy fails.
+# and waits for it: the job fails if the deploy fails. Without the secret
+# INFRA_DISPATCH_TOKEN the deploy step is skipped; the `main` tag is still set.
 
 # GitHub Actions only copies images here; it does not run tests or lints.
 # Those run locally in the pre-push hook before code reaches GitHub.
@@ -41,6 +42,8 @@ jobs:
     # A manual run or re-run from another ref must not move `main` or deploy.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      INFRA_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
     # Covers a queued wait for the production deploy.
     timeout-minutes: 90
     steps:
@@ -143,9 +146,9 @@ jobs:
       # keeps one pending run, so a newer dispatch can cancel ours: that counts
       # as success only if the newer run then succeeds.
       - name: Deploy production and wait for it
-        if: steps.head.outputs.head == 'true'
+        if: steps.head.outputs.head == 'true' && env.INFRA_TOKEN != ''
         env:
-          GH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ env.INFRA_TOKEN }}
           INFRA: fideslayer/infrastructure
         run: |
           set -euo pipefail
