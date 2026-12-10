@@ -2,18 +2,20 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Query, State},
-    http::StatusCode,
-    response::Response,
+    http::{StatusCode, header::SET_COOKIE},
+    response::{IntoResponse, Response},
 };
-use rand::{Rng, distr::Alphanumeric};
 use reqwest::Url;
 use serde::Deserialize;
 
 use super::{
-    browser_error_page::invalid_request_page, error_redirect::error_redirect,
-    found_redirect::found_redirect, gateway_callback_uri::gateway_callback_uri,
-    loopback_redirect_uri::is_loopback_redirect_uri, oauth_error::oauth_error,
-    pending_authorization_store::PendingAuthorization,
+    approval_token::{ApprovalRequest, now_secs, random_string, seal},
+    binding_cookie::{APPROVAL_TTL_SECS, binding_cookie},
+    browser_error_page::invalid_request_page,
+    error_redirect::error_redirect,
+    found_redirect::found_redirect,
+    loopback_redirect_uri::is_loopback_redirect_uri,
+    oauth_error::oauth_error,
 };
 use crate::mcp::AppState;
 
@@ -25,15 +27,14 @@ pub struct AuthorizeQuery {
     state: Option<String>,
     code_challenge: Option<String>,
     code_challenge_method: Option<String>,
-    scope: Option<String>,
 }
 
-/// Starts the proxied login: the client's PKCE challenge goes to Auth0 unchanged.
+/// Validates the client request, then sends the person to the approval page. Auth0 is not contacted yet.
 pub async fn authorize(
     State(state): State<Arc<AppState>>,
     Query(query): Query<AuthorizeQuery>,
 ) -> Response {
-    let (Some(client_id), Some(_)) = (
+    let (Some(client_id), Some(approval_page)) = (
         state.config.oauth_client_id.as_deref(),
         state.config.approval_page_url.as_deref(),
     ) else {
@@ -62,38 +63,26 @@ pub async fn authorize(
     let Some(code_challenge) = query.code_challenge.filter(|value| !value.is_empty()) else {
         return error_redirect(&redirect, query.state.as_deref(), "invalid_request");
     };
-    let issuer = state.config.authorization_server.trim_end_matches('/');
-    let Ok(mut auth0_url) = Url::parse(&format!("{issuer}/authorize")) else {
-        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
-    };
-    let gateway_state = rand::rng()
-        .sample_iter(Alphanumeric)
-        .take(43)
-        .map(char::from)
-        .collect::<String>();
-    let scope = query.scope.unwrap_or_else(|| {
-        format!(
-            "openid profile email offline_access {} {}",
-            state.config.required_scope, state.config.write_scope
-        )
-    });
-    let callback = gateway_callback_uri(&state.config.resource_uri);
-    auth0_url.query_pairs_mut().extend_pairs([
-        ("response_type", "code"),
-        ("client_id", client_id),
-        ("redirect_uri", callback.as_str()),
-        ("state", gateway_state.as_str()),
-        ("code_challenge", code_challenge.as_str()),
-        ("code_challenge_method", "S256"),
-        ("audience", state.config.resource_uri.as_str()),
-        ("scope", scope.as_str()),
-    ]);
-    let pending = PendingAuthorization {
+    let request = ApprovalRequest {
         client_redirect_uri: redirect,
         client_state: query.state,
+        code_challenge,
+        binding: random_string(32),
+        expires_at: now_secs() + APPROVAL_TTL_SECS,
     };
-    if !state.oauth_pending.insert(gateway_state, pending) {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
-    }
-    found_redirect(auth0_url.as_str())
+    let Some(token) = seal(&state.config.downstream_context_secret, &request) else {
+        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
+    };
+    let Ok(mut approval_url) = Url::parse(approval_page) else {
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+    };
+    approval_url
+        .query_pairs_mut()
+        .append_pair("approval", &token)
+        .append_pair("redirect_uri", &request.client_redirect_uri);
+    let mut response = found_redirect(approval_url.as_str());
+    response
+        .headers_mut()
+        .append(SET_COOKIE, binding_cookie(&request.binding));
+    response.into_response()
 }
