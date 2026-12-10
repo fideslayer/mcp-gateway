@@ -9,13 +9,14 @@ use reqwest::Url;
 use serde::Deserialize;
 
 use super::{
-    approval_token::{ApprovalRequest, now_secs, random_string, seal},
+    approval_token::{ApprovalRequest, approval_key, now_secs, random_string, seal},
     binding_cookie::{APPROVAL_TTL_SECS, binding_cookie},
     browser_error_page::invalid_request_page,
     error_redirect::error_redirect,
     found_redirect::found_redirect,
     loopback_redirect_uri::is_loopback_redirect_uri,
     oauth_error::oauth_error,
+    pending_authorization_store::PendingAuthorization,
 };
 use crate::mcp::AppState;
 
@@ -70,6 +71,16 @@ pub async fn authorize(
         binding: random_string(32),
         expires_at: now_secs() + APPROVAL_TTL_SECS,
     };
+    let pending = PendingAuthorization {
+        client_redirect_uri: request.client_redirect_uri.clone(),
+        client_state: request.client_state.clone(),
+    };
+    if !state
+        .oauth_pending
+        .insert(approval_key(&request.binding), pending)
+    {
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
+    }
     let Some(token) = seal(&state.config.downstream_context_secret, &request) else {
         return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
     };

@@ -9,8 +9,8 @@ use reqwest::Url;
 use serde::Deserialize;
 
 use super::{
-    approval_token::{now_secs, open, random_string},
-    binding_cookie::{binding_from_headers, with_cleared_binding},
+    approval_token::{now_secs, open, random_string, spend},
+    binding_cookie::with_cleared_binding,
     browser_error_page::expired_request_page,
     error_redirect::error_redirect,
     found_redirect::found_redirect,
@@ -44,7 +44,7 @@ pub async fn approve(
     else {
         return with_cleared_binding(expired_request_page());
     };
-    if binding_from_headers(&headers).as_deref() != Some(request.binding.as_str()) {
+    if !spend(&state.oauth_pending, &headers, &request) {
         return with_cleared_binding(expired_request_page());
     }
     let write_granted = match (query.decision.as_deref(), query.preset.as_deref()) {

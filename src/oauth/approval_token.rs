@@ -3,6 +3,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use hmac::{Hmac, Mac};
 use rand::{Rng, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
+
+use super::{
+    binding_cookie::binding_from_headers, pending_authorization_store::PendingAuthorizationStore,
+};
+use axum::http::HeaderMap;
 use sha2::Sha256;
 
 /// What the approval page needs to finish one client authorization. The browser only sees it sealed.
@@ -72,4 +77,19 @@ fn decode_hex(text: &str) -> Option<Vec<u8>> {
         .step_by(2)
         .map(|index| u8::from_str_radix(text.get(index..index + 2)?, 16).ok())
         .collect()
+}
+
+/// Key of the approval in the pending store. Written when the token is issued, taken on first use.
+pub(super) fn approval_key(binding: &str) -> String {
+    format!("approval-{binding}")
+}
+
+/// Spends the approval once. Needs the binding cookie first, so a stray request cannot use it up.
+pub(super) fn spend(
+    store: &PendingAuthorizationStore,
+    headers: &HeaderMap,
+    request: &ApprovalRequest,
+) -> bool {
+    binding_from_headers(headers).as_deref() == Some(request.binding.as_str())
+        && store.take(&approval_key(&request.binding)).is_some()
 }

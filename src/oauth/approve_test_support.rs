@@ -1,3 +1,4 @@
+use axum::http::{StatusCode, header::LOCATION};
 use std::{collections::HashMap, sync::Arc};
 
 use axum::{
@@ -9,7 +10,10 @@ use axum::{
     response::Response,
 };
 
-use super::oauth_request_test_support::{authorize_uri, get, location, location_query, send};
+use super::oauth_request_test_support::{
+    CLIENT_ID, authorize_uri, get, location, location_query, send,
+};
+use super::oauth_test_state::oauth_test_state;
 use crate::mcp::AppState;
 
 /// Starts the flow as the same browser would. Returns the approval token and the binding cookie.
@@ -31,4 +35,18 @@ pub(crate) async fn approve(state: &Arc<AppState>, query: &str, cookie: Option<&
 
 pub(crate) fn auth0_query(headers: &HeaderMap) -> HashMap<String, String> {
     location(headers).query_pairs().into_owned().collect()
+}
+
+#[tokio::test]
+async fn an_approval_is_single_use() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    let (token, cookie) = start(&state, &[]).await;
+    let query = format!("approval={token}&decision=approve&preset=limited");
+
+    let first = approve(&state, &query, Some(&cookie)).await;
+    let second = approve(&state, &query, Some(&cookie)).await;
+
+    assert_eq!(first.status(), StatusCode::FOUND);
+    assert_eq!(second.status(), StatusCode::BAD_REQUEST);
+    assert!(second.headers().get(LOCATION).is_none());
 }
