@@ -174,9 +174,10 @@ jobs:
             id="$(newest_after "$created")"
           done
 
-      # Written after the wait: the status means the image is copied and the deploy succeeded.
+      # Written after the wait, also for a commit that is no longer main's head
+      # (the promotion program waits for this status). The status means the
+      # image is copied and, when the deploy step ran, that the deploy succeeded.
       - name: Record the production digest
-        if: steps.head.outputs.head == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ steps.staging.outputs.commit }}
