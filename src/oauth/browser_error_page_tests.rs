@@ -40,7 +40,9 @@ async fn unknown_state_gets_the_expired_request_page() {
             .unwrap()
             .starts_with("text/html")
     );
-    assert!(body_text(response).await.contains("This request expired"));
+    let body = body_text(response).await;
+    assert!(body.contains("This request expired"));
+    assert!(body.contains("https://app.fideslayer.com"));
 }
 
 #[tokio::test]
