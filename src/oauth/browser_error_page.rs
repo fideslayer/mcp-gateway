@@ -5,6 +5,7 @@ use axum::{
 
 const TEMPLATE: &str = include_str!("browser_error_page.html");
 const SETUP_GUIDE_URL: &str = "https://docs.fideslayer.com/mcp-account-access/";
+const APP_URL: &str = "https://app.fideslayer.com";
 
 /// Swiss error page for a browser on a gateway route. Inputs are fixed strings, never request data.
 fn browser_error_page(
@@ -40,6 +41,6 @@ pub(super) fn expired_request_page() -> Response {
         "Link expired",
         "This request expired",
         "Nothing was shared. Start again from the app: in Claude Code, run /mcp.",
-        "",
+        &format!(r#"<p class="action"><a href="{APP_URL}">Open FidesLayer</a></p>"#),
     )
 }
