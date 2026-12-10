@@ -13,4 +13,19 @@ pub(super) struct AuthenticationServiceVerificationResponse {
     pub(super) effective_capabilities: Vec<String>,
     #[serde(default, rename = "can_request_write")]
     pub(super) _can_request_write: bool,
+    /// The signed-in person's name, when Auth Service returns one. Optional and never trusted for authorization.
+    #[serde(default)]
+    pub(super) name: Option<String>,
+    /// The OAuth client's name, when Auth Service returns one.
+    #[serde(default)]
+    pub(super) client_name: Option<String>,
+}
+
+/// Profile names from a verified token. Carried beside the principal and signed into owning-service context.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct VerifiedProfile {
+    /// The signed-in person's name.
+    pub name: Option<String>,
+    /// The OAuth client's name.
+    pub client_name: Option<String>,
 }

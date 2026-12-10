@@ -11,6 +11,8 @@ fn verified_authentication_service_response() -> AuthenticationServiceVerificati
         _requested_capabilities: vec![],
         effective_capabilities: vec![],
         _can_request_write: false,
+        name: Some("Dana K.".into()),
+        client_name: None,
     }
 }
 

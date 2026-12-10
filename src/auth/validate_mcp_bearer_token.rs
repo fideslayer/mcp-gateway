@@ -1,3 +1,4 @@
+use super::authentication_service_verification_response::VerifiedProfile;
 use http::HeaderMap;
 use reqwest::Client;
 
@@ -32,7 +33,7 @@ impl McpBearerTokenValidator {
     pub async fn validate_mcp_bearer_token(
         &self,
         headers: &http::HeaderMap,
-    ) -> Result<AuthenticatedMcpPrincipal, &'static str> {
+    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), &'static str> {
         let authorization = headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
@@ -62,10 +63,15 @@ impl McpBearerTokenValidator {
             .json::<AuthenticationServiceVerificationResponse>()
             .await
             .map_err(|_| "authentication service unavailable")?;
-        Self::authenticated_principal_from_verification_response(
+        let profile = VerifiedProfile {
+            name: verified_principal.name.clone(),
+            client_name: verified_principal.client_name.clone(),
+        };
+        let principal = Self::authenticated_principal_from_verification_response(
             verified_principal,
             headers,
             &self.required_scope,
-        )
+        )?;
+        Ok((principal, profile))
     }
 }
