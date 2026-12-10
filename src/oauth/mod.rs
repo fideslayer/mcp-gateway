@@ -1,7 +1,9 @@
 mod authorization_server_metadata;
 mod authorize_redirect;
+mod browser_error_page;
 mod callback_redirect;
 mod encode_form;
+mod error_redirect;
 mod found_redirect;
 mod gateway_callback_uri;
 mod gateway_origin;
@@ -21,6 +23,8 @@ mod authorize_redirect_tests;
 mod authorize_reject_tests;
 #[cfg(test)]
 mod authorize_validation_tests;
+#[cfg(test)]
+mod browser_error_page_tests;
 #[cfg(test)]
 mod callback_expiry_tests;
 #[cfg(test)]
