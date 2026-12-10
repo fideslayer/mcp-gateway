@@ -33,10 +33,13 @@ pub async fn authorize(
     State(state): State<Arc<AppState>>,
     Query(query): Query<AuthorizeQuery>,
 ) -> Response {
-    let Some(client_id) = state.config.oauth_client_id.as_deref() else {
+    let (Some(client_id), Some(_)) = (
+        state.config.oauth_client_id.as_deref(),
+        state.config.approval_page_url.as_deref(),
+    ) else {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
     };
-    let Some(client_redirect_uri) = query
+    let Some(redirect) = query
         .redirect_uri
         .filter(|uri| is_loopback_redirect_uri(uri))
     else {
@@ -46,24 +49,21 @@ pub async fn authorize(
     if query.client_id.as_deref() != Some(client_id) {
         return invalid_request_page();
     }
-    let client_state = query.state.as_deref();
     if query.response_type.as_deref() != Some("code") {
         return error_redirect(
-            &client_redirect_uri,
-            client_state,
+            &redirect,
+            query.state.as_deref(),
             "unsupported_response_type",
         );
     }
     if query.code_challenge_method.as_deref() != Some("S256") {
-        return error_redirect(&client_redirect_uri, client_state, "invalid_request");
+        return error_redirect(&redirect, query.state.as_deref(), "invalid_request");
     }
     let Some(code_challenge) = query.code_challenge.filter(|value| !value.is_empty()) else {
-        return error_redirect(&client_redirect_uri, client_state, "invalid_request");
+        return error_redirect(&redirect, query.state.as_deref(), "invalid_request");
     };
-    let Ok(mut auth0_url) = Url::parse(&format!(
-        "{}/authorize",
-        state.config.authorization_server.trim_end_matches('/')
-    )) else {
+    let issuer = state.config.authorization_server.trim_end_matches('/');
+    let Ok(mut auth0_url) = Url::parse(&format!("{issuer}/authorize")) else {
         return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
     };
     let gateway_state = rand::rng()
@@ -89,7 +89,7 @@ pub async fn authorize(
         ("scope", scope.as_str()),
     ]);
     let pending = PendingAuthorization {
-        client_redirect_uri,
+        client_redirect_uri: redirect,
         client_state: query.state,
     };
     if !state.oauth_pending.insert(gateway_state, pending) {

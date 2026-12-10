@@ -49,5 +49,6 @@ pub(super) fn config() -> GatewayConfiguration {
         service_base_urls: std::collections::BTreeMap::new(),
         posthog: None,
         oauth_client_id: None,
+        approval_page_url: None,
     }
 }

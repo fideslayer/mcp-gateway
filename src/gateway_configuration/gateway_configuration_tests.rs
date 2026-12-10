@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use super::{GatewayConfiguration, validate_gateway_configuration_security_policy};
-
 #[test]
 fn validation_rejects_disabled_authentication_even_on_loopback() {
     let result = validate_gateway_configuration_security_policy::validate(
@@ -14,7 +13,6 @@ fn validation_rejects_disabled_authentication_even_on_loopback() {
 
     assert!(result.is_err());
 }
-
 #[test]
 fn validation_allows_loopback_http_resource_only_when_explicitly_enabled() {
     let result = validate_gateway_configuration_security_policy::validate(
@@ -69,6 +67,7 @@ fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resou
         service_base_urls: BTreeMap::new(),
         posthog: None,
         oauth_client_id: None,
+        approval_page_url: None,
     };
     assert_eq!(config.resource_uri, "https://mcp.example");
     assert_eq!(
@@ -95,6 +94,7 @@ fn config_preserves_auth_service_policy() {
         service_base_urls: BTreeMap::new(),
         posthog: None,
         oauth_client_id: None,
+        approval_page_url: None,
     };
     assert!(config.require_auth);
 }

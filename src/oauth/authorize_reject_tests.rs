@@ -62,3 +62,18 @@ async fn answers_503_when_the_shared_client_is_not_configured() {
         r#"{"error":"oauth_not_configured"}"#
     );
 }
+
+#[tokio::test]
+async fn answers_503_when_the_approval_page_is_not_configured() {
+    let mut state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    std::sync::Arc::make_mut(&mut state)
+        .config
+        .approval_page_url = None;
+    let response = get(&state, &authorize_uri(&[])).await;
+
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        body_text(response).await,
+        r#"{"error":"oauth_not_configured"}"#
+    );
+}
