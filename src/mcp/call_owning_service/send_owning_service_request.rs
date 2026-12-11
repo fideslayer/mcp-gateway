@@ -47,7 +47,7 @@ impl McpGateway {
                 workspace_id,
             )
             .and_then(|assertion| assertion.signed_headers())
-            .map_err(signed_service_identity_headers_could_not_be_created)?
+            .map_err(|error| signed_service_identity_headers_could_not_be_created(error, parts))?
         } else {
             HeaderMap::new()
         };
@@ -62,7 +62,7 @@ impl McpGateway {
         if let Err(result) = authorize_tool_mutation(
             tool,
             selected_workspace.as_deref(),
-            &parts.headers,
+            parts,
             &self.state.client,
             &self.state.config,
         )

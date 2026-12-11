@@ -1,8 +1,9 @@
-use http::HeaderMap;
+use http::request::Parts;
 use rmcp::model::CallToolResult;
 
 use crate::{
     gateway_configuration::GatewayConfiguration,
+    gateway_request_trace::mark_request_span_failed,
     mcp::{
         authorize_mutation::{authorization_request, authorize},
         available_mcp_tool_catalog::AvailableMcpTool,
@@ -14,7 +15,7 @@ use crate::{
 pub(super) async fn authorize_tool_mutation(
     tool: &AvailableMcpTool,
     workspace_id: Option<&str>,
-    headers: &HeaderMap,
+    parts: &Parts,
     client: &reqwest::Client,
     config: &GatewayConfiguration,
 ) -> Result<(), Box<CallToolResult>> {
@@ -26,7 +27,7 @@ pub(super) async fn authorize_tool_mutation(
             "Workspace selection required",
         )));
     };
-    let Some(bearer_token) = headers.get(http::header::AUTHORIZATION) else {
+    let Some(bearer_token) = parts.headers.get(http::header::AUTHORIZATION) else {
         return Err(Box::new(create_failed_mcp_tool_call_result(
             "Authentication context missing",
         )));
@@ -39,6 +40,10 @@ pub(super) async fn authorize_tool_mutation(
         &authorization_request(tool, workspace_id),
     )
     .await;
+    // Err covers an unreachable Auth Service and any non-success reply from it.
+    if allowed.is_err() {
+        mark_request_span_failed(&parts.extensions);
+    }
     if matches!(allowed, Ok(true)) {
         Ok(())
     } else {
