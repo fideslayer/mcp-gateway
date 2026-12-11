@@ -25,4 +25,6 @@ mod list_runs_query_schema_tests;
 #[cfg(test)]
 mod not_applicable_tool_tests;
 #[cfg(test)]
+mod requires_workspace_selection_tests;
+#[cfg(test)]
 mod workspace_transfer_tests;

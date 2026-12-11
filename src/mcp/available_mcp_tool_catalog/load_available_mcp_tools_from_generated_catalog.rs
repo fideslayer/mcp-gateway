@@ -8,6 +8,11 @@ use super::{
     generated_mcp_tool_catalog_schema::GeneratedMcpToolCatalog,
 };
 
+/// Only the Registry's workspace list runs unscoped; it alone gets the caller bearer.
+pub(super) fn requires_workspace_selection(service_id: &str, method: &Method, path: &str) -> bool {
+    !(service_id == "registry" && *method == Method::GET && path == "/api/v1/workspaces")
+}
+
 #[derive(Clone, Debug)]
 pub struct AvailableMcpTool {
     pub name: String,
@@ -44,8 +49,11 @@ impl AvailableMcpToolCatalog {
             let method = Method::from_bytes(generated_tool.method.as_bytes()).map_err(|_| {
                 GeneratedMcpToolCatalogLoadError::InvalidHttpMethod(generated_tool.method.clone())
             })?;
-            let requires_workspace_selection =
-                !(method == Method::GET && generated_tool.path == "/api/v1/workspaces");
+            let requires_workspace_selection = requires_workspace_selection(
+                &generated_tool.service_id,
+                &method,
+                &generated_tool.path,
+            );
             let tool = Tool::new(
                 generated_tool.name.clone(),
                 generated_tool.description,
