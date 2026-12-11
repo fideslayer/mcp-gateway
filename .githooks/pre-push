@@ -23,15 +23,19 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   branch=${local_ref#refs/heads/}
   base=origin/develop
   if ! git rev-parse --verify --quiet "$base" >/dev/null 2>&1; then
+    printf '%s\n' 'origin/develop not found; run git fetch origin to enable the changeset check' >&2
     continue
   fi
-  merge_base=$(git merge-base "$base" "$local_sha")
-  changed=$(git diff --name-only "$merge_base" "$local_sha" -- . ':(exclude).changeset' ':(exclude).github' || true)
+  if ! merge_base=$(git merge-base "$base" "$local_sha" 2>/dev/null); then
+    printf '%s\n' 'could not find a merge base with origin/develop; fetch origin first' >&2
+    exit 1
+  fi
+  changed=$(git diff --name-only "$merge_base" "$local_sha" -- . ':(exclude).changeset' ':(exclude).github' ':(exclude)*.md' || true)
   [ -n "$changed" ] || continue
-  changesets=$(git diff --name-only "$merge_base" "$local_sha" -- .changeset | grep -E '\.md$' | grep -v '^\.changeset/README\.md$' || true)
+  changesets=$(git diff --name-only --diff-filter=A "$merge_base" "$local_sha" -- .changeset | grep -E '\.md$' | grep -v '^\.changeset/README\.md$' || true)
   if [ -z "$changesets" ]; then
     printf '%s\n' "The push of '$branch' changes source files relative to develop without adding a changeset." >&2
-    printf '%s\n' 'Add one with `npx changeset add` (or `npx changeset add --empty` if the change needs no release note).' >&2
+    printf '%s\n' 'Add one with `npx @changesets/cli add` (or `npx @changesets/cli add --empty` if the change needs no release note).' >&2
     exit 1
   fi
 done
