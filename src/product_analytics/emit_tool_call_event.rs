@@ -12,10 +12,10 @@ const CAPTURE_TIMEOUT: Duration = Duration::from_secs(2);
 pub(crate) fn emit_tool_call_event(
     client: &reqwest::Client,
     config: Option<&PostHogConfiguration>,
-    event: ToolCallEvent,
+    event: &ToolCallEvent,
 ) {
     let timestamp = event.started_at.to_rfc3339();
-    let Some((url, payload)) = plan_tool_call_event(config, &event, &timestamp) else {
+    let Some((url, payload)) = plan_tool_call_event(config, event, &timestamp) else {
         return;
     };
     let client = client.clone();
