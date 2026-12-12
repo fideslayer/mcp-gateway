@@ -23,7 +23,7 @@ fn protocol_error_is_reported_as_error() {
 #[test]
 fn successful_result_is_reported_as_ok() {
     let result = Ok(CallToolResponse::from(
-        create_successful_mcp_tool_call_result(serde_json::json!({})),
+        create_successful_mcp_tool_call_result(&serde_json::json!({})),
     ));
     assert!(matches!(tool_call_outcome(&result), ToolCallOutcome::Ok));
 }

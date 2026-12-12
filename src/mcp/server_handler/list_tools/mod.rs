@@ -15,7 +15,7 @@ use crate::mcp::{McpGateway, can_principal_write::can_principal_write};
 pub(super) fn list_tools(
     gateway: &McpGateway,
     _: Option<PaginatedRequestParams>,
-    context: RequestContext<RoleServer>,
+    context: &RequestContext<RoleServer>,
 ) -> Result<ListToolsResult, McpError> {
     let can_write = can_principal_write(
         context.extensions.get::<Parts>(),

@@ -5,7 +5,7 @@ use super::{
 
 #[test]
 fn preserves_effective_write_capability_from_authentication_service() {
-    let verified = capability_response(serde_json::json!({
+    let verified = capability_response(&serde_json::json!({
         "requested_capabilities": ["read", "write"],
         "effective_capabilities": ["read", "write"],
         "scopes": ["fideslayer:read", "fideslayer:write"],
@@ -19,7 +19,7 @@ fn preserves_effective_write_capability_from_authentication_service() {
 
 #[test]
 fn defaults_missing_capability_fields_to_no_write_capability() {
-    let principal = verified_principal(capability_response(serde_json::json!({})));
+    let principal = verified_principal(capability_response(&serde_json::json!({})));
 
     assert!(principal.effective_capabilities.is_empty());
     assert!(!principal.can_write("fideslayer:write"));
@@ -36,7 +36,7 @@ fn verified_principal(
     .unwrap()
 }
 
-fn capability_response(extra: serde_json::Value) -> AuthenticationServiceVerificationResponse {
+fn capability_response(extra: &serde_json::Value) -> AuthenticationServiceVerificationResponse {
     let mut response = serde_json::json!({
         "user_id": "auth0|ofek",
         "workspace_ids": ["workspace-main"],

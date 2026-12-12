@@ -7,5 +7,5 @@ use crate::{
 };
 
 pub(crate) fn call(principal: &AuthenticatedMcpPrincipal) -> CallToolResult {
-    create_successful_mcp_tool_call_result(json!({ "workspace_ids": principal.workspace_ids }))
+    create_successful_mcp_tool_call_result(&json!({ "workspace_ids": principal.workspace_ids }))
 }
