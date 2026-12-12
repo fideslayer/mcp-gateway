@@ -34,7 +34,8 @@ pub fn generate(manifest: &Path) -> Result<Catalog, String> {
     for service in services.services {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
-        tools.extend(operation::parse(read(&spec)?, &service)?);
+        let document = read(&spec)?;
+        tools.extend(operation::parse(&document, &service)?);
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
     if tools.windows(2).any(|pair| pair[0].name == pair[1].name) {
