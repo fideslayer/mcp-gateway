@@ -67,3 +67,13 @@ fn rejects_service_base_urls_with_queries() {
         "expected {raw:?} to fail"
     );
 }
+
+#[test]
+fn rejects_service_base_urls_with_fragments() {
+    let raw = r#"{"registry":"https://registry.example#section"}"#;
+
+    assert!(
+        parse_service_base_urls(raw).is_err(),
+        "expected {raw:?} to fail"
+    );
+}
