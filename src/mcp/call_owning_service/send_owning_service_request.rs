@@ -47,7 +47,7 @@ impl McpGateway {
                 workspace_id,
             )
             .and_then(|assertion| assertion.signed_headers())
-            .map_err(signed_service_identity_headers_could_not_be_created)?
+            .map_err(|error| signed_service_identity_headers_could_not_be_created(&error))?
         } else {
             HeaderMap::new()
         };
@@ -87,7 +87,7 @@ impl McpGateway {
         }
         .send()
         .await
-        .map_err(|error| owning_service_could_not_be_reached(tool, error, parts))?;
+        .map_err(|error| owning_service_could_not_be_reached(tool, &error, parts))?;
         let status = response.status();
         let response_headers = response.headers().clone();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);
@@ -95,6 +95,6 @@ impl McpGateway {
             return Ok(owning_service_rejected_request(tool, status, &body, parts));
         }
         let body = create_discovery_catalog_result(&tool.name, &response_headers, body);
-        Ok(create_successful_mcp_tool_call_result(body))
+        Ok(create_successful_mcp_tool_call_result(&body))
     }
 }

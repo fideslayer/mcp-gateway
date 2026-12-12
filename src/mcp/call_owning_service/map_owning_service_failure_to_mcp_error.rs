@@ -12,7 +12,7 @@ use crate::mcp::{
 use super::create_service_identity_assertion::ServiceIdentityAssertionError;
 
 pub(crate) fn signed_service_identity_headers_could_not_be_created(
-    error: ServiceIdentityAssertionError,
+    error: &ServiceIdentityAssertionError,
 ) -> McpError {
     warn!(%error, "signed service identity headers could not be created");
     McpError::internal_error("Service unavailable", None)
@@ -20,7 +20,7 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
 
 pub(crate) fn owning_service_could_not_be_reached(
     tool: &AvailableMcpTool,
-    error: reqwest::Error,
+    error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
     warn!(%error, tool = %tool.name, "owning service could not be reached");
