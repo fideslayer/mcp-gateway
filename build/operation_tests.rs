@@ -21,7 +21,7 @@ fn excludes_operations_marked_not_for_mcp() {
         }
     });
     let tools = parse(
-        document,
+        &document,
         &Service {
             id: "registry".to_string(),
             spec_path: "registry/openapi.json".to_string(),
