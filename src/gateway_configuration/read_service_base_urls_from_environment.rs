@@ -44,4 +44,5 @@ fn invalid_base_url(url: &str) -> bool {
         || uri
             .path_and_query()
             .is_some_and(|path_and_query| path_and_query.query().is_some())
+        || url.contains('#')
 }
