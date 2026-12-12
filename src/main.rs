@@ -22,6 +22,7 @@ use tokio::net::TcpListener;
 use tracing::info;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    mcp::tool_contract::export_and_exit_if_requested()?;
     let _observability =
         gateway_observability::initialize_gateway_observability("fideslayer-mcp-gateway")?;
     let config = GatewayConfiguration::load_from_environment()?;
