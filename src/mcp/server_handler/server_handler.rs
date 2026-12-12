@@ -30,7 +30,7 @@ impl ServerHandler for McpGateway {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
-        list_tools::list_tools(self, request, context)
+        list_tools::list_tools(self, request, &context)
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
