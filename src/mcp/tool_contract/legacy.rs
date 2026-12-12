@@ -1,9 +1,13 @@
 //! Registry's legacy nested MCP descriptors, compiled from the pinned Registry rather than copied.
+// The registry submodule is formatted by its own repository; do not reformat it here.
+#[rustfmt::skip]
 #[path = "../../../openapi/contracts/registry/src/modules/api/routes/mcp/mcp.tool.rs"]
 mod legacy_tool;
 use legacy_tool::McpTool;
+#[rustfmt::skip]
 #[path = "../../../openapi/contracts/registry/src/modules/api/routes/mcp/mcp.tool_catalog.rs"]
 mod legacy_catalog;
+#[rustfmt::skip]
 #[path = "../../../openapi/contracts/registry/src/modules/api/routes/mcp/mcp.tool_contracts.rs"]
 mod legacy_contracts;
 
