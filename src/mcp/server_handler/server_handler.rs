@@ -1,7 +1,7 @@
 mod call_tool;
 mod get_info;
 mod get_tool;
-mod list_tools;
+pub(crate) mod list_tools;
 
 use std::borrow::Cow;
 
