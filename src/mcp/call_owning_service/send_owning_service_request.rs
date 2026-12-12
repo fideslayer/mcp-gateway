@@ -47,8 +47,7 @@ impl McpGateway {
                 workspace_id,
             )
             .and_then(|assertion| assertion.signed_headers())
-            .map_err(|error| signed_service_identity_headers_could_not_be_created(error, parts))?
-            .map_err(|error| signed_service_identity_headers_could_not_be_created(&error))?
+            .map_err(|error| signed_service_identity_headers_could_not_be_created(&error, parts))?
         } else {
             HeaderMap::new()
         };
