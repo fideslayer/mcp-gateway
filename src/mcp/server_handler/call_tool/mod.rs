@@ -39,7 +39,7 @@ pub(super) async fn call_tool(
         emit_tool_call_event(
             &gateway.state.client,
             gateway.state.config.posthog.as_ref(),
-            ToolCallEvent {
+            &ToolCallEvent {
                 distinct_id,
                 tool,
                 outcome,
