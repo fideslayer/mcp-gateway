@@ -14,10 +14,9 @@ use crate::{
 
 pub(crate) fn call(principal: &AuthenticatedMcpPrincipal) -> CallToolResult {
     create_successful_mcp_tool_call_result(
-        serde_json::to_value(WorkspaceList {
+        &serde_json::to_value(WorkspaceList {
             workspace_ids: principal.workspace_ids.clone(),
         })
         .expect("workspace list serialization"),
     )
-    create_successful_mcp_tool_call_result(&json!({ "workspace_ids": principal.workspace_ids }))
 }

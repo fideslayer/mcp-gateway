@@ -65,9 +65,9 @@ fn wire_examples() -> Result<Value, Box<dyn std::error::Error>> {
     headers.insert("x-fideslayer-discovery-token", "example-token".parse()?);
     let flow_payload = create_discovery_catalog_result("registry__list_flows", &headers, json!([]));
     Ok(json!({
-        "workspace": create_successful_mcp_tool_call_result(workspace_payload),
-        "flow_discovery": create_successful_mcp_tool_call_result(flow_payload),
-        "null_success": create_successful_mcp_tool_call_result(Value::Null),
+        "workspace": create_successful_mcp_tool_call_result(&workspace_payload),
+        "flow_discovery": create_successful_mcp_tool_call_result(&flow_payload),
+        "null_success": create_successful_mcp_tool_call_result(&Value::Null),
         "service_error": create_failed_mcp_tool_call_result("Service request failed")
     }))
 }
