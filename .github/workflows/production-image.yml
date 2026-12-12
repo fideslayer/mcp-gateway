@@ -73,6 +73,7 @@ jobs:
           done
           if [ -z "$run_id" ]; then
             echo "::error::No develop commit with tree $tree has a successful staging-image run. Only the last 100 develop commits are checked, and staging digest artifacts expire after 90 days."
+            echo "::error::No develop commit with tree $tree has a successful staging-image run. Only the last 100 develop commits are searched, and staging-digest artifacts expire after 90 days."
             exit 1
           fi
           gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name staging-digest --dir "$RUNNER_TEMP/staging"
