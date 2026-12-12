@@ -1,4 +1,4 @@
-mod build_result;
+pub(crate) mod build_result;
 
 #[cfg(test)]
 mod tests;
