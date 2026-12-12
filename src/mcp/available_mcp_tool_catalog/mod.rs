@@ -2,6 +2,7 @@ mod add_workspace_selection;
 mod generated_mcp_tool_catalog_load_error;
 mod generated_mcp_tool_catalog_schema;
 mod load_available_mcp_tools_from_generated_catalog;
+mod requires_workspace_selection;
 mod workspace_parameter;
 
 pub use generated_mcp_tool_catalog_load_error::GeneratedMcpToolCatalogLoadError;

@@ -1,6 +1,6 @@
 use reqwest::Method;
 
-use super::load_available_mcp_tools_from_generated_catalog::requires_workspace_selection;
+use super::requires_workspace_selection::requires_workspace_selection;
 
 #[test]
 fn only_registry_workspace_list_skips_workspace_selection() {

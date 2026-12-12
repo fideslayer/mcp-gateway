@@ -6,12 +6,8 @@ use rmcp::model::Tool;
 use super::{
     GeneratedMcpToolCatalogLoadError, add_workspace_selection::with_workspace_selection,
     generated_mcp_tool_catalog_schema::GeneratedMcpToolCatalog,
+    requires_workspace_selection::requires_workspace_selection,
 };
-
-/// Only the Registry's workspace list runs unscoped; it alone gets the caller bearer.
-pub(super) fn requires_workspace_selection(service_id: &str, method: &Method, path: &str) -> bool {
-    !(service_id == "registry" && *method == Method::GET && path == "/api/v1/workspaces")
-}
 
 #[derive(Clone, Debug)]
 pub struct AvailableMcpTool {
