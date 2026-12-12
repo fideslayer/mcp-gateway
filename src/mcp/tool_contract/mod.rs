@@ -20,13 +20,13 @@ use super::{
     server_handler::list_tools::build_result::build_result,
 };
 
-/// `export-tool-contract` as the first argument prints the contract instead of starting the server.
-pub(crate) fn export_if_requested() -> Result<bool, Box<dyn std::error::Error>> {
+/// `export-tool-contract` as the first argument prints the contract and exits instead of starting the server.
+pub(crate) fn export_and_exit_if_requested() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() != Some("export-tool-contract") {
-        return Ok(false);
+        return Ok(());
     }
     println!("{}", serde_json::to_string_pretty(&export()?)?);
-    Ok(true)
+    std::process::exit(0);
 }
 
 pub(crate) fn export() -> Result<Value, Box<dyn std::error::Error>> {
