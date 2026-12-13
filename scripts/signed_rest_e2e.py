@@ -237,12 +237,15 @@ def main():
                 else: raise RuntimeError('health timeout: ' + url)
             try:
                 asyncio.run(exercise(au, ru, gu, token, args.expect_red))
+                observer.verify()
             except Exception:
                 # Print the Registry log before the temp dir is removed.
-                log_lines = (Path(temp) / (Path(args.registry_bin).name + '.log')).read_text(errors='replace').splitlines()
-                print('\n'.join(log_lines[-40:]), file=sys.stderr)
+                try:
+                    log_lines = (Path(temp) / (Path(args.registry_bin).name + '.log')).read_text(errors='replace').splitlines()
+                    print('\n'.join(log_lines[-40:]), file=sys.stderr)
+                except OSError as error:
+                    print(f'Registry log unreadable: {error}', file=sys.stderr)
                 raise
-            observer.verify()
         finally:
             if observer is not None: observer.close()
             for process in reversed(processes):
