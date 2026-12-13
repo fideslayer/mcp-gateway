@@ -56,6 +56,7 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
     ]);
 
     assert!(expected_read_only.is_subset(&read_only_names));
+    assert!(!read_only_names.contains("registry__submit_run_result"));
     assert_eq!(
         expected_read_only
             .union(&expected_mutations)
