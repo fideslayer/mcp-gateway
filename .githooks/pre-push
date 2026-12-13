@@ -7,17 +7,33 @@ repo_root=$(git rev-parse --show-toplevel)
 unset $(git rev-parse --local-env-vars)
 cd "$repo_root"
 
+# Time every step so the budget guard below can name the slow ones.
+start=$(date +%s)
+timing_file=$(mktemp "${TMPDIR:-/tmp}/pre-push-timings.XXXXXX")
+trap 'rm -f "$timing_file"' EXIT
+
+run_step() {
+  name=$1
+  shift
+  printf '%s\n' "→ $name"
+  step_start=$(date +%s)
+  "$@"
+  step_end=$(date +%s)
+  secs=$((step_end - step_start))
+  printf '%s\n' "$secs $name" >> "$timing_file"
+  printf '%s\n' "  $name: ${secs}s"
+}
+
 printf '%s\n' 'Running Rust pre-push validation...'
-printf '%s\n' '→ cargo fmt --all -- --check'
-cargo fmt --all -- --check
-printf '%s\n' '→ cargo nextest run --locked'
-cargo nextest run --locked
-printf '%s\n' '→ cargo clippy --locked --all-targets --all-features -- -D warnings'
-cargo clippy --locked --all-targets --all-features -- -D warnings
-printf '%s\n' '→ scripts/linecheck.sh'
-"$repo_root/scripts/linecheck.sh"
-printf '%s\n' '→ scripts/validate-registry-submodule.sh'
-"$repo_root/scripts/validate-registry-submodule.sh"
-printf '%s\n' '→ scripts/check-signed-rest.sh'
-sh "$repo_root/scripts/check-signed-rest.sh"
+run_step 'cargo fmt --all -- --check' cargo fmt --all -- --check
+run_step 'cargo nextest run --locked' cargo nextest run --locked
+run_step 'cargo clippy --locked --all-targets --all-features -- -D warnings' cargo clippy --locked --all-targets --all-features -- -D warnings
+run_step 'scripts/linecheck.sh' "$repo_root/scripts/linecheck.sh"
+run_step 'scripts/validate-registry-submodule.sh' "$repo_root/scripts/validate-registry-submodule.sh"
+run_step 'scripts/test-pre-push-budget.sh' sh "$repo_root/scripts/test-pre-push-budget.sh"
+run_step 'scripts/check-signed-rest.sh' sh "$repo_root/scripts/check-signed-rest.sh"
+
+end=$(date +%s)
+total=$((end - start))
+sh "$repo_root/scripts/pre-push-budget.sh" "$timing_file" "$total"
 printf '%s\n' 'Pre-push validation passed.'
