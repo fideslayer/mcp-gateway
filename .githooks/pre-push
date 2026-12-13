@@ -10,7 +10,8 @@ cd "$repo_root"
 # Time every step so the budget guard below can name the slow ones.
 start=$(date +%s)
 timing_file=$(mktemp "${TMPDIR:-/tmp}/pre-push-timings.XXXXXX")
-trap 'rm -f "$timing_file"' EXIT
+par_logdir=$(mktemp -d "${TMPDIR:-/tmp}/pre-push-parallel.XXXXXX")
+trap 'rm -f "$timing_file"; rm -rf "$par_logdir"' EXIT
 
 run_step() {
   name=$1
@@ -24,13 +25,57 @@ run_step() {
   printf '%s\n' "  $name: ${secs}s"
 }
 
+# Independent, read-only checks run at the same time. Each one gets its own
+# log; on failure its log is printed and the hook fails. Steps that write
+# files or change git state must stay sequential (run_step below).
+start_bg() {
+  name=$1
+  shift
+  safe=$(printf '%s' "$name" | tr -c 'A-Za-z0-9_.-' '_')
+  printf '%s %s\n' "$safe" "$name" >> "$par_logdir/index"
+  printf '%s\n' "→ $name (background)"
+  (
+    bg_start=$(date +%s)
+    if "$@" > "$par_logdir/$safe.log" 2>&1; then bg_rc=0; else bg_rc=$?; fi
+    bg_end=$(date +%s)
+    printf '%s\n' "$((bg_end - bg_start))" > "$par_logdir/$safe.secs"
+    printf '%s\n' "$bg_rc" > "$par_logdir/$safe.rc"
+  ) &
+}
+
+join_bg() {
+  # Wait for every background check before reading its results.
+  wait
+  bg_fail=0
+  while read -r safe name; do
+    secs=$(cat "$par_logdir/$safe.secs" 2>/dev/null || printf '0\n')
+    rc=$(cat "$par_logdir/$safe.rc" 2>/dev/null || printf '1\n')
+    printf '%s\n' "$secs $name" >> "$timing_file"
+    printf '%s\n' "  $name: ${secs}s"
+    if [ "$rc" != 0 ]; then
+      bg_fail=1
+      printf '%s\n' "FAILED: $name (exit $rc); its log:"
+      cat "$par_logdir/$safe.log" 2>/dev/null || true
+    fi
+  done < "$par_logdir/index"
+  [ "$bg_fail" = 0 ]
+}
+
 printf '%s\n' 'Running Rust pre-push validation...'
-run_step 'cargo fmt --all -- --check' cargo fmt --all -- --check
+
+# Read-only checks, in parallel: they read the tree and change nothing.
+start_bg 'cargo fmt --all -- --check' cargo fmt --all -- --check
+start_bg 'scripts/linecheck.sh' sh "$repo_root/scripts/linecheck.sh"
+start_bg 'scripts/validate-registry-submodule.sh' sh "$repo_root/scripts/validate-registry-submodule.sh"
+start_bg 'scripts/test-pre-push-budget.sh' sh "$repo_root/scripts/test-pre-push-budget.sh"
+if ! join_bg; then
+  printf '%s\n' 'Pre-push validation failed (read-only checks).' >&2
+  exit 1
+fi
+
+# Steps that compile into target/ or start containers run one at a time.
 run_step 'cargo nextest run --locked' cargo nextest run --locked
 run_step 'cargo clippy --locked --all-targets --all-features -- -D warnings' cargo clippy --locked --all-targets --all-features -- -D warnings
-run_step 'scripts/linecheck.sh' "$repo_root/scripts/linecheck.sh"
-run_step 'scripts/validate-registry-submodule.sh' "$repo_root/scripts/validate-registry-submodule.sh"
-run_step 'scripts/test-pre-push-budget.sh' sh "$repo_root/scripts/test-pre-push-budget.sh"
 run_step 'scripts/check-signed-rest.sh' sh "$repo_root/scripts/check-signed-rest.sh"
 
 end=$(date +%s)
