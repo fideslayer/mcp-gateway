@@ -12,7 +12,12 @@ registry=${REGISTRY_SOURCE:-$root/openapi/contracts/registry}
 : "${FLOW_BUDGET_FONT_DIR:=$registry/assets/flow-fonts}"
 export FLOW_BUDGET_FONT_DIR
 if [ -z "${FLOW_BUDGET_CHROMIUM:-}" ]; then
-  FLOW_BUDGET_CHROMIUM=$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -n 1)
+  case $(uname -s) in
+    Darwin) playwright_cache="$HOME/Library/Caches/ms-playwright" ;;
+    *) playwright_cache="$HOME/.cache/ms-playwright" ;;
+  esac
+  # Playwright names the platform folder (linux64, mac-arm64, ...), so match any.
+  FLOW_BUDGET_CHROMIUM=$(ls -d "${PLAYWRIGHT_BROWSERS_PATH:-$playwright_cache}"/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell 2>/dev/null | sort -V | tail -n 1)
 fi
 export FLOW_BUDGET_CHROMIUM
 # Without these, the Registry falls back to container-only /usr/local paths and returns 500.
