@@ -1,7 +1,6 @@
 """Mandatory real Gateway -> Registry -> Auth Service regression gate.
 
-Pre-push invokes check-signed-rest.sh; CI can run that same command after checking
-out the repositories. No live credentials or application data are read/mutated.
+Run check-signed-rest.sh by hand; it runs this gate after checking out the repositories. No live credentials or application data are read/mutated.
 
 Prerequisites:
   Rust/Cargo plus repository-native nextest and linecheck; Docker; Python 3.11+.
