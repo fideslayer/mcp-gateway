@@ -1,7 +1,7 @@
 mod call_tool;
 mod get_info;
 mod get_tool;
-mod list_tools;
+pub(crate) mod list_tools;
 
 use std::borrow::Cow;
 
@@ -30,7 +30,7 @@ impl ServerHandler for McpGateway {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
-        list_tools::list_tools(self, request, context)
+        list_tools::list_tools(self, request, &context)
     }
 
     fn get_tool(&self, name: &str) -> Option<Tool> {
