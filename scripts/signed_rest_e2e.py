@@ -1,4 +1,4 @@
-"""Mandatory real Gateway -> Registry -> Auth Service regression gate.
+"""Real Gateway -> Registry -> Auth Service regression gate.
 
 Run check-signed-rest.sh by hand; it runs this gate after checking out the repositories. No live credentials or application data are read/mutated.
 

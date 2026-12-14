@@ -6,7 +6,7 @@ name: Staging image
 
 # GitHub Actions only builds and publishes images here; it does not run
 # tests or lints. There is no automatic test gate; run the scripts/
-# checks by hand.
+# checks by hand (see README).
 
 on:
   push:

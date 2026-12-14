@@ -156,8 +156,15 @@ depends on `rmcp` 1.x while this gateway uses `rmcp` 3.1.1.
 
 ## Development hooks
 
+Install the tracked git hooks (pre-commit, post-merge and others) once per checkout:
+
+```sh
+./scripts/install-hooks.sh
+```
+
 There is no pre-push hook and no automatic test gate: GitHub Actions only builds
-images. Run the checks by hand when needed: `cargo fmt --all -- --check`,
+images. Run the checks by hand when needed (`scripts/linecheck.sh` needs
+`cargo install linecheck --version 1.2.0 --locked`): `cargo fmt --all -- --check`,
 `cargo nextest run --locked`, `cargo clippy --locked --all-targets --all-features -- -D warnings`,
 `scripts/linecheck.sh`, `scripts/validate-registry-submodule.sh`, `scripts/check-signed-rest.sh`.
 
