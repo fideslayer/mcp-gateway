@@ -14,6 +14,7 @@ fn test_routes() -> Router {
         .route("/ok", get(|| async { StatusCode::OK }))
         .route("/not-found", get(|| async { StatusCode::NOT_FOUND }))
         .route("/fail", get(|| async { StatusCode::INTERNAL_SERVER_ERROR }))
+        .route("/items/{id}", get(|| async { StatusCode::OK }))
         .route(
             "/upstream-fail",
             get(|request: Request| async move {
@@ -67,8 +68,11 @@ async fn exports_server_errors_with_error_status_and_status_code() {
 
 #[tokio::test]
 async fn records_the_route_template_instead_of_the_concrete_path() {
-    let span = export_request_span("/fail").await;
-    assert_eq!(attribute(&span, "http.route"), Some(Value::from("/fail")));
+    let span = export_request_span("/items/42").await;
+    assert_eq!(
+        attribute(&span, "http.route"),
+        Some(Value::from("/items/{id}"))
+    );
 }
 
 #[tokio::test]
