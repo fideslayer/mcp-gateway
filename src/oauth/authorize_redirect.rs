@@ -22,13 +22,11 @@ pub async fn authorize(
     State(state): State<Arc<AppState>>,
     Query(query): Query<AuthorizeQuery>,
 ) -> Response {
-    let approval_set = state.config.approval_page_url.is_some();
-    let Some(client_id) = state
-        .config
-        .oauth_client_id
-        .as_deref()
-        .filter(|_| approval_set)
-    else {
+    if state.config.approval_page_url.is_none() {
+        tracing::warn!("oauth authorize refused: MCP_APPROVAL_PAGE_URL is not set");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+    }
+    let Some(client_id) = state.config.oauth_client_id.as_deref() else {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
     };
     let Some(client_redirect_uri) = query
