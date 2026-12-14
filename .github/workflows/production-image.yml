@@ -11,7 +11,7 @@ name: Production image
 # INFRA_DISPATCH_TOKEN the deploy step is skipped; the `main` tag is still set.
 
 # GitHub Actions only copies images here; it does not run tests or lints.
-# Those run locally in the pre-push hook before code reaches GitHub.
+# There is no automatic test gate; run the checks by hand (see README).
 
 on:
   push:
