@@ -2,3 +2,4 @@
 .env
 /.venv-signed-rest/
 __pycache__/
+node_modules/
