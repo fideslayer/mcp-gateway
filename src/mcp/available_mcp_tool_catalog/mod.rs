@@ -2,6 +2,7 @@ mod add_workspace_selection;
 mod generated_mcp_tool_catalog_load_error;
 mod generated_mcp_tool_catalog_schema;
 mod load_available_mcp_tools_from_generated_catalog;
+mod requires_workspace_selection;
 mod workspace_parameter;
 
 pub use generated_mcp_tool_catalog_load_error::GeneratedMcpToolCatalogLoadError;
@@ -24,5 +25,7 @@ pub(crate) mod list_runs_query_fixture;
 mod list_runs_query_schema_tests;
 #[cfg(test)]
 mod not_applicable_tool_tests;
+#[cfg(test)]
+mod requires_workspace_selection_tests;
 #[cfg(test)]
 mod workspace_transfer_tests;
