@@ -5,8 +5,8 @@ use rmcp::model::Tool;
 
 use super::{
     GeneratedMcpToolCatalogLoadError, add_workspace_selection::with_workspace_selection,
+    caller_bearer_policy::caller_bearer_policy,
     generated_mcp_tool_catalog_schema::GeneratedMcpToolCatalog,
-    requires_workspace_selection::requires_workspace_selection,
 };
 
 #[derive(Clone, Debug)]
@@ -17,6 +17,7 @@ pub struct AvailableMcpTool {
     pub base_url: String,
     pub read_only: bool,
     pub requires_workspace_selection: bool,
+    pub proxies_caller_bearer: bool,
     pub(super) tool: Tool,
 }
 
@@ -45,11 +46,8 @@ impl AvailableMcpToolCatalog {
             let method = Method::from_bytes(generated_tool.method.as_bytes()).map_err(|_| {
                 GeneratedMcpToolCatalogLoadError::InvalidHttpMethod(generated_tool.method.clone())
             })?;
-            let requires_workspace_selection = requires_workspace_selection(
-                &generated_tool.service_id,
-                &method,
-                &generated_tool.path,
-            );
+            let (requires_workspace_selection, proxies_caller_bearer) =
+                caller_bearer_policy(&generated_tool.service_id, &method, &generated_tool.path);
             let tool = Tool::new(
                 generated_tool.name.clone(),
                 generated_tool.description,
@@ -73,6 +71,7 @@ impl AvailableMcpToolCatalog {
                         base_url: base_url.trim_end_matches('/').into(),
                         read_only: generated_tool.read_only,
                         requires_workspace_selection,
+                        proxies_caller_bearer,
                         tool,
                     },
                 )
