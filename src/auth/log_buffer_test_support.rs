@@ -18,9 +18,9 @@ impl io::Write for LogBuffer {
 }
 
 impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for LogBuffer {
-    type Writer = LogBuffer;
+    type Writer = Self;
 
-    fn make_writer(&'a self) -> LogBuffer {
+    fn make_writer(&'a self) -> Self {
         self.clone()
     }
 }
