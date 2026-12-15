@@ -15,7 +15,7 @@ Implemented in the gateway:
 - HTTP `401` authentication failures with OAuth resource metadata challenge.
 - Internal `MCP_DOWNSTREAM_API_KEY` instead of customer Bearer-token passthrough.
 - Verified principal/workspace context headers for the Product API.
-- Rust source-file limit of 100 lines enforced by pre-push and CI.
+- Rust source-file limit of 100 lines checked by scripts/linecheck.sh (run by hand).
 
 The gateway is **not yet production-safe** until the remaining trust-boundary and real-client checks below pass.
 

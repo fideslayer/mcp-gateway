@@ -9,6 +9,7 @@ readme = "README.md"
 
 [lints.clippy]
 needless_pass_by_value = "deny"
+use_self = "deny"
 
 [dependencies]
 axum = "0.8"
