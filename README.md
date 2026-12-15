@@ -48,6 +48,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `AUTH_SERVICE_API_KEY` | — | Internal key for Auth Service verification calls |
 | `MCP_AUTHORIZATION_SERVER` | — | HTTPS OAuth authorization-server URL advertised in protected-resource metadata |
 | `MCP_RESOURCE_URI` | `https://mcp.fideslayer.com` | Canonical public MCP resource URI; local Compose may explicitly use a loopback URI |
+| `MCP_RESOURCE_METADATA_URL` | `{MCP_RESOURCE_URI}/.well-known/oauth-protected-resource` | Protected Resource Metadata URL advertised on `401`; override only if it is not derivable from `MCP_RESOURCE_URI` |
 | `MCP_ALLOWED_ORIGINS` | resource origin | Comma-separated browser origins allowed at the MCP transport boundary |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
@@ -55,6 +56,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |
 | `POSTHOG_HOST` | `https://eu.i.posthog.com` | PostHog capture host used when `POSTHOG_PROJECT_TOKEN` is set |
 | `MCP_OAUTH_CLIENT_ID` | — | Shared public Auth0 client ID returned to every MCP client by `/register`; blank or unset answers 503 on `/register`, `/oauth/authorize` and `/oauth/token` |
+| `MCP_APPROVAL_PAGE_URL` | — | Web page where the signed-in person approves agent access; `/oauth/authorize` sends the browser there first. HTTPS, or `http` on loopback only. Blank or unset answers 503 on `/oauth/authorize` |
 
 The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback` and `/oauth/token`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI.
 
