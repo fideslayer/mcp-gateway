@@ -8,5 +8,4 @@ pub struct AuthorizeQuery {
     pub(super) state: Option<String>,
     pub(super) code_challenge: Option<String>,
     pub(super) code_challenge_method: Option<String>,
-    pub(super) scope: Option<String>,
 }
