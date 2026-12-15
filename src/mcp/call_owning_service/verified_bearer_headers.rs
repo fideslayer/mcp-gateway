@@ -15,12 +15,12 @@ pub(super) fn verified_bearer_headers(parts: &Parts) -> Result<HeaderMap, McpErr
     Ok(headers)
 }
 
-/// Unscoped discovery is proxied to Auth Service, which needs the caller bearer.
+/// Unscoped discovery and Registry workspace proxies need the caller bearer at Auth Service.
 pub(super) fn discovery_bearer_headers(
     tool: &AvailableMcpTool,
     parts: &Parts,
 ) -> Result<HeaderMap, McpError> {
-    if tool.requires_workspace_selection {
+    if tool.requires_workspace_selection && !tool.proxies_caller_bearer {
         Ok(HeaderMap::new())
     } else {
         verified_bearer_headers(parts)

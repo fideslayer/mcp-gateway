@@ -1,4 +1,5 @@
 mod add_workspace_selection;
+pub(crate) mod caller_bearer;
 mod generated_mcp_tool_catalog_load_error;
 mod generated_mcp_tool_catalog_schema;
 mod load_available_mcp_tools_from_generated_catalog;
