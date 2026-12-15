@@ -48,6 +48,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `AUTH_SERVICE_API_KEY` | — | Internal key for Auth Service verification calls |
 | `MCP_AUTHORIZATION_SERVER` | — | HTTPS OAuth authorization-server URL advertised in protected-resource metadata |
 | `MCP_RESOURCE_URI` | `https://mcp.fideslayer.com` | Canonical public MCP resource URI; local Compose may explicitly use a loopback URI |
+| `MCP_RESOURCE_METADATA_URL` | `{MCP_RESOURCE_URI}/.well-known/oauth-protected-resource` | Protected Resource Metadata URL advertised on `401`; override only if it is not derivable from `MCP_RESOURCE_URI` |
 | `MCP_ALLOWED_ORIGINS` | resource origin | Comma-separated browser origins allowed at the MCP transport boundary |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
