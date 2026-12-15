@@ -8,6 +8,7 @@ use crate::{
 pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>) -> Arc<AppState> {
     Arc::new(AppState {
         oauth_pending: Default::default(),
+        oauth_discovery: Default::default(),
         config: GatewayConfiguration {
             bind: "127.0.0.1:8080".parse().unwrap(),
             require_auth: true,
@@ -25,6 +26,9 @@ pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>
             posthog: None,
             oauth_client_id: oauth_client_id.map(str::to_owned),
             approval_page_url: Some("https://approval.example/oauth/mcp/authorize".into()),
+            oauth_authorize_url: None,
+            oauth_token_url: None,
+            oauth_send_audience: true,
         },
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(

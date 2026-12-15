@@ -7,12 +7,12 @@ use axum::{
 };
 
 use super::{
-    encode_form::encode_form, gateway_callback_uri::gateway_callback_uri, oauth_error::oauth_error,
-    token_form_fields::token_form_fields,
+    encode_form::encode_form, gateway_callback_uri::gateway_callback_uri, oauth_endpoints::resolve,
+    oauth_error::oauth_error, token_form_fields::token_form_fields,
 };
 use crate::mcp::AppState;
 
-/// Forwards the token request to Auth0 and returns Auth0's status and body unchanged.
+/// Forwards the token request to the token endpoint and returns its status and body unchanged.
 pub async fn token(
     State(state): State<Arc<AppState>>,
     Form(fields): Form<Vec<(String, String)>>,
@@ -25,13 +25,10 @@ pub async fn token(
     }
     let callback = gateway_callback_uri(&state.config.resource_uri);
     let form = token_form_fields(fields, client_id, &callback);
-    let upstream = format!(
-        "{}/oauth/token",
-        state.config.authorization_server.trim_end_matches('/')
-    );
+    let endpoints = resolve(&state).await;
     let Ok(response) = state
         .client
-        .post(upstream)
+        .post(endpoints.token)
         .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(encode_form(&form))
         .send()
