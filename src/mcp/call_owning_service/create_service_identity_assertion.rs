@@ -3,8 +3,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rand::{Rng, distr::Alphanumeric};
 use thiserror::Error;
 
-use crate::auth::VerifiedProfile;
-
 /// Context version the Registry verifies with channel, credential type and client facts.
 pub(super) const VERSION: &str = "v2";
 /// Every owning-service call comes from an MCP client over OAuth, so the channel and credential are fixed.
@@ -19,7 +17,6 @@ pub(crate) struct ServiceIdentityAssertion {
     pub(super) workspace_id: String,
     pub(super) issued_at: u64,
     pub(super) nonce: String,
-    pub(super) profile: VerifiedProfile,
 }
 
 #[derive(Debug, Error)]
@@ -37,7 +34,6 @@ impl ServiceIdentityAssertion {
         secret: &str,
         subject: &str,
         workspace_id: &str,
-        profile: &VerifiedProfile,
     ) -> Result<Self, ServiceIdentityAssertionError> {
         let issued_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -54,7 +50,6 @@ impl ServiceIdentityAssertion {
             workspace_id,
             issued_at,
             &nonce,
-            profile.clone(),
         ))
     }
 
@@ -65,9 +60,8 @@ impl ServiceIdentityAssertion {
         workspace_id: &str,
         issued_at: u64,
         nonce: &str,
-        profile: VerifiedProfile,
     ) -> Self {
-        Self::from_parts(secret, subject, workspace_id, issued_at, nonce, profile)
+        Self::from_parts(secret, subject, workspace_id, issued_at, nonce)
     }
 
     fn from_parts(
@@ -76,7 +70,6 @@ impl ServiceIdentityAssertion {
         workspace_id: &str,
         issued_at: u64,
         nonce: &str,
-        profile: VerifiedProfile,
     ) -> Self {
         Self {
             secret: secret.into(),
@@ -84,7 +77,6 @@ impl ServiceIdentityAssertion {
             workspace_id: workspace_id.into(),
             issued_at,
             nonce: nonce.into(),
-            profile,
         }
     }
 }
