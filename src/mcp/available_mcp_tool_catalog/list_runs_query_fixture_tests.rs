@@ -27,6 +27,7 @@ pub(crate) fn list_runs_query_tool(base_url: String) -> AvailableMcpTool {
         base_url,
         read_only: true,
         requires_workspace_selection: true,
+        proxies_caller_bearer: false,
         tool: Tool::new(
             "test__list_runs",
             "test fixture",

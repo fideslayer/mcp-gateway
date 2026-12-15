@@ -43,6 +43,7 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
         "registry__create_run_for_flow".to_string(),
         "registry__delete_report".to_string(),
         "registry__delete_run".to_string(),
+        "registry__delete_flow".to_string(),
         "registry__execute_run".to_string(),
         "registry__review_run".to_string(),
         "registry__create_run_suite".to_string(),

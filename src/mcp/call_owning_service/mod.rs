@@ -2,8 +2,8 @@
 //! Authenticate the MCP caller through Auth Service, check mutation capabilities,
 //! and sign the selected subject/workspace. Downstream receives the internal key
 //! and HMAC assertion, never the caller Authorization or arbitrary client headers.
-//! Unscoped workspace discovery is the one exception: the Registry proxies it to
-//! Auth Service, which needs the caller bearer, so only that call forwards it.
+//! Unscoped workspace discovery and the Registry workspace routes it proxies to
+//! Auth Service need the caller bearer, so only those calls forward it.
 //! Registry verifies the assertion and obtains current Auth Service decisions.
 //! The shared HTTP client rejects redirects to prevent credential redirection.
 
