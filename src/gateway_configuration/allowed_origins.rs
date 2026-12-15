@@ -28,7 +28,7 @@ pub(super) fn from_configured_values(
     Ok(origins)
 }
 
-fn origin(
+pub(super) fn origin(
     variable: &'static str,
     value: &str,
     allow_resource_path: bool,
@@ -52,109 +52,4 @@ fn origin(
     }
     // WHATWG serialization: lowercases scheme/host and drops default ports.
     Ok(origin.ascii_serialization())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::origin;
-
-    #[test]
-    fn derives_an_origin_from_the_resource_uri() {
-        assert_eq!(
-            origin("MCP_RESOURCE_URI", "https://mcp.fideslayer.com/mcp", true).unwrap(),
-            "https://mcp.fideslayer.com"
-        );
-    }
-
-    #[test]
-    fn drops_the_default_port_from_the_resource_uri() {
-        assert_eq!(
-            origin(
-                "MCP_RESOURCE_URI",
-                "https://mcp.fideslayer.com:443/mcp",
-                true
-            )
-            .unwrap(),
-            "https://mcp.fideslayer.com"
-        );
-    }
-
-    #[test]
-    fn rejects_an_origin_with_userinfo() {
-        assert!(
-            origin(
-                "MCP_ALLOWED_ORIGINS",
-                "https://u:p@app.fideslayer.com",
-                false
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn rejects_an_origin_configuration_with_a_path() {
-        assert!(
-            origin(
-                "MCP_ALLOWED_ORIGINS",
-                "https://app.fideslayer.com/mcp",
-                false
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn rejects_an_origin_configuration_with_a_query() {
-        assert!(
-            origin(
-                "MCP_ALLOWED_ORIGINS",
-                "https://app.fideslayer.com?tenant=main",
-                false
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn normalizes_default_port_and_case_like_a_browser_origin() {
-        assert_eq!(
-            origin(
-                "MCP_ALLOWED_ORIGINS",
-                "HTTPS://App.FidesLayer.com:443",
-                false
-            )
-            .unwrap(),
-            "https://app.fideslayer.com"
-        );
-    }
-
-    #[test]
-    fn rejects_an_origin_configuration_with_a_fragment() {
-        assert!(origin("MCP_ALLOWED_ORIGINS", "https://app.fideslayer.com#x", false).is_err());
-    }
-
-    #[test]
-    fn rejects_values_without_a_tuple_origin() {
-        for value in [
-            "app.fideslayer.com",
-            "localhost:3000",
-            "chrome-extension://abcdef",
-            "https://app.fideslayer.com?",
-            "https://app.fideslayer.com#",
-            "https://u@app.fideslayer.com",
-        ] {
-            assert!(
-                origin("MCP_ALLOWED_ORIGINS", value, false).is_err(),
-                "{value}"
-            );
-        }
-    }
-
-    #[test]
-    fn keeps_a_non_default_port_and_accepts_a_trailing_slash() {
-        assert_eq!(
-            origin("MCP_ALLOWED_ORIGINS", "http://localhost:3000/", false).unwrap(),
-            "http://localhost:3000"
-        );
-    }
 }
