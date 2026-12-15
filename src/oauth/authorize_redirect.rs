@@ -7,8 +7,8 @@ use axum::{
 };
 use rand::{Rng, distr::Alphanumeric};
 use reqwest::Url;
-use serde::Deserialize;
 
+use super::authorize_query::AuthorizeQuery;
 use super::{
     browser_error_page::invalid_request_page, error_redirect::error_redirect,
     found_redirect::found_redirect, gateway_callback_uri::gateway_callback_uri,
@@ -17,22 +17,15 @@ use super::{
 };
 use crate::mcp::AppState;
 
-#[derive(Deserialize)]
-pub struct AuthorizeQuery {
-    client_id: Option<String>,
-    redirect_uri: Option<String>,
-    response_type: Option<String>,
-    state: Option<String>,
-    code_challenge: Option<String>,
-    code_challenge_method: Option<String>,
-    scope: Option<String>,
-}
-
 /// Starts the proxied login: the client's PKCE challenge goes to Auth0 unchanged.
 pub async fn authorize(
     State(state): State<Arc<AppState>>,
     Query(query): Query<AuthorizeQuery>,
 ) -> Response {
+    if state.config.approval_page_url.is_none() {
+        tracing::warn!("oauth authorize refused: MCP_APPROVAL_PAGE_URL is not set");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+    }
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
     };

@@ -24,6 +24,7 @@ pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>
             service_base_urls: BTreeMap::from([("registry".into(), "http://api:8787".into())]),
             posthog: None,
             oauth_client_id: oauth_client_id.map(str::to_owned),
+            approval_page_url: Some("https://approval.example/oauth/mcp/authorize".into()),
         },
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(

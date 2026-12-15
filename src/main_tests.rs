@@ -31,6 +31,7 @@ pub(crate) fn test_state() -> Arc<AppState> {
             service_base_urls: BTreeMap::from([("registry".into(), "http://api:8787".into())]),
             posthog: None,
             oauth_client_id: None,
+            approval_page_url: None,
         },
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(

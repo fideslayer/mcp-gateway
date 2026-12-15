@@ -1,4 +1,5 @@
 mod authorization_server_metadata;
+mod authorize_query;
 mod authorize_redirect;
 mod browser_error_page;
 mod callback_redirect;
