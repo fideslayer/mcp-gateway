@@ -41,8 +41,6 @@ pub enum GatewayConfigurationError {
 #[cfg(test)]
 mod allowed_origins_configuration_tests;
 #[cfg(test)]
-mod allowed_origins_tests;
-#[cfg(test)]
 mod gateway_configuration_tests;
 #[cfg(test)]
 mod oauth_client_id_tests;

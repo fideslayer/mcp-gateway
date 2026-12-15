@@ -28,7 +28,7 @@ pub(super) fn from_configured_values(
     Ok(origins)
 }
 
-pub(super) fn origin(
+fn origin(
     variable: &'static str,
     value: &str,
     allow_resource_path: bool,
@@ -53,3 +53,6 @@ pub(super) fn origin(
     // WHATWG serialization: lowercases scheme/host and drops default ports.
     Ok(origin.ascii_serialization())
 }
+
+#[cfg(test)]
+mod tests;

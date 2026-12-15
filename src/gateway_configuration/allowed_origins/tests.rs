@@ -1,4 +1,4 @@
-use super::allowed_origins::origin;
+use super::origin;
 
 fn allowed(value: &str) -> String {
     origin("MCP_ALLOWED_ORIGINS", value, false).unwrap()
