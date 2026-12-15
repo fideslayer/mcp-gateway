@@ -14,6 +14,7 @@ fn test_routes() -> Router {
         .route("/ok", get(|| async { StatusCode::OK }))
         .route("/not-found", get(|| async { StatusCode::NOT_FOUND }))
         .route("/fail", get(|| async { StatusCode::INTERNAL_SERVER_ERROR }))
+        .route("/items/{id}", get(|| async { StatusCode::OK }))
         .route(
             "/upstream-fail",
             get(|request: Request| async move {
@@ -42,18 +43,36 @@ async fn export_request_span(path: &str) -> SpanData {
         .expect("request span exported")
 }
 
-fn response_status_code(span: &SpanData) -> Option<Value> {
+fn attribute(span: &SpanData, key: &str) -> Option<Value> {
     span.attributes
         .iter()
-        .find(|attribute| attribute.key.as_str() == "http.response.status_code")
+        .find(|attribute| attribute.key.as_str() == key)
         .map(|attribute| attribute.value.clone())
+}
+
+fn response_status_code(span: &SpanData) -> Option<Value> {
+    attribute(span, "http.response.status_code")
 }
 
 #[tokio::test]
 async fn exports_server_errors_with_error_status_and_status_code() {
     let span = export_request_span("/fail").await;
-    assert!(matches!(span.status, Status::Error { .. }));
+    assert_eq!(
+        span.status,
+        Status::Error {
+            description: "Internal Server Error".into()
+        }
+    );
     assert_eq!(response_status_code(&span), Some(Value::I64(500)));
+}
+
+#[tokio::test]
+async fn records_the_route_template_instead_of_the_concrete_path() {
+    let span = export_request_span("/items/42").await;
+    assert_eq!(
+        attribute(&span, "http.route"),
+        Some(Value::from("/items/{id}"))
+    );
 }
 
 #[tokio::test]
@@ -68,6 +87,11 @@ async fn leaves_successful_and_client_error_responses_unset() {
 #[tokio::test]
 async fn exports_failed_owning_service_calls_with_error_status() {
     let span = export_request_span("/upstream-fail").await;
-    assert!(matches!(span.status, Status::Error { .. }));
+    assert_eq!(
+        span.status,
+        Status::Error {
+            description: "Owning service request failed".into()
+        }
+    );
     assert_eq!(response_status_code(&span), Some(Value::I64(200)));
 }
