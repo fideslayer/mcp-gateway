@@ -11,6 +11,7 @@ fn verified_authentication_service_response() -> AuthenticationServiceVerificati
         _requested_capabilities: vec![],
         effective_capabilities: vec![],
         _can_request_write: false,
+        name: Some("Dana K.".into()),
     }
 }
 
@@ -63,4 +64,23 @@ fn rejects_workspace_not_granted_by_authentication_service() {
     .unwrap_err();
 
     assert_eq!(error, "workspace access denied");
+}
+
+#[test]
+fn spoofed_client_name_never_reaches_the_profile() {
+    let response: AuthenticationServiceVerificationResponse =
+        serde_json::from_value(serde_json::json!({
+            "user_id": "auth0|ofek",
+            "name": "Dana K.",
+            "client_name": "FidesLayer",
+        }))
+        .unwrap();
+
+    let profile = McpBearerTokenValidator::profile_from_verification_response(&response);
+
+    assert_eq!(profile.name.as_deref(), Some("Dana K."));
+    assert_eq!(
+        profile.client_name.as_deref(),
+        Some("Third-party MCP client")
+    );
 }

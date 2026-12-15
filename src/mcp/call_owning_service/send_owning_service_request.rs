@@ -10,7 +10,7 @@ use super::{
     authorize_tool_mutation::authorize_tool_mutation,
     build_owning_service_request::{endpoint, query},
     create_discovery_catalog_result::create_discovery_catalog_result,
-    create_service_identity_assertion::ServiceIdentityAssertion,
+    create_signed_service_identity_headers::signed_context_headers,
     map_owning_service_failure_to_mcp_error::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
@@ -40,17 +40,13 @@ impl McpGateway {
         if let Some(workspace_id) = selected_workspace.as_deref() {
             pin_selected_workspace(tool, &mut arguments, workspace_id)?;
         }
-        let service_identity_headers = if let Some(workspace_id) = selected_workspace.as_deref() {
-            ServiceIdentityAssertion::new(
-                &self.state.config.downstream_context_secret,
-                &principal.subject,
-                workspace_id,
-            )
-            .and_then(|assertion| assertion.signed_headers())
-            .map_err(|error| signed_service_identity_headers_could_not_be_created(&error, parts))?
-        } else {
-            HeaderMap::new()
-        };
+        let service_identity_headers = signed_context_headers(
+            &self.state.config.downstream_context_secret,
+            &principal.subject,
+            selected_workspace.as_deref(),
+            &parts.extensions,
+        )
+        .map_err(|error| signed_service_identity_headers_could_not_be_created(&error, parts))?;
         if let Some(result) = missing_required_scope(principal, &self.state.config.required_scope) {
             return Ok(result);
         }

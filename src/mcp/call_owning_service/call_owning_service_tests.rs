@@ -59,7 +59,7 @@ async fn forwards_only_signed_service_identity_never_caller_bearer() {
         .await
         .unwrap();
     let headers = captured.lock().unwrap().take().unwrap();
-    assert_eq!(headers["x-fideslayer-context-version"], "v1");
+    assert_eq!(headers["x-fideslayer-context-version"], "v2");
     assert_eq!(headers["x-fideslayer-context-sub"], "user_123");
     assert_eq!(
         headers["x-fideslayer-context-workspace-id"],
