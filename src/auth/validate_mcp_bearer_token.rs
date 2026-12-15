@@ -5,7 +5,9 @@ use crate::gateway_configuration::GatewayConfiguration;
 
 use super::{
     AuthenticatedMcpPrincipal,
-    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+    authentication_service_verification_response::{
+        AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
+    },
     log_rejected_verification::log_rejected_verification,
 };
 
@@ -19,6 +21,16 @@ pub struct McpBearerTokenValidator {
 }
 
 impl McpBearerTokenValidator {
+    /// The client name is a fixed label: a dynamically registered client picks its own `client_name`.
+    pub(super) fn profile_from_verification_response(
+        response: &AuthenticationServiceVerificationResponse,
+    ) -> VerifiedProfile {
+        VerifiedProfile {
+            name: response.name.clone(),
+            client_name: Some(THIRD_PARTY_MCP_CLIENT_LABEL.to_string()),
+        }
+    }
+
     pub fn from_config(config: &GatewayConfiguration, client: Client) -> Self {
         Self {
             auth_service_url: config.auth_service_url.clone(),
@@ -32,7 +44,7 @@ impl McpBearerTokenValidator {
     pub async fn validate_mcp_bearer_token(
         &self,
         headers: &http::HeaderMap,
-    ) -> Result<AuthenticatedMcpPrincipal, &'static str> {
+    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), &'static str> {
         let authorization = headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
@@ -62,10 +74,12 @@ impl McpBearerTokenValidator {
             .json::<AuthenticationServiceVerificationResponse>()
             .await
             .map_err(|_| "authentication service unavailable")?;
-        Self::authenticated_principal_from_verification_response(
+        let profile = Self::profile_from_verification_response(&verified_principal);
+        let principal = Self::authenticated_principal_from_verification_response(
             verified_principal,
             headers,
             &self.required_scope,
-        )
+        )?;
+        Ok((principal, profile))
     }
 }

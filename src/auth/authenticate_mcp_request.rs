@@ -22,8 +22,9 @@ pub async fn authenticate_mcp_request(
         .validate_mcp_bearer_token(request.headers())
         .await
     {
-        Ok(principal) => {
+        Ok((principal, profile)) => {
             request.extensions_mut().insert(principal);
+            request.extensions_mut().insert(profile);
             next.run(request).await
         }
         Err(message) => {
