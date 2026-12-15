@@ -132,4 +132,29 @@ mod tests {
     fn rejects_an_origin_configuration_with_a_fragment() {
         assert!(origin("MCP_ALLOWED_ORIGINS", "https://app.fideslayer.com#x", false).is_err());
     }
+
+    #[test]
+    fn rejects_values_without_a_tuple_origin() {
+        for value in [
+            "app.fideslayer.com",
+            "localhost:3000",
+            "chrome-extension://abcdef",
+            "https://app.fideslayer.com?",
+            "https://app.fideslayer.com#",
+            "https://u@app.fideslayer.com",
+        ] {
+            assert!(
+                origin("MCP_ALLOWED_ORIGINS", value, false).is_err(),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn keeps_a_non_default_port_and_accepts_a_trailing_slash() {
+        assert_eq!(
+            origin("MCP_ALLOWED_ORIGINS", "http://localhost:3000/", false).unwrap(),
+            "http://localhost:3000"
+        );
+    }
 }
