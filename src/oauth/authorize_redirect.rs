@@ -6,8 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use reqwest::Url;
-use serde::Deserialize;
 
+use super::authorize_query::AuthorizeQuery;
 use super::{
     approval_token::{ApprovalRequest, approval_key, now_secs, random_string, seal},
     binding_cookie::{APPROVAL_TTL_SECS, binding_cookie},
@@ -20,16 +20,6 @@ use super::{
 };
 use crate::mcp::AppState;
 
-#[derive(Deserialize)]
-pub struct AuthorizeQuery {
-    client_id: Option<String>,
-    redirect_uri: Option<String>,
-    response_type: Option<String>,
-    state: Option<String>,
-    code_challenge: Option<String>,
-    code_challenge_method: Option<String>,
-}
-
 /// Validates the client request, then sends the person to the approval page. Auth0 is not contacted yet.
 pub async fn authorize(
     State(state): State<Arc<AppState>>,
@@ -41,7 +31,7 @@ pub async fn authorize(
     ) else {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
     };
-    let Some(redirect) = query
+    let Some(client_redirect_uri) = query
         .redirect_uri
         .filter(|uri| is_loopback_redirect_uri(uri))
     else {
@@ -51,21 +41,22 @@ pub async fn authorize(
     if query.client_id.as_deref() != Some(client_id) {
         return invalid_request_page();
     }
+    let client_state = query.state.as_deref();
     if query.response_type.as_deref() != Some("code") {
         return error_redirect(
-            &redirect,
-            query.state.as_deref(),
+            &client_redirect_uri,
+            client_state,
             "unsupported_response_type",
         );
     }
     if query.code_challenge_method.as_deref() != Some("S256") {
-        return error_redirect(&redirect, query.state.as_deref(), "invalid_request");
+        return error_redirect(&client_redirect_uri, client_state, "invalid_request");
     }
     let Some(code_challenge) = query.code_challenge.filter(|value| !value.is_empty()) else {
-        return error_redirect(&redirect, query.state.as_deref(), "invalid_request");
+        return error_redirect(&client_redirect_uri, client_state, "invalid_request");
     };
     let request = ApprovalRequest {
-        client_redirect_uri: redirect,
+        client_redirect_uri,
         client_state: query.state,
         code_challenge,
         binding: random_string(32),

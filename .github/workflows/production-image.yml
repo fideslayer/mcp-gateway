@@ -11,7 +11,7 @@ name: Production image
 # INFRA_DISPATCH_TOKEN the deploy step is skipped; the `main` tag is still set.
 
 # GitHub Actions only copies images here; it does not run tests or lints.
-# Those run locally in the pre-push hook before code reaches GitHub.
+# There is no automatic test gate; run the checks by hand (see README).
 
 on:
   push:
@@ -72,7 +72,7 @@ jobs:
             if [ -n "$run_id" ]; then commit="$c"; break; fi
           done
           if [ -z "$run_id" ]; then
-            echo "::error::No develop commit with tree $tree has a successful staging-image run"
+            echo "::error::No develop commit with tree $tree has a successful staging-image run. Only the last 100 develop commits are searched, and staging-digest artifacts expire after 90 days."
             exit 1
           fi
           gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name staging-digest --dir "$RUNNER_TEMP/staging"

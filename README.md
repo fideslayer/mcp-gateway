@@ -55,6 +55,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |
 | `POSTHOG_HOST` | `https://eu.i.posthog.com` | PostHog capture host used when `POSTHOG_PROJECT_TOKEN` is set |
 | `MCP_OAUTH_CLIENT_ID` | — | Shared public Auth0 client ID returned to every MCP client by `/register`; blank or unset answers 503 on `/register`, `/oauth/authorize` and `/oauth/token` |
+| `MCP_APPROVAL_PAGE_URL` | — | Web page where the signed-in person approves agent access; `/oauth/authorize` sends the browser there first. HTTPS, or `http` on loopback only. Blank or unset answers 503 on `/oauth/authorize` |
 
 The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback` and `/oauth/token`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI.
 
@@ -156,15 +157,17 @@ depends on `rmcp` 1.x while this gateway uses `rmcp` 3.1.1.
 
 ## Development hooks
 
-Install the tracked pre-push hook once per checkout:
+Install the tracked git hooks (pre-commit, post-merge and others) once per checkout:
 
 ```sh
-cargo install linecheck --version 1.2.0 --locked
 ./scripts/install-hooks.sh
 ```
 
-The hook runs `linecheck --config linecheck.yml` and rejects any checked-in Rust file over 100 lines. GitHub Actions only builds
-images and runs no tests, so the hook is the only gate.
+There is no pre-push hook and no automatic test gate: GitHub Actions only builds
+images. Run the checks by hand when needed (`scripts/linecheck.sh` needs
+`cargo install linecheck --version 1.2.0 --locked`): `cargo fmt --all -- --check`,
+`cargo nextest run --locked`, `cargo clippy --locked --all-targets --all-features -- -D warnings`,
+`scripts/linecheck.sh`, `scripts/validate-registry-submodule.sh`, `scripts/check-signed-rest.sh`.
 
 Because contract submodules can be private, the image build needs read access to
 every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions

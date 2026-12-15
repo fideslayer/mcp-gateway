@@ -5,7 +5,7 @@ use crate::mcp::{
     list_available_mcp_tools::list_available_mcp_tools,
 };
 
-pub(super) fn build_result(catalog: &AvailableMcpToolCatalog, can_write: bool) -> ListToolsResult {
+pub(crate) fn build_result(catalog: &AvailableMcpToolCatalog, can_write: bool) -> ListToolsResult {
     let mut tools = list_available_mcp_tools(catalog, can_write);
     tools.push(list_workspaces_tool::tool());
 
