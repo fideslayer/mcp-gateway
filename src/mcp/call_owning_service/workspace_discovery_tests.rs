@@ -14,7 +14,7 @@ use crate::{
         AppState, McpGateway,
         available_mcp_tool_catalog::{
             AvailableMcpToolCatalog,
-            available_mcp_tool_catalog_test_support::unscoped_read_only_available_mcp_tool,
+            caller_bearer::unscoped_read_only_fixture::unscoped_read_only_available_mcp_tool,
         },
     },
 };
