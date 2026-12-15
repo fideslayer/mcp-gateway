@@ -1,5 +1,7 @@
-use super::verified_bearer_headers::verified_bearer_headers;
+use super::verified_bearer_headers::{discovery_bearer_headers, verified_bearer_headers};
+use crate::mcp::available_mcp_tool_catalog::AvailableMcpToolCatalog;
 use http::{Request, header::AUTHORIZATION};
+use std::collections::BTreeMap;
 
 #[test]
 fn fails_closed_without_a_bearer() {
@@ -18,4 +20,42 @@ fn marks_bearer_sensitive_and_excludes_other_headers() {
     assert_eq!(headers.len(), 1);
     assert!(headers[AUTHORIZATION].is_sensitive());
     assert!(!format!("{headers:?}").contains("test-secret"));
+}
+
+#[test]
+fn registry_workspace_proxy_routes_forward_the_caller_bearer() {
+    let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
+        "registry".to_string(),
+        "http://registry.test".to_string(),
+    )]))
+    .unwrap();
+    let request = Request::builder()
+        .header(AUTHORIZATION, "Bearer test-secret")
+        .body(())
+        .unwrap();
+    let parts = request.into_parts().0;
+    let membership_tool = catalog
+        .find_available_tool(true, "registry__list_workspace_memberships")
+        .unwrap();
+    let headers = discovery_bearer_headers(membership_tool, &parts).unwrap();
+    assert!(headers.contains_key(AUTHORIZATION));
+}
+
+#[test]
+fn registry_workspace_scoped_routes_not_proxied_never_forward_the_caller_bearer() {
+    let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
+        "registry".to_string(),
+        "http://registry.test".to_string(),
+    )]))
+    .unwrap();
+    let request = Request::builder()
+        .header(AUTHORIZATION, "Bearer test-secret")
+        .body(())
+        .unwrap();
+    let parts = request.into_parts().0;
+    let systems_tool = catalog
+        .find_available_tool(true, "registry__list_systems")
+        .unwrap();
+    let headers = discovery_bearer_headers(systems_tool, &parts).unwrap();
+    assert!(headers.is_empty());
 }
