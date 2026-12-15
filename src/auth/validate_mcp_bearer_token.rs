@@ -1,4 +1,3 @@
-use super::authentication_service_verification_response::VerifiedProfile;
 use http::HeaderMap;
 use reqwest::Client;
 
@@ -6,7 +5,9 @@ use crate::gateway_configuration::GatewayConfiguration;
 
 use super::{
     AuthenticatedMcpPrincipal,
-    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+    authentication_service_verification_response::{
+        AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
+    },
     log_rejected_verification::log_rejected_verification,
 };
 
@@ -20,6 +21,16 @@ pub struct McpBearerTokenValidator {
 }
 
 impl McpBearerTokenValidator {
+    /// The client name is a fixed label: a dynamically registered client picks its own `client_name`.
+    pub(super) fn profile_from_verification_response(
+        response: &AuthenticationServiceVerificationResponse,
+    ) -> VerifiedProfile {
+        VerifiedProfile {
+            name: response.name.clone(),
+            client_name: Some(THIRD_PARTY_MCP_CLIENT_LABEL.to_string()),
+        }
+    }
+
     pub fn from_config(config: &GatewayConfiguration, client: Client) -> Self {
         Self {
             auth_service_url: config.auth_service_url.clone(),
@@ -63,10 +74,7 @@ impl McpBearerTokenValidator {
             .json::<AuthenticationServiceVerificationResponse>()
             .await
             .map_err(|_| "authentication service unavailable")?;
-        let profile = VerifiedProfile {
-            name: verified_principal.name.clone(),
-            client_name: verified_principal.client_name.clone(),
-        };
+        let profile = Self::profile_from_verification_response(&verified_principal);
         let principal = Self::authenticated_principal_from_verification_response(
             verified_principal,
             headers,
