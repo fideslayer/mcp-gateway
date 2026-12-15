@@ -8,8 +8,9 @@ use http::{Method, header::CONTENT_TYPE};
 use tower_http::cors::{Any, CorsLayer};
 
 use super::{
-    authorization_server_metadata::authorization_server_metadata, authorize_redirect::authorize,
-    callback_redirect::callback, register_client::register_client, token_proxy::token,
+    approve_redirect::approve, authorization_server_metadata::authorization_server_metadata,
+    authorize_redirect::authorize, callback_redirect::callback, register_client::register_client,
+    token_proxy::token,
 };
 use crate::mcp::AppState;
 
@@ -30,6 +31,7 @@ pub fn oauth_routes() -> Router<Arc<AppState>> {
         .layer(cors);
     let navigation_routes = Router::new()
         .route("/oauth/authorize", get(authorize))
-        .route("/oauth/callback", get(callback));
+        .route("/oauth/callback", get(callback))
+        .route("/oauth/approve", get(approve));
     browser_routes.merge(navigation_routes)
 }

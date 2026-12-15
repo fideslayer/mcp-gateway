@@ -2,7 +2,12 @@
 
 use std::time::Duration;
 
-use axum::{Router, extract::Request, middleware::Next, response::Response};
+use axum::{
+    Router,
+    extract::{MatchedPath, Request},
+    middleware::Next,
+    response::Response,
+};
 use http::Extensions;
 use opentelemetry::global;
 use opentelemetry_http::HeaderExtractor;
@@ -30,19 +35,27 @@ pub(crate) fn trace_gateway_requests(app: Router) -> Router {
 pub(crate) fn mark_request_span_failed(extensions: &Extensions) {
     if let Some(GatewayRequestSpan(span)) = extensions.get::<GatewayRequestSpan>() {
         span.record("otel.status_code", "ERROR");
+        span.record("otel.status_description", "Owning service request failed");
     }
 }
 
 /// Builds an inbound server span whose parent is the W3C context sent by the caller.
 fn create_gateway_request_trace_span<B>(request: &http::Request<B>) -> Span {
+    // Route template, not the concrete path: keeps the attribute low-cardinality.
+    let route = request
+        .extensions()
+        .get::<MatchedPath>()
+        .map(MatchedPath::as_str);
     let span = info_span!(
         "request",
         method = %request.method(),
         // Path only: OAuth callbacks carry the authorization code in the query.
         uri = %request.uri().path(),
+        http.route = route,
         version = ?request.version(),
         http.response.status_code = Empty,
         otel.status_code = Empty,
+        otel.status_description = Empty,
     );
     global::get_text_map_propagator(|propagator| {
         if span
@@ -60,6 +73,10 @@ fn record_response_status<B>(response: &http::Response<B>, _latency: Duration, s
     span.record("http.response.status_code", i64::from(status.as_u16()));
     if status.is_server_error() {
         span.record("otel.status_code", "ERROR");
+        span.record(
+            "otel.status_description",
+            status.canonical_reason().unwrap_or("Server error"),
+        );
     }
 }
 

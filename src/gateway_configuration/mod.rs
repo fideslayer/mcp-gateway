@@ -5,6 +5,7 @@ use thiserror::Error;
 pub use posthog_configuration::PostHogConfiguration;
 
 mod allowed_origins;
+mod approval_page_url;
 mod load_gateway_configuration_from_environment;
 mod oauth_client_id;
 mod posthog_configuration;
@@ -30,6 +31,8 @@ pub struct GatewayConfiguration {
     pub service_base_urls: BTreeMap<String, String>,
     pub posthog: Option<PostHogConfiguration>,
     pub oauth_client_id: Option<String>,
+    /// Browser page where the person approves agent access (MCP_APPROVAL_PAGE_URL).
+    pub approval_page_url: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -40,6 +43,8 @@ pub enum GatewayConfigurationError {
 
 #[cfg(test)]
 mod allowed_origins_configuration_tests;
+#[cfg(test)]
+mod approval_page_url_tests;
 #[cfg(test)]
 mod gateway_configuration_tests;
 #[cfg(test)]

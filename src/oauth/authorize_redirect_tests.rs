@@ -1,12 +1,13 @@
-use std::collections::HashMap;
+use axum::http::{HeaderMap, StatusCode, header::SET_COOKIE};
 
-use axum::http::StatusCode;
-
-use super::oauth_request_test_support::{CLIENT_ID, authorize_uri, get, location, location_query};
+use super::approval_token::open;
+use super::oauth_request_test_support::{
+    CLIENT_ID, CLIENT_REDIRECT, authorize_uri, get, location, location_query,
+};
 use super::oauth_test_state::oauth_test_state;
 
 #[tokio::test]
-async fn redirects_to_auth0_with_the_gateway_callback_and_client_challenge() {
+async fn redirects_to_the_approval_page_with_a_sealed_request() {
     let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
     let response = get(&state, &authorize_uri(&[])).await;
 
@@ -15,45 +16,41 @@ async fn redirects_to_auth0_with_the_gateway_callback_and_client_challenge() {
     assert!(
         target
             .as_str()
-            .starts_with("https://issuer.example/authorize?")
+            .starts_with("https://approval.example/oauth/mcp/authorize?")
     );
-    let query: HashMap<_, _> = target.query_pairs().into_owned().collect();
-    assert_eq!(query["client_id"], CLIENT_ID);
-    assert_eq!(query["redirect_uri"], "https://mcp.example/oauth/callback");
-    assert_eq!(query["code_challenge"], "client-challenge");
-    assert_eq!(query["code_challenge_method"], "S256");
-    assert_eq!(query["audience"], "https://mcp.example");
-    assert_eq!(query["response_type"], "code");
-    assert_eq!(
-        query["scope"],
-        "openid profile email offline_access fideslayer:read fideslayer:write"
-    );
-    assert_ne!(query["state"], "client-state");
-    assert_eq!(query["state"].len(), 43);
+    let query = location_query(&response);
+    assert_eq!(query["redirect_uri"], CLIENT_REDIRECT);
+    assert!(!target.as_str().contains("issuer.example"));
 }
 
 #[tokio::test]
-async fn stores_the_client_state_and_redirect_under_the_gateway_state() {
+async fn seals_the_client_challenge_and_sets_a_binding_cookie_the_token_matches() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    let response = get(&state, &authorize_uri(&[("state", "client-state")])).await;
+
+    let token = location_query(&response)["approval"].clone();
+    let sealed = open("test-secret", &token, 0).unwrap();
+    assert_eq!(sealed.code_challenge, "client-challenge");
+    assert_eq!(sealed.client_redirect_uri, CLIENT_REDIRECT);
+    assert_eq!(sealed.client_state.as_deref(), Some("client-state"));
+    let cookie = set_cookie(response.headers());
+    assert!(cookie.starts_with(&format!("mcp_approval_binding={}; ", sealed.binding)));
+    assert!(
+        cookie.contains("HttpOnly")
+            && cookie.contains("SameSite=Lax")
+            && cookie.contains("Path=/oauth")
+    );
+}
+
+#[tokio::test]
+async fn does_not_store_anything_before_approval() {
     let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
     let response = get(&state, &authorize_uri(&[])).await;
 
-    let gateway_state = location_query(&response)["state"].clone();
-    let pending = state.oauth_pending.take(&gateway_state).unwrap();
-    assert_eq!(
-        pending.client_redirect_uri,
-        super::oauth_request_test_support::CLIENT_REDIRECT
-    );
-    assert_eq!(pending.client_state.as_deref(), Some("client-state"));
+    assert!(!location_query(&response).contains_key("state"));
+    assert!(state.oauth_pending.take("anything").is_none());
 }
 
-#[tokio::test]
-async fn passes_a_client_scope_through() {
-    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
-    let response = get(
-        &state,
-        &authorize_uri(&[("scope", "openid fideslayer:read")]),
-    )
-    .await;
-
-    assert_eq!(location_query(&response)["scope"], "openid fideslayer:read");
+fn set_cookie(headers: &HeaderMap) -> String {
+    headers[SET_COOKIE].to_str().unwrap().to_owned()
 }

@@ -46,7 +46,7 @@ impl McpGateway {
             selected_workspace.as_deref(),
             &parts.extensions,
         )
-        .map_err(|error| signed_service_identity_headers_could_not_be_created(&error))?;
+        .map_err(|error| signed_service_identity_headers_could_not_be_created(&error, parts))?;
         if let Some(result) = missing_required_scope(principal, &self.state.config.required_scope) {
             return Ok(result);
         }
@@ -58,7 +58,7 @@ impl McpGateway {
         if let Err(result) = authorize_tool_mutation(
             tool,
             selected_workspace.as_deref(),
-            &parts.headers,
+            parts,
             &self.state.client,
             &self.state.config,
         )
