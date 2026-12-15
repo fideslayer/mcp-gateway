@@ -7,6 +7,10 @@ license = "Apache-2.0"
 repository = "https://github.com/fideslayer/mcp-gateway"
 readme = "README.md"
 
+[lints.clippy]
+needless_pass_by_value = "deny"
+use_self = "deny"
+
 [dependencies]
 axum = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
@@ -31,6 +35,7 @@ opentelemetry_sdk = { version = "0.32", features = ["rt-tokio", "logs"] }
 opentelemetry-appender-tracing = "0.32"
 tracing-opentelemetry = "0.33"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+url = "2"
 
 [build-dependencies]
 serde = { version = "1", features = ["derive"] }

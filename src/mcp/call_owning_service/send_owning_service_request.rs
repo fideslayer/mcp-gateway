@@ -10,7 +10,7 @@ use super::{
     authorize_tool_mutation::authorize_tool_mutation,
     build_owning_service_request::{endpoint, query},
     create_discovery_catalog_result::create_discovery_catalog_result,
-    create_service_identity_assertion::ServiceIdentityAssertion,
+    create_signed_service_identity_headers::signed_context_headers,
     map_owning_service_failure_to_mcp_error::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
@@ -40,17 +40,12 @@ impl McpGateway {
         if let Some(workspace_id) = selected_workspace.as_deref() {
             pin_selected_workspace(tool, &mut arguments, workspace_id)?;
         }
-        let service_identity_headers = if let Some(workspace_id) = selected_workspace.as_deref() {
-            ServiceIdentityAssertion::new(
-                &self.state.config.downstream_context_secret,
-                &principal.subject,
-                workspace_id,
-            )
-            .and_then(|assertion| assertion.signed_headers())
-            .map_err(signed_service_identity_headers_could_not_be_created)?
-        } else {
-            HeaderMap::new()
-        };
+        let service_identity_headers = signed_context_headers(
+            &self.state.config.downstream_context_secret,
+            &principal.subject,
+            selected_workspace.as_deref(),
+        )
+        .map_err(|error| signed_service_identity_headers_could_not_be_created(&error, parts))?;
         if let Some(result) = missing_required_scope(principal, &self.state.config.required_scope) {
             return Ok(result);
         }
@@ -62,7 +57,7 @@ impl McpGateway {
         if let Err(result) = authorize_tool_mutation(
             tool,
             selected_workspace.as_deref(),
-            &parts.headers,
+            parts,
             &self.state.client,
             &self.state.config,
         )
@@ -87,7 +82,7 @@ impl McpGateway {
         }
         .send()
         .await
-        .map_err(|error| owning_service_could_not_be_reached(tool, error, parts))?;
+        .map_err(|error| owning_service_could_not_be_reached(tool, &error, parts))?;
         let status = response.status();
         let response_headers = response.headers().clone();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);
@@ -95,6 +90,6 @@ impl McpGateway {
             return Ok(owning_service_rejected_request(tool, status, &body, parts));
         }
         let body = create_discovery_catalog_result(&tool.name, &response_headers, body);
-        Ok(create_successful_mcp_tool_call_result(body))
+        Ok(create_successful_mcp_tool_call_result(&body))
     }
 }

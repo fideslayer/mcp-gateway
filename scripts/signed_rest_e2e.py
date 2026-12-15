@@ -1,7 +1,6 @@
-"""Mandatory real Gateway -> Registry -> Auth Service regression gate.
+"""Real Gateway -> Registry -> Auth Service regression gate.
 
-Pre-push invokes check-signed-rest.sh; CI can run that same command after checking
-out the repositories. No live credentials or application data are read/mutated.
+Run check-signed-rest.sh by hand; it runs this gate after checking out the repositories. No live credentials or application data are read/mutated.
 
 Prerequisites:
   Rust/Cargo plus repository-native nextest and linecheck; Docker; Python 3.11+.
@@ -237,12 +236,15 @@ def main():
                 else: raise RuntimeError('health timeout: ' + url)
             try:
                 asyncio.run(exercise(au, ru, gu, token, args.expect_red))
+                observer.verify()
             except Exception:
                 # Print the Registry log before the temp dir is removed.
-                log_lines = (Path(temp) / (Path(args.registry_bin).name + '.log')).read_text(errors='replace').splitlines()
-                print('\n'.join(log_lines[-40:]), file=sys.stderr)
+                try:
+                    log_lines = (Path(temp) / (Path(args.registry_bin).name + '.log')).read_text(errors='replace').splitlines()
+                    print('\n'.join(log_lines[-40:]), file=sys.stderr)
+                except OSError as error:
+                    print(f'Registry log unreadable: {error}', file=sys.stderr)
                 raise
-            observer.verify()
         finally:
             if observer is not None: observer.close()
             for process in reversed(processes):

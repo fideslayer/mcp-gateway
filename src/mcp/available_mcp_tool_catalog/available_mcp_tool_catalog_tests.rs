@@ -41,9 +41,9 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
         "registry__create_report_version".to_string(),
         "registry__create_run".to_string(),
         "registry__create_run_for_flow".to_string(),
+        "registry__delete_flow".to_string(),
         "registry__delete_report".to_string(),
         "registry__delete_run".to_string(),
-        "registry__delete_flow".to_string(),
         "registry__execute_run".to_string(),
         "registry__review_run".to_string(),
         "registry__create_run_suite".to_string(),
@@ -57,6 +57,7 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
     ]);
 
     assert!(expected_read_only.is_subset(&read_only_names));
+    assert!(!read_only_names.contains("registry__submit_run_result"));
     assert_eq!(
         expected_read_only
             .union(&expected_mutations)

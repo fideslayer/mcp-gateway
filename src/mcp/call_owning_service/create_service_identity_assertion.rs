@@ -3,7 +3,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rand::{Rng, distr::Alphanumeric};
 use thiserror::Error;
 
-pub(super) const VERSION: &str = "v1";
+/// Context version the Registry verifies with channel, credential type and client facts.
+pub(super) const VERSION: &str = "v2";
+/// Every owning-service call comes from an MCP client over OAuth, so the channel and credential are fixed.
+pub(super) const CHANNEL: &str = "mcp";
+pub(super) const CREDENTIAL_TYPE: &str = "mcp_oauth";
+/// The gateway does not know the OAuth client id, so the client fact is the Registry's "no client" value.
+pub(super) const NO_CLIENT: &str = "-";
 
 pub(crate) struct ServiceIdentityAssertion {
     pub(super) secret: String,

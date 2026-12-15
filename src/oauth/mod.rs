@@ -1,7 +1,13 @@
+mod approval_token;
+mod approve_redirect;
 mod authorization_server_metadata;
+mod authorize_query;
 mod authorize_redirect;
+mod binding_cookie;
+mod browser_error_page;
 mod callback_redirect;
 mod encode_form;
+mod error_redirect;
 mod found_redirect;
 mod gateway_callback_uri;
 mod gateway_origin;
@@ -14,6 +20,12 @@ mod token_form_fields;
 mod token_proxy;
 
 #[cfg(test)]
+mod approve_redirect_tests;
+#[cfg(test)]
+mod approve_rejection_tests;
+#[cfg(test)]
+mod approve_test_support;
+#[cfg(test)]
 mod authorization_server_metadata_tests;
 #[cfg(test)]
 mod authorize_redirect_tests;
@@ -21,6 +33,8 @@ mod authorize_redirect_tests;
 mod authorize_reject_tests;
 #[cfg(test)]
 mod authorize_validation_tests;
+#[cfg(test)]
+mod browser_error_page_tests;
 #[cfg(test)]
 mod callback_expiry_tests;
 #[cfg(test)]
