@@ -5,7 +5,7 @@ use rmcp::model::Tool;
 
 use super::{
     GeneratedMcpToolCatalogLoadError, add_workspace_selection::with_workspace_selection,
-    caller_bearer_policy::caller_bearer_policy,
+    caller_bearer::caller_bearer_policy,
     generated_mcp_tool_catalog_schema::GeneratedMcpToolCatalog,
 };
 

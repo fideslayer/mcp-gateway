@@ -4,7 +4,7 @@ use reqwest::Method;
 use rmcp::model::Tool;
 use serde_json::Map;
 
-use super::AvailableMcpTool;
+use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 
 pub(crate) fn unscoped_read_only_available_mcp_tool(base_url: String) -> AvailableMcpTool {
     AvailableMcpTool {

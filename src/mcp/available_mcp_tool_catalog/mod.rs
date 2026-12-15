@@ -1,5 +1,5 @@
 mod add_workspace_selection;
-mod caller_bearer_policy;
+pub(crate) mod caller_bearer;
 mod generated_mcp_tool_catalog_load_error;
 mod generated_mcp_tool_catalog_schema;
 mod load_available_mcp_tools_from_generated_catalog;
@@ -28,8 +28,5 @@ mod list_runs_query_schema_tests;
 mod not_applicable_tool_tests;
 #[cfg(test)]
 mod requires_workspace_selection_tests;
-#[cfg(test)]
-#[path = "unscoped_read_only_fixture_tests.rs"]
-pub(crate) mod unscoped_read_only_fixture;
 #[cfg(test)]
 mod workspace_transfer_tests;

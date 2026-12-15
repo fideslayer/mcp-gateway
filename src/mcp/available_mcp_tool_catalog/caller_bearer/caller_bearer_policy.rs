@@ -1,10 +1,10 @@
 use reqwest::Method;
 
-use super::requires_workspace_selection::requires_workspace_selection;
+use crate::mcp::available_mcp_tool_catalog::requires_workspace_selection::requires_workspace_selection;
 
 /// Returns (requires workspace selection, proxies caller bearer to Auth Service).
 /// Only these Registry routes call `proxy_workspace_request` for workspace data.
-pub(super) fn caller_bearer_policy(service_id: &str, method: &Method, path: &str) -> (bool, bool) {
+pub(crate) fn caller_bearer_policy(service_id: &str, method: &Method, path: &str) -> (bool, bool) {
     let proxied = service_id == "registry"
         && [
             (Method::GET, "/api/v1/workspaces/{workspace_id}"),
