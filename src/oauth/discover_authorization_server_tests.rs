@@ -1,4 +1,4 @@
-use std::sync::{Arc, atomic::Ordering};
+use std::sync::atomic::Ordering;
 
 use axum::http::StatusCode;
 
@@ -6,7 +6,7 @@ use super::discover_authorization_server::{
     DiscoveredEndpoints, discover, parse_openid_configuration,
 };
 use super::fake_idp_test_support::{fake_idp, openid_configuration};
-use super::oauth_test_state::oauth_test_state;
+use super::oauth_test_state::{oauth_test_state, use_issuer};
 
 #[test]
 fn parses_both_endpoints_from_the_discovery_document() {
@@ -36,7 +36,7 @@ fn rejects_a_document_missing_an_endpoint_or_with_a_relative_one() {
 async fn a_successful_discovery_is_fetched_once_and_cached() {
     let idp = fake_idp(openid_configuration).await;
     let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
-    Arc::make_mut(&mut state).config.authorization_server = idp.base.clone();
+    use_issuer(&mut state, idp.base.clone());
 
     let first = discover(&state).await.unwrap();
     let second = discover(&state).await.unwrap();
@@ -53,7 +53,7 @@ async fn a_successful_discovery_is_fetched_once_and_cached() {
 async fn a_failed_discovery_is_not_cached() {
     let idp = fake_idp(|_| (StatusCode::INTERNAL_SERVER_ERROR, String::new())).await;
     let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
-    Arc::make_mut(&mut state).config.authorization_server = idp.base.clone();
+    use_issuer(&mut state, idp.base.clone());
 
     assert_eq!(discover(&state).await, None);
     assert_eq!(discover(&state).await, None);

@@ -12,7 +12,10 @@ use axum::{
 };
 use reqwest::Url;
 
-use super::{oauth_request_test_support::send, oauth_test_state::oauth_test_state};
+use super::{
+    oauth_request_test_support::send,
+    oauth_test_state::{oauth_test_state, use_issuer},
+};
 
 /// Fake Auth0 on loopback: records the form it received and answers 400 with a JSON body.
 async fn fake_auth0() -> (String, Arc<Mutex<Option<String>>>) {
@@ -39,7 +42,7 @@ async fn fake_auth0() -> (String, Arc<Mutex<Option<String>>>) {
 async fn forwards_the_rewritten_form_and_returns_auth0_status_and_body() {
     let (auth0, seen) = fake_auth0().await;
     let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
-    Arc::make_mut(&mut state).config.authorization_server = auth0;
+    use_issuer(&mut state, auth0);
 
     let response = send(
         &state,

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use super::approve_test_support::{approve, auth0_query, start};
 use super::fake_idp_test_support::{fake_idp, openid_configuration};
 use super::oauth_request_test_support::{CLIENT_ID, location};
-use super::oauth_test_state::oauth_test_state;
+use super::oauth_test_state::{oauth_test_state, use_issuer};
 
 #[tokio::test]
 async fn sends_the_audience_by_default() {
@@ -46,7 +46,7 @@ async fn omits_the_audience_when_disabled() {
 async fn redirects_to_the_discovered_authorization_endpoint() {
     let idp = fake_idp(openid_configuration).await;
     let mut state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
-    Arc::make_mut(&mut state).config.authorization_server = idp.base.clone();
+    use_issuer(&mut state, idp.base.clone());
     let (token, cookie) = start(&state, &[]).await;
 
     let response = approve(
@@ -66,6 +66,7 @@ async fn redirects_to_the_discovered_authorization_endpoint() {
 #[tokio::test]
 async fn an_override_redirects_without_contacting_the_issuer() {
     let mut state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    use_issuer(&mut state, "https://unreachable.invalid/");
     let overridden = Arc::make_mut(&mut state);
     overridden.config.oauth_authorize_url = Some("https://override.example/authorize".into());
     overridden.config.oauth_token_url = Some("https://override.example/token".into());

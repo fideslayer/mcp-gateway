@@ -2,9 +2,8 @@ use std::net::SocketAddr;
 
 use super::{
     GatewayConfiguration, GatewayConfigurationError, PostHogConfiguration, allowed_origins,
-    approval_page_url, oauth_client_id, oauth_endpoint_override,
-    read_gateway_configuration_environment, read_service_base_urls_from_environment,
-    validate_gateway_configuration_security_policy,
+    approval_page_url, oauth_client_id, oauth_settings, read_gateway_configuration_environment,
+    read_service_base_urls_from_environment, validate_gateway_configuration_security_policy,
 };
 
 impl GatewayConfiguration {

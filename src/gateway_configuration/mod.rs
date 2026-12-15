@@ -54,6 +54,8 @@ mod allowed_origins_configuration_tests;
 #[cfg(test)]
 mod approval_page_url_tests;
 #[cfg(test)]
+mod auth_service_policy_configuration_tests;
+#[cfg(test)]
 mod gateway_configuration_tests;
 #[cfg(test)]
 mod oauth_client_id_tests;

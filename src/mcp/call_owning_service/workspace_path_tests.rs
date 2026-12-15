@@ -32,7 +32,7 @@ async fn capture_path(
     axum::Json(json!({ "version": 2, "systems": [] }))
 }
 
-fn gateway() -> McpGateway {
+pub(super) fn gateway() -> McpGateway {
     McpGateway::new(Arc::new(AppState {
         oauth_pending: Default::default(),
         oauth_discovery: Default::default(),
@@ -41,7 +41,7 @@ fn gateway() -> McpGateway {
         catalog: AvailableMcpToolCatalog::default(),
     }))
 }
-fn parts() -> http::request::Parts {
+pub(super) fn parts() -> http::request::Parts {
     let mut request = Request::new(());
     request
         .headers_mut()
@@ -84,18 +84,4 @@ async fn selects_and_signs_the_workspace_named_in_the_path_group() {
         "workspace_456"
     );
     assert!(!headers.contains_key("authorization"));
-}
-
-#[tokio::test]
-async fn rejects_a_path_workspace_that_disagrees_with_the_selected_workspace() {
-    let error = gateway()
-        .call_owning_service(
-            &workspace_path_tool("http://127.0.0.1:9".into()),
-            json!({ "workspace_id": "workspace_456", "path": { "workspace_id": "other" } }),
-            &parts(),
-        )
-        .await
-        .unwrap_err();
-
-    assert_eq!(error.message, "workspace selection conflict");
 }
