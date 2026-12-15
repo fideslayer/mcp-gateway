@@ -6,6 +6,7 @@ use rmcp::model::Tool;
 use super::{
     GeneratedMcpToolCatalogLoadError, add_workspace_selection::with_workspace_selection,
     generated_mcp_tool_catalog_schema::GeneratedMcpToolCatalog,
+    requires_workspace_selection::requires_workspace_selection,
 };
 
 #[derive(Clone, Debug)]
@@ -44,8 +45,11 @@ impl AvailableMcpToolCatalog {
             let method = Method::from_bytes(generated_tool.method.as_bytes()).map_err(|_| {
                 GeneratedMcpToolCatalogLoadError::InvalidHttpMethod(generated_tool.method.clone())
             })?;
-            let requires_workspace_selection =
-                !(method == Method::GET && generated_tool.path == "/api/v1/workspaces");
+            let requires_workspace_selection = requires_workspace_selection(
+                &generated_tool.service_id,
+                &method,
+                &generated_tool.path,
+            );
             let tool = Tool::new(
                 generated_tool.name.clone(),
                 generated_tool.description,
