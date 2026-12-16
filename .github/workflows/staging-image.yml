@@ -107,3 +107,17 @@ jobs:
           package-name: ${{ env.IMAGE }}
           package-type: container
           min-versions-to-keep: 90
+
+      # Infrastructure applies staging only when this event arrives. GITHUB_TOKEN
+      # cannot start a workflow in another repository, so the production deploy
+      # token sends it. Without the secret this step skips; staging then needs a
+      # manual dispatch.
+      - name: Tell infrastructure the staging image is pushed
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::INFRA_DISPATCH_TOKEN is not set. Skipping the staging apply dispatch."
+            exit 0
+          fi
+          gh api --method POST repos/fideslayer/infrastructure/dispatches -f event_type=staging-image-pushed
