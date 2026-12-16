@@ -1,4 +1,4 @@
-use axum::http::{StatusCode, header::LOCATION};
+use axum::http::StatusCode;
 use std::{collections::HashMap, sync::Arc};
 
 use axum::{
@@ -47,6 +47,10 @@ async fn an_approval_is_single_use() {
     let second = approve(&state, &query, Some(&cookie)).await;
 
     assert_eq!(first.status(), StatusCode::FOUND);
-    assert_eq!(second.status(), StatusCode::BAD_REQUEST);
-    assert!(second.headers().get(LOCATION).is_none());
+    assert_eq!(second.status(), StatusCode::FOUND);
+    assert!(
+        location(second.headers())
+            .query_pairs()
+            .any(|(key, value)| key == "error" && value == "request_expired")
+    );
 }
