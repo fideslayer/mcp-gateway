@@ -9,19 +9,19 @@ pub(crate) mod tool_contract;
 
 #[cfg(test)]
 mod authorize_mutation_tests;
+mod json_rpc_guard;
 mod list_available_mcp_tools;
-mod reject_malformed_json_rpc;
 mod select_available_mcp_tool;
 #[path = "server_handler/server_handler.rs"]
 mod server_handler;
 #[cfg(test)]
-mod streamable_http_compliance_tests;
+mod streamable_http_compliance;
 mod transport;
 
 use std::sync::Arc;
 
 use axum::{Router, middleware::from_fn};
-use reject_malformed_json_rpc::reject_malformed_json_rpc;
+use json_rpc_guard::reject_malformed_json_rpc;
 use rmcp::transport::streamable_http_server::{
     StreamableHttpService, session::never::NeverSessionManager,
 };

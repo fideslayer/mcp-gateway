@@ -167,6 +167,15 @@ async fn structurally_invalid_json_rpc_gets_an_invalid_request_error() {
 }
 
 #[tokio::test]
+async fn invalid_request_with_a_non_scalar_id_answers_with_a_null_id() {
+    let response = post_json(json!({ "id": { "nested": true }, "params": {} })).await;
+
+    let message = rpc_message(response).await;
+    assert_eq!(message["error"]["code"], -32600);
+    assert!(message["id"].is_null());
+}
+
+#[tokio::test]
 async fn unknown_method_gets_a_method_not_found_error_with_the_request_id() {
     let response = post_json(json!({
         "jsonrpc": "2.0",

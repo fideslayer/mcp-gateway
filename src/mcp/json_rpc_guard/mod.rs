@@ -8,7 +8,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 
-// Mirrors rmcp's default POST body limit, so this guard never accepts less than rmcp does.
+// Matches rmcp's DEFAULT_MAX_REQUEST_BODY_BYTES (rmcp 3.1.4, streamable_http_server/tower.rs).
 const MAX_REQUEST_BODY_BYTES: usize = 4 * 1024 * 1024;
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -20,18 +20,30 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
     }
     let (parts, body) = request.into_parts();
     let Ok(bytes) = to_bytes(body, MAX_REQUEST_BODY_BYTES).await else {
+        tracing::warn!("rejected mcp request body: too large or unreadable");
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
     let value = match serde_json::from_slice::<Value>(&bytes) {
         Ok(value) => value,
-        Err(_) => return json_rpc_error(PARSE_ERROR, &Value::Null, "Parse error"),
+        Err(_) => {
+            tracing::warn!(code = PARSE_ERROR, "rejected mcp request body: not json");
+            return json_rpc_error(PARSE_ERROR, &Value::Null, "Parse error");
+        }
     };
     if value.is_array() || value.get("jsonrpc") == Some(&json!("2.0")) {
         return next
             .run(Request::from_parts(parts, Body::from(bytes)))
             .await;
     }
-    let id = value.get("id").cloned().unwrap_or(Value::Null);
+    tracing::warn!(
+        code = INVALID_REQUEST,
+        "rejected mcp request: jsonrpc is not 2.0"
+    );
+    // JSON-RPC allows only a string, number or null id; anything else is answered with null.
+    let id = match value.get("id") {
+        Some(id @ (Value::String(_) | Value::Number(_))) => id.clone(),
+        _ => Value::Null,
+    };
     json_rpc_error(
         INVALID_REQUEST,
         &id,
