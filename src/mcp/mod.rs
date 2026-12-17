@@ -35,6 +35,8 @@ pub struct AppState {
     pub client: reqwest::Client,
     pub catalog: available_mcp_tool_catalog::AvailableMcpToolCatalog,
     pub oauth_pending: crate::oauth::PendingAuthorizationStore,
+    /// Successful OpenID discovery result, cached for the process lifetime.
+    pub oauth_discovery: std::sync::OnceLock<crate::oauth::DiscoveredEndpoints>,
 }
 
 /// Serves the MCP Streamable HTTP endpoint at `/mcp`. Used by the binary and by tests.

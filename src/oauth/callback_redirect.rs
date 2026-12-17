@@ -21,7 +21,7 @@ pub struct CallbackQuery {
     error_description: Option<String>,
 }
 
-/// Auth0 lands here. Forwards the code, or the Auth0 error, to the client's loopback URI.
+/// Auth0 lands here. Forwards the code, or the Auth0 error, to the client redirect URI.
 pub async fn callback(
     State(state): State<Arc<AppState>>,
     Query(query): Query<CallbackQuery>,

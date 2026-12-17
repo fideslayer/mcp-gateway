@@ -1,6 +1,6 @@
 use axum::http::StatusCode;
 
-use super::oauth_request_test_support::{get, location_query};
+use super::oauth_request_test_support::{get, location, location_query};
 use super::oauth_test_state::oauth_test_state;
 use super::pending_authorization_store::PendingAuthorization;
 
@@ -25,6 +25,28 @@ async fn forwards_the_code_and_client_state_to_the_loopback_uri() {
     assert_eq!(query["code"], "auth-code");
     assert_eq!(query["state"], "client-state");
     assert!(!query.contains_key("error"));
+}
+
+#[tokio::test]
+async fn forwards_the_code_and_client_state_to_the_claude_callback() {
+    let state = oauth_test_state("https://mcp.example", None);
+    state.oauth_pending.insert(
+        "gw".into(),
+        PendingAuthorization {
+            client_redirect_uri: "https://claude.ai/api/mcp/auth_callback".into(),
+            client_state: Some("client-state".into()),
+        },
+    );
+
+    let response = get(&state, "/oauth/callback?code=auth-code&state=gw").await;
+
+    assert_eq!(response.status(), StatusCode::FOUND);
+    let target = location(response.headers());
+    assert_eq!(target.origin().ascii_serialization(), "https://claude.ai");
+    assert_eq!(target.path(), "/api/mcp/auth_callback");
+    let query = location_query(&response);
+    assert_eq!(query["code"], "auth-code");
+    assert_eq!(query["state"], "client-state");
 }
 
 #[tokio::test]

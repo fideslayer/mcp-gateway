@@ -7,9 +7,11 @@ pub use posthog_configuration::PostHogConfiguration;
 mod allowed_origins;
 mod approval_page_url;
 mod load_gateway_configuration_from_environment;
+mod oauth;
 mod oauth_client_id;
 mod posthog_configuration;
 mod read_gateway_configuration_environment;
+mod read_resource_urls_from_environment;
 mod read_service_base_urls_from_environment;
 mod validate_gateway_configuration_security_policy;
 
@@ -31,6 +33,12 @@ pub struct GatewayConfiguration {
     pub service_base_urls: BTreeMap<String, String>,
     pub posthog: Option<PostHogConfiguration>,
     pub oauth_client_id: Option<String>,
+    /// MCP_OAUTH_AUTHORIZE_URL: overrides the discovered authorization endpoint.
+    pub oauth_authorize_url: Option<String>,
+    /// MCP_OAUTH_TOKEN_URL: overrides the discovered token endpoint.
+    pub oauth_token_url: Option<String>,
+    /// MCP_OAUTH_SEND_AUDIENCE: whether /oauth/authorize sends the `audience` parameter.
+    pub oauth_send_audience: bool,
     /// Browser page where the person approves agent access (MCP_APPROVAL_PAGE_URL).
     pub approval_page_url: Option<String>,
 }
@@ -45,6 +53,8 @@ pub enum GatewayConfigurationError {
 mod allowed_origins_configuration_tests;
 #[cfg(test)]
 mod approval_page_url_tests;
+#[cfg(test)]
+mod auth_service_policy_configuration_tests;
 #[cfg(test)]
 mod gateway_configuration_tests;
 #[cfg(test)]
