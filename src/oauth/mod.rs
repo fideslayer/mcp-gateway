@@ -18,6 +18,7 @@ mod pending_authorization_store;
 mod register_client;
 mod token_form_fields;
 mod token_proxy;
+mod token_revoke;
 
 #[cfg(test)]
 mod approve_redirect_tests;
@@ -57,6 +58,8 @@ mod token_auth0_passthrough_tests;
 mod token_form_fields_tests;
 #[cfg(test)]
 mod token_proxy_tests;
+#[cfg(test)]
+mod token_revoke_tests;
 
 pub(crate) use gateway_origin::gateway_origin;
 pub use oauth_routes::oauth_routes;
