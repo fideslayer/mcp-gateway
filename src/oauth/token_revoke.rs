@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Form, State},
-    http::{StatusCode, header::CONTENT_TYPE},
+    http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
 
@@ -42,9 +42,12 @@ pub async fn revoke(
         "{}/oauth/revoke",
         state.config.authorization_server.trim_end_matches('/')
     );
+    let mut trace_headers = HeaderMap::new();
+    crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
     let Ok(response) = state
         .client
         .post(upstream)
+        .headers(trace_headers)
         .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(encode_form(&form))
         .send()
