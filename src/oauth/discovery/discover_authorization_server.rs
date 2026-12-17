@@ -27,16 +27,18 @@ pub(crate) async fn discover(state: &AppState) -> Option<DiscoveredEndpoints> {
 }
 
 /// Discovery for revocation only. After a failure it returns `None` for `FAILURE_RETRY_DELAY`,
-/// so revoke does not wait on a dead issuer on every call. Authorize and token are not affected.
+/// so revoke does not wait on a dead issuer on every call. Concurrent calls share one attempt.
+/// Authorize and token are not affected.
 pub(crate) async fn discover_for_revocation(state: &AppState) -> Option<DiscoveredEndpoints> {
-    if state.oauth_discovery.get().is_none() {
-        let failed_at = *state.oauth_discovery_failed_at.lock().unwrap();
-        if failed_at.is_some_and(|at| at.elapsed() < FAILURE_RETRY_DELAY) {
-            return None;
-        }
+    if let Some(cached) = state.oauth_discovery.get() {
+        return Some(cached.clone());
+    }
+    let mut failed_at = state.oauth_discovery_failed_at.lock().await;
+    if failed_at.is_some_and(|at| at.elapsed() < FAILURE_RETRY_DELAY) {
+        return None;
     }
     let discovered = discover(state).await;
-    *state.oauth_discovery_failed_at.lock().unwrap() = match discovered {
+    *failed_at = match discovered {
         Some(_) => None,
         None => Some(Instant::now()),
     };

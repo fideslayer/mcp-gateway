@@ -46,7 +46,7 @@ async fn a_failed_discovery_is_retried_for_revocation_after_the_retry_delay() {
     assert_eq!(discover_for_revocation(&state).await, None);
     // Age the recorded failure past the 60 second delay instead of sleeping.
     let aged = Instant::now().checked_sub(Duration::from_secs(61)).unwrap();
-    *state.oauth_discovery_failed_at.lock().unwrap() = Some(aged);
+    *state.oauth_discovery_failed_at.lock().await = Some(aged);
     assert_eq!(discover_for_revocation(&state).await, None);
     assert_eq!(idp.discovery_hits.load(Ordering::SeqCst), 2);
 }
