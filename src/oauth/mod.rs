@@ -71,7 +71,11 @@ mod token_form_fields_tests;
 #[cfg(test)]
 mod token_proxy_tests;
 #[cfg(test)]
+mod token_revoke_test_support;
+#[cfg(test)]
 mod token_revoke_tests;
+#[cfg(test)]
+mod token_revoke_upstream_tests;
 
 pub(crate) use discovery::discover_authorization_server::DiscoveredEndpoints;
 pub(crate) use gateway_origin::gateway_origin;
