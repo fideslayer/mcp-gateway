@@ -1,12 +1,13 @@
 use reqwest::Url;
 
-use super::{gateway_callback_uri::gateway_callback_uri, oauth_endpoints::resolve};
+use super::oauth_endpoints::resolve;
 use crate::mcp::AppState;
+use crate::oauth::gateway_callback_uri::gateway_callback_uri;
 
 const PASSTHROUGH_SCOPES: &str = "openid profile email offline_access";
 
 /// Authorization-server URL for an approved request. Sends `audience` only when enabled.
-pub(super) async fn approved_authorize_url(
+pub(in crate::oauth) async fn approved_authorize_url(
     state: &AppState,
     client_id: &str,
     gateway_state: &str,

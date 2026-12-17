@@ -3,7 +3,7 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use super::discover_authorization_server::DiscoveredEndpoints;
+use super::discovery::discover_authorization_server::DiscoveredEndpoints;
 use crate::{
     gateway_configuration::GatewayConfiguration,
     mcp::{AppState, available_mcp_tool_catalog::AvailableMcpToolCatalog},

@@ -9,9 +9,9 @@ use serde::Deserialize;
 
 use super::{
     approval_token::{now_secs, open, random_string, spend},
-    approved_authorize_url::approved_authorize_url,
     binding_cookie::with_cleared_binding,
     browser_error_page::expired_request_page,
+    discovery::approved_authorize_url::approved_authorize_url,
     error_redirect::error_redirect,
     found_redirect::found_redirect,
     oauth_error::oauth_error,

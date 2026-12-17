@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use std::sync::Arc;
 
 use super::approve_test_support::{approve, auth0_query, start};
-use super::fake_idp_test_support::{fake_idp, openid_configuration};
+use super::discovery::fake_idp_test_support::{fake_idp, openid_configuration};
 use super::oauth_request_test_support::{CLIENT_ID, location};
 use super::oauth_test_state::{oauth_test_state, use_issuer};
 

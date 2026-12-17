@@ -6,7 +6,7 @@ use super::discover_authorization_server::{
     DiscoveredEndpoints, discover, parse_openid_configuration,
 };
 use super::fake_idp_test_support::{fake_idp, openid_configuration};
-use super::oauth_test_state::{oauth_test_state, use_issuer};
+use crate::oauth::oauth_test_state::{oauth_test_state, use_issuer};
 
 #[test]
 fn parses_both_endpoints_from_the_discovery_document() {

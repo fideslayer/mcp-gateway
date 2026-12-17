@@ -7,9 +7,8 @@ pub use posthog_configuration::PostHogConfiguration;
 mod allowed_origins;
 mod approval_page_url;
 mod load_gateway_configuration_from_environment;
+mod oauth;
 mod oauth_client_id;
-mod oauth_endpoint_override;
-mod oauth_settings;
 mod posthog_configuration;
 mod read_gateway_configuration_environment;
 mod read_service_base_urls_from_environment;
@@ -59,10 +58,6 @@ mod auth_service_policy_configuration_tests;
 mod gateway_configuration_tests;
 #[cfg(test)]
 mod oauth_client_id_tests;
-#[cfg(test)]
-mod oauth_endpoint_override_tests;
-#[cfg(test)]
-mod oauth_settings_tests;
 #[cfg(test)]
 mod read_service_base_urls_from_environment_tests;
 #[cfg(test)]

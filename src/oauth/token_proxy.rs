@@ -7,8 +7,9 @@ use axum::{
 };
 
 use super::{
-    encode_form::encode_form, gateway_callback_uri::gateway_callback_uri, oauth_endpoints::resolve,
-    oauth_error::oauth_error, token_form_fields::token_form_fields,
+    discovery::oauth_endpoints::resolve, encode_form::encode_form,
+    gateway_callback_uri::gateway_callback_uri, oauth_error::oauth_error,
+    token_form_fields::token_form_fields,
 };
 use crate::mcp::AppState;
 

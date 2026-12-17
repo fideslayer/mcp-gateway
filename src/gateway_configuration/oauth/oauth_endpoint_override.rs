@@ -1,6 +1,6 @@
 use reqwest::Url;
 
-use super::GatewayConfigurationError;
+use crate::gateway_configuration::GatewayConfigurationError;
 
 /// Optional OAuth endpoint URL (MCP_OAUTH_AUTHORIZE_URL, MCP_OAUTH_TOKEN_URL).
 /// Blank means not set. Must be https, or http to a loopback host for local development.
