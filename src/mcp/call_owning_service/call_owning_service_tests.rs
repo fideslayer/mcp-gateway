@@ -32,6 +32,7 @@ async fn forwards_only_signed_service_identity_never_caller_bearer() {
     let gateway = McpGateway::new(Arc::new(AppState {
         oauth_pending: Default::default(),
         oauth_discovery: Default::default(),
+        oauth_discovery_failed_at: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

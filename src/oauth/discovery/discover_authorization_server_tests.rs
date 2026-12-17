@@ -1,4 +1,7 @@
-use std::sync::atomic::Ordering;
+use std::{
+    sync::atomic::Ordering,
+    time::{Duration, Instant},
+};
 
 use axum::http::StatusCode;
 
@@ -71,12 +74,26 @@ async fn a_successful_discovery_is_fetched_once_and_cached() {
 }
 
 #[tokio::test]
-async fn a_failed_discovery_is_not_cached() {
+async fn a_failed_discovery_is_not_retried_within_the_retry_delay() {
     let idp = fake_idp(|_| (StatusCode::INTERNAL_SERVER_ERROR, String::new())).await;
     let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
     use_issuer(&mut state, idp.base.clone());
 
     assert_eq!(discover(&state).await, None);
+    assert_eq!(discover(&state).await, None);
+    assert_eq!(idp.discovery_hits.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_failed_discovery_is_retried_after_the_retry_delay() {
+    let idp = fake_idp(|_| (StatusCode::INTERNAL_SERVER_ERROR, String::new())).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    use_issuer(&mut state, idp.base.clone());
+
+    assert_eq!(discover(&state).await, None);
+    // Age the recorded failure past the 60 second delay instead of sleeping.
+    let aged = Instant::now().checked_sub(Duration::from_secs(61)).unwrap();
+    *state.oauth_discovery_failed_at.lock().unwrap() = Some(aged);
     assert_eq!(discover(&state).await, None);
     assert_eq!(idp.discovery_hits.load(Ordering::SeqCst), 2);
 }

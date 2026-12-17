@@ -23,13 +23,22 @@ pub(super) async fn fake_auth0_with_body(
     status: StatusCode,
     body: &'static str,
 ) -> (String, Arc<Mutex<Option<String>>>) {
+    fake_auth0_reply(status, "application/json", body).await
+}
+
+/// Like `fake_auth0_with_body`, with a chosen Content-Type.
+pub(super) async fn fake_auth0_reply(
+    status: StatusCode,
+    content_type: &'static str,
+    body: &'static str,
+) -> (String, Arc<Mutex<Option<String>>>) {
     let seen = Arc::new(Mutex::new(None));
     let captured = seen.clone();
     let app = Router::new().route(
         "/oauth/revoke",
         post(move |form: String| async move {
             *captured.lock().unwrap() = Some(form);
-            (status, [(CONTENT_TYPE, "application/json")], body)
+            (status, [(CONTENT_TYPE, content_type)], body)
         }),
     );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

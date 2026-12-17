@@ -21,6 +21,7 @@ mod register_client;
 mod token_form_fields;
 mod token_proxy;
 mod token_revoke;
+mod token_revoke_upstream_response;
 
 #[cfg(test)]
 mod approve_audience_tests;

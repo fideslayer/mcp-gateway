@@ -55,6 +55,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let state = Arc::new(AppState {
         oauth_pending: Default::default(),
         oauth_discovery: Default::default(),
+        oauth_discovery_failed_at: Default::default(),
         config,
         client,
         catalog,

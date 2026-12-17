@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use axum::http::StatusCode;
+use axum::{
+    body::{Body, to_bytes},
+    http::{Request, StatusCode, header::CONTENT_TYPE},
+};
 
 use super::{
     oauth_request_test_support::send,
@@ -42,4 +45,22 @@ async fn answers_503_when_the_shared_client_is_not_configured() {
     let response = send(&state, revoke_request("token=rt")).await;
 
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
+async fn a_malformed_form_answers_400_invalid_request_json() {
+    let state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    let request = Request::post("/oauth/revoke")
+        .header(CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"token":"rt"}"#))
+        .unwrap();
+
+    let response = send(&state, request).await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
+        serde_json::json!({ "error": "invalid_request" })
+    );
 }

@@ -26,6 +26,8 @@ pub struct AppState {
     pub oauth_pending: crate::oauth::PendingAuthorizationStore,
     /// Successful OpenID discovery result, cached for the process lifetime.
     pub oauth_discovery: std::sync::OnceLock<crate::oauth::DiscoveredEndpoints>,
+    /// When the last discovery attempt failed. A failure is not retried for a short time.
+    pub oauth_discovery_failed_at: std::sync::Arc<std::sync::Mutex<Option<std::time::Instant>>>,
 }
 
 use std::sync::Arc;

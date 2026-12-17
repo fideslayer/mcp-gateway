@@ -71,6 +71,7 @@ async fn capture_mutation(
     let gateway = McpGateway::new(Arc::new(AppState {
         oauth_pending: Default::default(),
         oauth_discovery: Default::default(),
+        oauth_discovery_failed_at: Default::default(),
         config,
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

@@ -40,6 +40,7 @@ pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>
             token_endpoint: "https://issuer.example/oauth/token".into(),
             revocation_endpoint: None,
         }),
+        oauth_discovery_failed_at: Default::default(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
             "registry".into(),
