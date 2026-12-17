@@ -68,6 +68,28 @@ async fn rejects_an_empty_token() {
 }
 
 #[tokio::test]
+async fn rejects_duplicate_token_fields() {
+    let (auth0, seen) = fake_auth0(StatusCode::OK).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    Arc::make_mut(&mut state).config.authorization_server = auth0;
+
+    let response = send(&state, revoke_request("token=first&token=second")).await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert!(seen.lock().unwrap().is_none());
+}
+
+/// Asserts the 502 status and the `temporarily_unavailable` body.
+async fn assert_temporarily_unavailable(response: axum::response::Response) {
+    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+        serde_json::json!({ "error": "temporarily_unavailable" })
+    );
+}
+
+#[tokio::test]
 async fn answers_503_when_the_shared_client_is_not_configured() {
     let state = oauth_test_state("https://mcp.example", None);
     let response = send(&state, revoke_request("token=rt")).await;
@@ -140,7 +162,7 @@ async fn upstream_5xx_is_answered_as_502() {
 
     let response = send(&state, revoke_request("token=rt")).await;
 
-    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+    assert_temporarily_unavailable(response).await;
 }
 
 #[tokio::test]
@@ -150,5 +172,5 @@ async fn unreachable_upstream_is_answered_as_502() {
 
     let response = send(&state, revoke_request("token=rt")).await;
 
-    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+    assert_temporarily_unavailable(response).await;
 }
