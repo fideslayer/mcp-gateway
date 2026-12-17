@@ -1,0 +1,61 @@
+use std::sync::atomic::Ordering;
+
+use axum::http::StatusCode;
+
+use super::discover_authorization_server::{
+    DiscoveredEndpoints, discover, parse_openid_configuration,
+};
+use super::fake_idp_test_support::{fake_idp, openid_configuration};
+use crate::oauth::oauth_test_state::{oauth_test_state, use_issuer};
+
+#[test]
+fn parses_both_endpoints_from_the_discovery_document() {
+    let body = br#"{"issuer":"https://idp.example/","authorization_endpoint":"https://idp.example/authorize","token_endpoint":"https://idp.example/oauth/token"}"#;
+
+    assert_eq!(
+        parse_openid_configuration(body),
+        Some(DiscoveredEndpoints {
+            authorization_endpoint: "https://idp.example/authorize".into(),
+            token_endpoint: "https://idp.example/oauth/token".into(),
+        })
+    );
+}
+
+#[test]
+fn rejects_a_document_missing_an_endpoint_or_with_a_relative_one() {
+    let missing_token = br#"{"authorization_endpoint":"https://idp.example/authorize"}"#;
+    let relative =
+        br#"{"authorization_endpoint":"/authorize","token_endpoint":"https://idp.example/t"}"#;
+
+    assert_eq!(parse_openid_configuration(missing_token), None);
+    assert_eq!(parse_openid_configuration(relative), None);
+    assert_eq!(parse_openid_configuration(b"not json"), None);
+}
+
+#[tokio::test]
+async fn a_successful_discovery_is_fetched_once_and_cached() {
+    let idp = fake_idp(openid_configuration).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    use_issuer(&mut state, idp.base.clone());
+
+    let first = discover(&state).await.unwrap();
+    let second = discover(&state).await.unwrap();
+
+    assert_eq!(
+        first.authorization_endpoint,
+        format!("{}/idp-authorize", idp.base)
+    );
+    assert_eq!(first, second);
+    assert_eq!(idp.discovery_hits.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_failed_discovery_is_not_cached() {
+    let idp = fake_idp(|_| (StatusCode::INTERNAL_SERVER_ERROR, String::new())).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    use_issuer(&mut state, idp.base.clone());
+
+    assert_eq!(discover(&state).await, None);
+    assert_eq!(discover(&state).await, None);
+    assert_eq!(idp.discovery_hits.load(Ordering::SeqCst), 2);
+}

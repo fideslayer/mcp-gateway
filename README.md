@@ -57,6 +57,9 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `POSTHOG_HOST` | `https://eu.i.posthog.com` | PostHog capture host used when `POSTHOG_PROJECT_TOKEN` is set |
 | `MCP_OAUTH_CLIENT_ID` | — | Shared public Auth0 client ID returned to every MCP client by `/register`; blank or unset answers 503 on `/register`, `/oauth/authorize` and `/oauth/token` |
 | `MCP_APPROVAL_PAGE_URL` | — | Web page where the signed-in person approves agent access; `/oauth/authorize` sends the browser there first. HTTPS, or `http` on loopback only. Blank or unset answers 503 on `/oauth/authorize` |
+| `MCP_OAUTH_AUTHORIZE_URL` | — | Overrides the authorization endpoint found in the issuer OpenID configuration. HTTPS, or `http` on loopback only |
+| `MCP_OAUTH_TOKEN_URL` | — | Overrides the token endpoint found in the issuer OpenID configuration. HTTPS, or `http` on loopback only |
+| `MCP_OAUTH_SEND_AUDIENCE` | `true` | Send the `audience` parameter on `/oauth/authorize`; set `false` for issuers that reject it |
 
 The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback` and `/oauth/token`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI or to one of the two exact Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`).
 
