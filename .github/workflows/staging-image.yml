@@ -5,8 +5,8 @@ name: Staging image
 # infrastructure repository's GCP staging workflow deploys the develop tag.
 
 # GitHub Actions only builds and publishes images here; it does not run
-# tests or lints. There is no automatic test gate; run the scripts/
-# checks by hand (see README).
+# tests or lints. The pull request workflow checks.yml runs the Rust checks
+# on each PR. Run the remaining scripts/ checks by hand (see README).
 
 on:
   push:
