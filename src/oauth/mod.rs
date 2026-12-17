@@ -6,12 +6,12 @@ mod authorize_redirect;
 mod binding_cookie;
 mod browser_error_page;
 mod callback_redirect;
+mod client_redirect_uri;
 mod encode_form;
 mod error_redirect;
 mod found_redirect;
 mod gateway_callback_uri;
 mod gateway_origin;
-mod loopback_redirect_uri;
 mod oauth_error;
 mod oauth_routes;
 mod pending_authorization_store;
@@ -40,7 +40,7 @@ mod callback_expiry_tests;
 #[cfg(test)]
 mod callback_redirect_tests;
 #[cfg(test)]
-mod loopback_redirect_uri_tests;
+mod client_redirect_uri_tests;
 #[cfg(test)]
 mod oauth_request_test_support;
 #[cfg(test)]

@@ -10,7 +10,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{loopback_redirect_uri::is_loopback_redirect_uri, oauth_error::oauth_error};
+use super::{client_redirect_uri::is_allowed_client_redirect_uri, oauth_error::oauth_error};
 use crate::mcp::AppState;
 
 #[derive(Deserialize)]
@@ -30,7 +30,7 @@ pub async fn register_client(State(state): State<Arc<AppState>>, body: Bytes) ->
         && request
             .redirect_uris
             .iter()
-            .all(|uri| is_loopback_redirect_uri(uri));
+            .all(|uri| is_allowed_client_redirect_uri(uri));
     if !valid {
         return oauth_error(StatusCode::BAD_REQUEST, "invalid_redirect_uri");
     }
