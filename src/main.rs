@@ -2,17 +2,19 @@ mod auth;
 mod gateway_configuration;
 mod gateway_observability;
 mod gateway_request_trace;
+mod gateway_routes;
 mod gateway_telemetry_logs;
 mod mcp;
 mod oauth;
 mod product_analytics;
 mod trusted_http_client;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
-use axum::{Router, middleware, routing::get};
+use axum::middleware;
 use gateway_configuration::GatewayConfiguration;
+use gateway_routes::gateway_routes;
 use mcp::{
-    AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog, health,
-    protected_resource_metadata, streamable_http_config,
+    AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog,
+    streamable_http_config,
 };
 use rmcp::transport::streamable_http_server::{
     StreamableHttpService, session::never::NeverSessionManager,
@@ -79,20 +81,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     info!(%bind, "FidesLayer MCP gateway listening");
     axum::serve(listener, app).await?;
     Ok(())
-}
-
-fn gateway_routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/health", get(health))
-        .route(
-            "/.well-known/oauth-protected-resource",
-            get(protected_resource_metadata),
-        )
-        .route(
-            "/mcp/.well-known/oauth-protected-resource",
-            get(protected_resource_metadata),
-        )
-        .merge(oauth::oauth_routes())
 }
 
 #[cfg(test)]

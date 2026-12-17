@@ -51,6 +51,12 @@ mod discover_authorization_server_tests;
 #[cfg(test)]
 mod loopback_redirect_uri_tests;
 #[cfg(test)]
+mod oauth_discovery_challenge_tests;
+#[cfg(test)]
+mod oauth_discovery_metadata_tests;
+#[cfg(test)]
+mod oauth_discovery_test_support;
+#[cfg(test)]
 mod oauth_endpoints_tests;
 #[cfg(test)]
 mod oauth_request_test_support;

@@ -9,7 +9,7 @@ use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler,
     model::{
         CallToolRequestParams, CallToolResponse, ListToolsResult, PaginatedRequestParams,
-        ProtocolVersion, ServerInfo, Tool,
+        ProtocolVersion, ServerConfig, Tool,
     },
     service::RequestContext,
 };
@@ -17,7 +17,7 @@ use rmcp::{
 use super::McpGateway;
 
 impl ServerHandler for McpGateway {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         get_info::get_info()
     }
 

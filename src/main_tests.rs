@@ -62,6 +62,21 @@ async fn serves_protected_resource_metadata_at_the_mcp_relative_url() {
 }
 
 #[tokio::test]
+async fn serves_protected_resource_metadata_at_the_rfc_9728_path_suffix_url() {
+    let request = Request::get("/.well-known/oauth-protected-resource/mcp")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = super::gateway_routes()
+        .with_state(test_state())
+        .oneshot(request)
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn serves_protected_resource_metadata_at_the_canonical_url() {
     let request = Request::get("/.well-known/oauth-protected-resource")
         .body(Body::empty())
