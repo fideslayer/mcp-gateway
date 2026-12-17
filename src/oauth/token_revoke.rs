@@ -6,12 +6,16 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use super::{encode_form::encode_form, oauth_error::oauth_error};
+use super::{
+    discovery::oauth_endpoints::resolve_revocation, encode_form::encode_form,
+    oauth_error::oauth_error,
+};
 use crate::mcp::AppState;
 
 /// RFC 7009 revocation. Forwards only `token` and a known `token_type_hint` to Auth0,
 /// with the configured public client. Auth0 answers 400 for an unknown or already revoked
 /// token; RFC 7009 section 2.2 says that is still a success, so it maps to 200.
+/// A 400 that names the client or the request is a gateway fault and passes through.
 /// An access_token hint also returns 200, although Auth0 revokes refresh tokens only.
 pub async fn revoke(
     State(state): State<Arc<AppState>>,
@@ -38,10 +42,7 @@ pub async fn revoke(
         form.push(("token_type_hint".to_owned(), hint.clone()));
     }
     form.push(("client_id".into(), client_id.into()));
-    let upstream = format!(
-        "{}/oauth/revoke",
-        state.config.authorization_server.trim_end_matches('/')
-    );
+    let upstream = resolve_revocation(&state).await;
     let mut trace_headers = HeaderMap::new();
     crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
     let Ok(response) = state
@@ -61,8 +62,14 @@ pub async fn revoke(
         tracing::warn!(upstream_status = %status, reason = "body_unreadable", "token revocation upstream failed");
         return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
     };
-    if status == StatusCode::BAD_REQUEST {
-        tracing::warn!(upstream_status = 400, upstream_error = %auth0_error_code(&body), "token revocation mapped to 200");
+    let upstream_error = auth0_error_code(&body);
+    if status == StatusCode::BAD_REQUEST
+        && !matches!(
+            upstream_error.as_str(),
+            "invalid_client" | "invalid_request" | "unauthorized_client"
+        )
+    {
+        tracing::warn!(upstream_status = 400, upstream_error = %upstream_error, "token revocation mapped to 200");
         return StatusCode::OK.into_response();
     }
     if status.is_server_error() {

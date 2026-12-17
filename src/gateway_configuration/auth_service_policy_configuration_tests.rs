@@ -23,6 +23,7 @@ fn config_preserves_auth_service_policy() {
         approval_page_url: None,
         oauth_authorize_url: None,
         oauth_token_url: None,
+        oauth_revocation_url: None,
         oauth_send_audience: true,
     };
     assert!(config.require_auth);

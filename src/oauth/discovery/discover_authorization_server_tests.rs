@@ -17,8 +17,29 @@ fn parses_both_endpoints_from_the_discovery_document() {
         Some(DiscoveredEndpoints {
             authorization_endpoint: "https://idp.example/authorize".into(),
             token_endpoint: "https://idp.example/oauth/token".into(),
+            revocation_endpoint: None,
         })
     );
+}
+
+#[test]
+fn reads_the_revocation_endpoint_when_the_document_has_one() {
+    let body = br#"{"authorization_endpoint":"https://idp.example/authorize","token_endpoint":"https://idp.example/oauth/token","revocation_endpoint":"https://idp.example/oauth/revoke"}"#;
+
+    assert_eq!(
+        parse_openid_configuration(body)
+            .unwrap()
+            .revocation_endpoint,
+        Some("https://idp.example/oauth/revoke".into())
+    );
+}
+
+#[test]
+fn ignores_a_relative_revocation_endpoint() {
+    let body = br#"{"authorization_endpoint":"https://idp.example/authorize","token_endpoint":"https://idp.example/oauth/token","revocation_endpoint":"/revoke"}"#;
+
+    let found = parse_openid_configuration(body).unwrap();
+    assert_eq!(found.revocation_endpoint, None);
 }
 
 #[test]

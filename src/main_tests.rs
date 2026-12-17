@@ -35,6 +35,7 @@ pub(crate) fn test_state() -> Arc<AppState> {
             approval_page_url: None,
             oauth_authorize_url: None,
             oauth_token_url: None,
+            oauth_revocation_url: None,
             oauth_send_audience: true,
         },
         client: reqwest::Client::new(),

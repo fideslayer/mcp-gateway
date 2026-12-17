@@ -36,6 +36,8 @@ pub struct GatewayConfiguration {
     pub oauth_authorize_url: Option<String>,
     /// MCP_OAUTH_TOKEN_URL: overrides the discovered token endpoint.
     pub oauth_token_url: Option<String>,
+    /// MCP_OAUTH_REVOCATION_URL: overrides the discovered revocation endpoint.
+    pub oauth_revocation_url: Option<String>,
     /// MCP_OAUTH_SEND_AUDIENCE: whether /oauth/authorize sends the `audience` parameter.
     pub oauth_send_audience: bool,
     /// Browser page where the person approves agent access (MCP_APPROVAL_PAGE_URL).

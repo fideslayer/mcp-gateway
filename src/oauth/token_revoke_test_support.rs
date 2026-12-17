@@ -15,17 +15,21 @@ use reqwest::Url;
 
 /// Fake Auth0 on loopback: records the revoke form and answers with `status`.
 pub(super) async fn fake_auth0(status: StatusCode) -> (String, Arc<Mutex<Option<String>>>) {
+    fake_auth0_with_body(status, r#"{"error":"upstream"}"#).await
+}
+
+/// Like `fake_auth0`, with a chosen JSON body.
+pub(super) async fn fake_auth0_with_body(
+    status: StatusCode,
+    body: &'static str,
+) -> (String, Arc<Mutex<Option<String>>>) {
     let seen = Arc::new(Mutex::new(None));
     let captured = seen.clone();
     let app = Router::new().route(
         "/oauth/revoke",
         post(move |form: String| async move {
             *captured.lock().unwrap() = Some(form);
-            (
-                status,
-                [(CONTENT_TYPE, "application/json")],
-                r#"{"error":"upstream"}"#,
-            )
+            (status, [(CONTENT_TYPE, "application/json")], body)
         }),
     );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

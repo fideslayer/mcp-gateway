@@ -71,6 +71,10 @@ mod token_form_fields_tests;
 #[cfg(test)]
 mod token_proxy_tests;
 #[cfg(test)]
+mod token_revoke_endpoint_tests;
+#[cfg(test)]
+mod token_revoke_status_tests;
+#[cfg(test)]
 mod token_revoke_test_support;
 #[cfg(test)]
 mod token_revoke_tests;

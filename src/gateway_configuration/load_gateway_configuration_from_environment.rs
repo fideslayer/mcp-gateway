@@ -90,6 +90,7 @@ impl GatewayConfiguration {
             )?,
             oauth_authorize_url: oauth.authorize_url,
             oauth_token_url: oauth.token_url,
+            oauth_revocation_url: oauth.revocation_url,
             oauth_send_audience: oauth.send_audience,
         })
     }

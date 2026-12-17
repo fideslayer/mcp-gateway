@@ -12,20 +12,24 @@ const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(5);
 pub(crate) struct DiscoveredEndpoints {
     pub(crate) authorization_endpoint: String,
     pub(crate) token_endpoint: String,
+    /// Optional in the document; revocation falls back to `{issuer}/oauth/revoke` without it.
+    pub(crate) revocation_endpoint: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct OpenIdConfiguration {
     authorization_endpoint: Option<String>,
     token_endpoint: Option<String>,
+    revocation_endpoint: Option<String>,
 }
 
-/// Returns both endpoints, or `None` when either one is missing or not an absolute URL.
+/// Returns both required endpoints, or `None` when either one is missing or not an absolute URL.
 pub(crate) fn parse_openid_configuration(body: &[u8]) -> Option<DiscoveredEndpoints> {
     let document: OpenIdConfiguration = serde_json::from_slice(body).ok()?;
     Some(DiscoveredEndpoints {
         authorization_endpoint: absolute_url(document.authorization_endpoint)?,
         token_endpoint: absolute_url(document.token_endpoint)?,
+        revocation_endpoint: absolute_url(document.revocation_endpoint),
     })
 }
 
