@@ -169,11 +169,11 @@ Install the tracked git hooks (pre-commit, post-merge and others) once per check
 ./scripts/install-hooks.sh
 ```
 
-There is no pre-push hook and no automatic test gate: GitHub Actions only builds
-images. Run the checks by hand when needed (`scripts/linecheck.sh` needs
-`cargo install linecheck --version 1.2.0 --locked`): `cargo fmt --all -- --check`,
-`cargo nextest run --locked`, `cargo clippy --locked --all-targets --all-features -- -D warnings`,
-`scripts/linecheck.sh`, `scripts/validate-registry-submodule.sh`, `scripts/check-signed-rest.sh`.
+There is no pre-push hook. CI runs the checks listed in
+`.github/workflows/checks.yml` on each pull request. Two checks stay manual,
+because they need Docker, Chromium or live registry access:
+`scripts/validate-registry-submodule.sh` and `scripts/check-signed-rest.sh`
+(see that file's header).
 
 Because contract submodules can be private, the image build needs read access to
 every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
