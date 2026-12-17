@@ -26,6 +26,21 @@ pub struct ApproveQuery {
     preset: Option<String>,
 }
 
+/// Sends the browser to the approval page with `error=request_expired`; without that page, shows the gateway's own page.
+fn expired_request(state: &AppState) -> Response {
+    let url = state
+        .config
+        .approval_page_url
+        .as_deref()
+        .and_then(|page| Url::parse(page).ok());
+    let Some(mut url) = url else {
+        return expired_request_page();
+    };
+    url.query_pairs_mut()
+        .append_pair("error", "request_expired");
+    found_redirect(url.as_str())
+}
+
 pub async fn approve(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -39,10 +54,10 @@ pub async fn approve(
         .as_deref()
         .and_then(|token| open(&state.config.downstream_context_secret, token, now_secs()))
     else {
-        return with_cleared_binding(expired_request_page());
+        return with_cleared_binding(expired_request(&state));
     };
     if !spend(&state.oauth_pending, &headers, &request) {
-        return with_cleared_binding(expired_request_page());
+        return with_cleared_binding(expired_request(&state));
     }
     let write_granted = match (query.decision.as_deref(), query.preset.as_deref()) {
         (Some("approve"), Some("limited")) => false,
