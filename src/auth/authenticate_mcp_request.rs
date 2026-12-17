@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::{
     body::Body,
     extract::State,
-    http::{HeaderMap, HeaderValue, Request, StatusCode},
+    http::{HeaderMap, HeaderValue, Method, Request, StatusCode},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -15,11 +15,11 @@ pub async fn authenticate_mcp_request(
     mut request: Request<Body>,
     next: Next,
 ) -> Response {
-    let path = request.uri().path();
-    // Guard `/mcp` and every path under it, except the public metadata route.
-    let guarded =
-        (path == "/mcp" || path.starts_with("/mcp/")) && !path.starts_with("/mcp/.well-known/");
-    if !guarded {
+    // Exact match only: a prefix exemption would let `/mcp/.well-known/x` reach tools.
+    let public_metadata = matches!(request.method(), &Method::GET | &Method::OPTIONS)
+        && request.uri().path() == "/mcp/.well-known/oauth-protected-resource";
+    let under_mcp = request.uri().path() == "/mcp" || request.uri().path().starts_with("/mcp/");
+    if !under_mcp || public_metadata {
         return next.run(request).await;
     }
     match token_validator

@@ -108,7 +108,15 @@ async fn invalid_bearer_returns_401_with_resource_metadata_challenge() {
 
 #[tokio::test]
 async fn no_mcp_path_reaches_tools_without_a_bearer_token() {
-    for path in ["/mcp", "/mcp/", "/mcp/anything"] {
+    for path in [
+        "/mcp",
+        "/mcp/",
+        "/mcp/anything",
+        "/mcp/.well-known/x",
+        "/mcp/.well-known/../x",
+        "/mcp/.well-known/oauth-protected-resource/",
+        "/mcp/.well-known/oauth-protected-resource",
+    ] {
         let response = post_mcp(gateway_app(UNREACHABLE_AUTH_SERVICE), path, None).await;
 
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "path {path}");
