@@ -48,6 +48,10 @@ mod oauth_test_state;
 #[cfg(test)]
 mod pending_authorization_store_tests;
 #[cfg(test)]
+mod register_client_redirect_tests;
+#[cfg(test)]
+mod register_client_test_support;
+#[cfg(test)]
 mod register_client_tests;
 #[cfg(test)]
 mod register_no_auth0_tests;
