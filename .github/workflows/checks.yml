@@ -58,20 +58,26 @@ jobs:
           token: ${{ secrets.REGISTRY_READ_TOKEN }}
           persist-credentials: false
 
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      # Only actions/* is allowed in this repository, so the toolchain comes from the runner image.
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
+
+      - name: Cache cargo tools and registry
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          components: rustfmt, clippy
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: checks-tools-${{ runner.os }}-nextest-0.9.140-linecheck-1.2.0-${{ hashFiles('**/Cargo.lock') }}
 
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
-        with:
-          tool: cargo-nextest@0.9.140
-
-      - name: Install linecheck
-        run: cargo install linecheck --version 1.2.0 --locked
+      - name: Install cargo-nextest and linecheck
+        run: |
+          set -euo pipefail
+          cargo nextest --version 2>/dev/null | grep -q ' 0.9.140 ' \
+            || cargo install cargo-nextest --version 0.9.140 --locked
+          linecheck --version 2>/dev/null | grep -q ' 1.2.0' \
+            || cargo install linecheck --version 1.2.0 --locked
 
       - name: Check formatting
         run: cargo fmt --all -- --check
