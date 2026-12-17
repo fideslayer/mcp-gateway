@@ -12,6 +12,8 @@ name: Checks
 #   fetch would fail, and it breaks whenever registry main moves.
 #   scripts/check-signed-rest.sh needs Docker (Postgres), headless Chromium and an
 #   Auth Service checkout, and takes minutes.
+# The job runs on a self-hosted runner, so it must never run fork code: it runs
+# only for pull requests from this repository and for manual dispatch.
 
 on:
   pull_request:
@@ -28,7 +30,9 @@ concurrency:
 jobs:
   rust:
     name: Format, lint, test and line limit
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, nixos]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,8 +64,11 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          command -v cargo-nextest >/dev/null || cargo install cargo-nextest --locked
-          command -v linecheck >/dev/null || cargo install linecheck --version 1.2.0 --locked
+          # Pinned versions: reinstall when the runner has another one.
+          cargo nextest --version 2>/dev/null | grep -q ' 0.9.140 ' \
+            || cargo install cargo-nextest --version 0.9.140 --locked
+          linecheck --version 2>/dev/null | grep -q ' 1.2.0' \
+            || cargo install linecheck --version 1.2.0 --locked
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Check formatting

@@ -164,7 +164,11 @@ Install the tracked git hooks (pre-commit, post-merge and others) once per check
 ./scripts/install-hooks.sh
 ```
 
-There is no pre-push hook. CI runs the checks listed in `.github/workflows/checks.yml` on each pull request. Two checks stay manual, because they need Docker, Chromium or live registry access: `scripts/validate-registry-submodule.sh` and `scripts/check-signed-rest.sh` (see that file's header).
+There is no pre-push hook. CI runs the checks listed in
+`.github/workflows/checks.yml` on each pull request. Two checks stay manual,
+because they need Docker, Chromium or live registry access:
+`scripts/validate-registry-submodule.sh` and `scripts/check-signed-rest.sh`
+(see that file's header).
 
 Because contract submodules can be private, the image build needs read access to
 every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
