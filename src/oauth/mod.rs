@@ -1,4 +1,6 @@
 mod approval_token;
+mod approve_auth0_redirect;
+mod approve_expired_redirect;
 mod approve_redirect;
 mod authorization_server_metadata;
 mod authorize_query;
@@ -19,6 +21,8 @@ mod register_client;
 mod token_form_fields;
 mod token_proxy;
 
+#[cfg(test)]
+mod approve_expired_tests;
 #[cfg(test)]
 mod approve_redirect_tests;
 #[cfg(test)]
