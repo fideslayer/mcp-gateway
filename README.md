@@ -51,6 +51,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_RESOURCE_METADATA_URL` | `{MCP_RESOURCE_URI}/.well-known/oauth-protected-resource` | Protected Resource Metadata URL advertised on `401`; override only if it is not derivable from `MCP_RESOURCE_URI` |
 | `MCP_ALLOWED_ORIGINS` | resource origin | Comma-separated browser origins allowed at the MCP transport boundary |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
+| `MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER` | `false` | Permit a non-loopback `http://` `MCP_AUTHORIZATION_SERVER` for on-prem deployments on a trusted network; the default requires HTTPS |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
 | `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |
