@@ -12,6 +12,7 @@ mod oauth_client_id;
 mod posthog_configuration;
 mod read_gateway_configuration_environment;
 mod read_service_base_urls_from_environment;
+mod resource_metadata_url;
 mod validate_gateway_configuration_security_policy;
 
 #[derive(Clone)]
