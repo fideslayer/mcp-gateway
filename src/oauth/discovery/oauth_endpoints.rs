@@ -1,4 +1,6 @@
-use super::discover_authorization_server::{DiscoveredEndpoints, discover};
+use super::discover_authorization_server::{
+    DiscoveredEndpoints, discover, discover_for_revocation,
+};
 use crate::mcp::AppState;
 
 /// The authorization server URLs the gateway calls.
@@ -51,7 +53,7 @@ pub(crate) async fn resolve_revocation(state: &AppState) -> String {
     let override_url = state.config.oauth_revocation_url.as_deref();
     let discovered = match override_url {
         Some(_) => None,
-        None => discover(state).await,
+        None => discover_for_revocation(state).await,
     };
     combine_revocation(
         &state.config.authorization_server,
