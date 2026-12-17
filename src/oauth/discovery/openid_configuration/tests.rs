@@ -1,6 +1,5 @@
 use super::{
-    discover_authorization_server::DiscoveredEndpoints,
-    openid_configuration::parse_openid_configuration,
+    super::discover_authorization_server::DiscoveredEndpoints, parse_openid_configuration,
 };
 
 #[test]

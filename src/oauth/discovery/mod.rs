@@ -9,5 +9,3 @@ mod openid_configuration;
 mod discover_authorization_server_tests;
 #[cfg(test)]
 mod oauth_endpoints_tests;
-#[cfg(test)]
-mod openid_configuration_tests;

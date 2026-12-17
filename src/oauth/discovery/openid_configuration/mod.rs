@@ -37,3 +37,6 @@ fn secure_url(value: &str) -> bool {
 fn absolute_url(value: Option<String>) -> Option<String> {
     value.filter(|candidate| Url::parse(candidate).is_ok())
 }
+
+#[cfg(test)]
+mod tests;
