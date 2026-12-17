@@ -88,6 +88,10 @@ fn gateway_routes() -> Router<Arc<AppState>> {
             get(protected_resource_metadata),
         )
         .route(
+            "/.well-known/oauth-protected-resource/mcp",
+            get(protected_resource_metadata),
+        )
+        .route(
             "/mcp/.well-known/oauth-protected-resource",
             get(protected_resource_metadata),
         )
