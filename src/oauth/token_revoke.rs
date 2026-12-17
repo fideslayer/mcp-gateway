@@ -36,11 +36,20 @@ pub async fn revoke(
     if token.is_empty() {
         return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
     }
+    let hints: Vec<&String> = fields
+        .iter()
+        .filter(|(key, _)| key == "token_type_hint")
+        .map(|(_, value)| value)
+        .collect();
+    if hints.len() > 1 {
+        return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
+    }
     let mut form = vec![("token".to_owned(), token.to_string())];
-    if let Some((_, hint)) = fields.iter().find(|(key, value)| {
-        key == "token_type_hint" && matches!(value.as_str(), "refresh_token" | "access_token")
-    }) {
-        form.push(("token_type_hint".to_owned(), hint.clone()));
+    if let Some(hint) = hints
+        .first()
+        .filter(|hint| matches!(hint.as_str(), "refresh_token" | "access_token"))
+    {
+        form.push(("token_type_hint".to_owned(), hint.to_string()));
     }
     form.push(("client_id".into(), client_id.into()));
     let upstream = resolve_revocation(&state).await;

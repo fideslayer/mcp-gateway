@@ -8,7 +8,7 @@ use axum::{
 use super::{
     oauth_request_test_support::send,
     oauth_test_state::oauth_test_state,
-    token_revoke_test_support::{fake_auth0, revoke_request},
+    token_revoke_test_support::{fake_auth0, forwarded, revoke_request},
 };
 
 #[tokio::test]
@@ -63,4 +63,35 @@ async fn a_malformed_form_answers_400_invalid_request_json() {
         serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
         serde_json::json!({ "error": "invalid_request" })
     );
+}
+
+#[tokio::test]
+async fn rejects_a_repeated_token_type_hint_without_calling_upstream() {
+    let (auth0, seen) = fake_auth0(StatusCode::OK).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    Arc::make_mut(&mut state).config.authorization_server = auth0;
+
+    let response = send(
+        &state,
+        revoke_request("token=rt&token_type_hint=refresh_token&token_type_hint=access_token"),
+    )
+    .await;
+
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert!(seen.lock().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn forwards_an_access_token_hint() {
+    let (auth0, seen) = fake_auth0(StatusCode::OK).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    Arc::make_mut(&mut state).config.authorization_server = auth0;
+
+    send(
+        &state,
+        revoke_request("token=at&token_type_hint=access_token"),
+    )
+    .await;
+
+    assert_eq!(forwarded(&seen)["token_type_hint"], "access_token");
 }
