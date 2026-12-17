@@ -1,4 +1,5 @@
 mod approval_token;
+mod approve_expired_redirect;
 mod approve_redirect;
 mod authorization_server_metadata;
 mod authorize_query;
@@ -22,6 +23,8 @@ mod token_proxy;
 
 #[cfg(test)]
 mod approve_audience_tests;
+#[cfg(test)]
+mod approve_expired_tests;
 #[cfg(test)]
 mod approve_redirect_tests;
 #[cfg(test)]

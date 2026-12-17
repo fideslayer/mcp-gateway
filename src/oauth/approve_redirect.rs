@@ -9,8 +9,8 @@ use serde::Deserialize;
 
 use super::{
     approval_token::{now_secs, open, random_string, spend},
+    approve_expired_redirect::expired_request,
     binding_cookie::with_cleared_binding,
-    browser_error_page::expired_request_page,
     discovery::approved_authorize_url::approved_authorize_url,
     error_redirect::error_redirect,
     found_redirect::found_redirect,
@@ -24,21 +24,6 @@ pub struct ApproveQuery {
     approval: Option<String>,
     decision: Option<String>,
     preset: Option<String>,
-}
-
-/// Sends the browser to the approval page with `error=request_expired`; without that page, shows the gateway's own page.
-fn expired_request(state: &AppState) -> Response {
-    let url = state
-        .config
-        .approval_page_url
-        .as_deref()
-        .and_then(|page| Url::parse(page).ok());
-    let Some(mut url) = url else {
-        return expired_request_page();
-    };
-    url.query_pairs_mut()
-        .append_pair("error", "request_expired");
-    found_redirect(url.as_str())
 }
 
 pub async fn approve(
