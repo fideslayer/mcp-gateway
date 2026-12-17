@@ -15,7 +15,11 @@ pub async fn authenticate_mcp_request(
     mut request: Request<Body>,
     next: Next,
 ) -> Response {
-    if request.uri().path() != "/mcp" {
+    let path = request.uri().path();
+    // Guard `/mcp` and every path under it, except the public metadata route.
+    let guarded =
+        (path == "/mcp" || path.starts_with("/mcp/")) && !path.starts_with("/mcp/.well-known/");
+    if !guarded {
         return next.run(request).await;
     }
     match token_validator

@@ -42,6 +42,8 @@ mod callback_redirect_tests;
 #[cfg(test)]
 mod loopback_redirect_uri_tests;
 #[cfg(test)]
+mod oauth_discovery_tests;
+#[cfg(test)]
 mod oauth_request_test_support;
 #[cfg(test)]
 mod oauth_test_state;
