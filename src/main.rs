@@ -11,11 +11,8 @@ use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::{Router, middleware, routing::get};
 use gateway_configuration::GatewayConfiguration;
 use mcp::{
-    AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog, health,
-    protected_resource_metadata, streamable_http_config,
-};
-use rmcp::transport::streamable_http_server::{
-    StreamableHttpService, session::never::NeverSessionManager,
+    AppState, available_mcp_tool_catalog::AvailableMcpToolCatalog, health, mcp_routes,
+    protected_resource_metadata,
 };
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -57,14 +54,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         catalog,
     });
     let allowed_origins = state.config.allowed_origins.clone();
-    let mcp_state = state.clone();
-    let mcp_service = StreamableHttpService::new(
-        move || Ok(McpGateway::new(mcp_state.clone())),
-        NeverSessionManager::default().into(),
-        streamable_http_config(allowed_hosts, allowed_origins),
-    );
     let app = gateway_routes()
-        .nest_service("/mcp", mcp_service)
+        .merge(mcp_routes(state.clone(), allowed_hosts, allowed_origins))
         .with_state(state.clone());
     let app = match auth {
         Some(auth) => app.layer(middleware::from_fn_with_state(
