@@ -1,8 +1,17 @@
 name: Checks
 
 # Pull request gate. Runs the fast, deterministic Rust checks that the removed
-# pre-push hook ran (see README). Docker, Auth Service and Chromium checks stay
-# manual: scripts/check-signed-rest.sh and scripts/validate-registry-submodule.sh.
+# pre-push hook ran:
+#   cargo fmt --all -- --check
+#   cargo clippy --locked --all-targets --all-features -- -D warnings
+#   cargo nextest run --locked
+#   scripts/linecheck.sh
+# Two checks stay manual, on purpose:
+#   scripts/validate-registry-submodule.sh compares the pinned registry commit to
+#   the live origin/main; the checkout uses persist-credentials: false, so its
+#   fetch would fail, and it breaks whenever registry main moves.
+#   scripts/check-signed-rest.sh needs Docker (Postgres), headless Chromium and an
+#   Auth Service checkout, and takes minutes.
 
 on:
   pull_request:
