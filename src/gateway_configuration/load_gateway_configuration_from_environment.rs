@@ -3,8 +3,8 @@ use std::net::SocketAddr;
 use super::{
     GatewayConfiguration, GatewayConfigurationError, PostHogConfiguration, allowed_origins,
     approval_page_url, oauth::oauth_settings, oauth_client_id,
-    read_gateway_configuration_environment, read_service_base_urls_from_environment,
-    resource_metadata_url, validate_gateway_configuration_security_policy,
+    read_gateway_configuration_environment, read_resource_urls_from_environment,
+    read_service_base_urls_from_environment, validate_gateway_configuration_security_policy,
 };
 
 impl GatewayConfiguration {
@@ -51,9 +51,8 @@ impl GatewayConfiguration {
                 "MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER",
                 false,
             )?;
-        let resource_uri = std::env::var("MCP_RESOURCE_URI")
-            .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
-        let resource_metadata_url = resource_metadata_url::from_environment(&resource_uri);
+        let (resource_uri, resource_metadata_url) =
+            read_resource_urls_from_environment::resource_urls();
         let oauth = oauth_settings::from_environment()?;
         let allowed_origins = allowed_origins::from_environment(&resource_uri)?;
         let service_base_urls =
