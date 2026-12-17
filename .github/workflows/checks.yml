@@ -12,8 +12,7 @@ name: Checks
 #   fetch would fail, and it breaks whenever registry main moves.
 #   scripts/check-signed-rest.sh needs Docker (Postgres), headless Chromium and an
 #   Auth Service checkout, and takes minutes.
-# The job runs on a self-hosted runner, so it must never run fork code: it runs
-# only for pull requests from this repository and for manual dispatch.
+# Fork PRs are skipped: the job reads the private registry with REGISTRY_READ_TOKEN.
 
 on:
   pull_request:
@@ -31,7 +30,7 @@ jobs:
   rust:
     name: Format, lint, test and line limit
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, nixos]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,17 +58,20 @@ jobs:
           token: ${{ secrets.REGISTRY_READ_TOKEN }}
           persist-credentials: false
 
-      # The runner provides the Rust toolchain. Tools install only when missing.
-      - name: Install check tools
-        run: |
-          set -euo pipefail
-          export PATH="$HOME/.cargo/bin:$PATH"
-          # Pinned versions: reinstall when the runner has another one.
-          cargo nextest --version 2>/dev/null | grep -q ' 0.9.140 ' \
-            || cargo install cargo-nextest --version 0.9.140 --locked
-          linecheck --version 2>/dev/null | grep -q ' 1.2.0' \
-            || cargo install linecheck --version 1.2.0 --locked
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-nextest@0.9.140
+
+      - name: Install linecheck
+        run: cargo install linecheck --version 1.2.0 --locked
 
       - name: Check formatting
         run: cargo fmt --all -- --check
