@@ -115,7 +115,7 @@ async def exercise(auth_url, registry_url, gateway_url, token, red):
     async with httpx.AsyncClient(headers={'Authorization': 'Bearer ' + token}) as client:
         async with streamable_http_client(gateway_url + '/mcp', http_client=client) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                await session.discover()  # the Gateway is stateless 2026-07-28; initialize() sends a pre-2026 handshake
                 result = await session.call_tool('registry__export_workspace', {'path': {'workspace_id': wid}, 'workspace_id': wid})
                 if red:
                     checked('baseline generated REST export fails', result.is_error, True)
