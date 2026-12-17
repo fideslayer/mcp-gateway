@@ -46,6 +46,11 @@ impl GatewayConfiguration {
             "MCP_ALLOW_LOOPBACK_HTTP_RESOURCE",
             false,
         )?;
+        let allow_insecure_authorization_server =
+            read_gateway_configuration_environment::parse_bool(
+                "MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER",
+                false,
+            )?;
         let resource_uri = std::env::var("MCP_RESOURCE_URI")
             .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
         let resource_metadata_url =
@@ -65,6 +70,7 @@ impl GatewayConfiguration {
             &authorization_server,
             &resource_uri,
             allow_loopback_http_resource,
+            allow_insecure_authorization_server,
         )?;
         Ok(Self {
             bind,
