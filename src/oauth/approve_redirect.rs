@@ -9,9 +9,9 @@ use serde::Deserialize;
 
 use super::{
     approval_token::{now_secs, open, random_string, spend},
-    approve_auth0_redirect::auth0_authorize_url,
     approve_expired_redirect::expired_request,
     binding_cookie::with_cleared_binding,
+    discovery::approved_authorize_url::approved_authorize_url,
     error_redirect::error_redirect,
     found_redirect::found_redirect,
     oauth_error::oauth_error,
@@ -72,13 +72,15 @@ pub async fn approve(
     if !state.oauth_pending.insert(gateway_state.clone(), pending) {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
     }
-    let Some(auth0_url) = auth0_authorize_url(
+    let Some(auth0_url) = approved_authorize_url(
         &state,
         client_id,
-        &request.code_challenge,
         &gateway_state,
+        &request.code_challenge,
         write_granted,
-    ) else {
+    )
+    .await
+    else {
         return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
     };
     with_cleared_binding(found_redirect(auth0_url.as_str()))
