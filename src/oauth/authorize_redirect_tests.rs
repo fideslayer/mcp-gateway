@@ -54,3 +54,23 @@ async fn does_not_store_anything_before_approval() {
 fn set_cookie(headers: &HeaderMap) -> String {
     headers[SET_COOKIE].to_str().unwrap().to_owned()
 }
+
+#[tokio::test]
+async fn redirects_the_claude_connector_callbacks_to_the_approval_page() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    for uri in [
+        "https://claude.ai/api/mcp/auth_callback",
+        "https://claude.com/api/mcp/auth_callback",
+    ] {
+        let response = get(&state, &authorize_uri(&[("redirect_uri", uri)])).await;
+
+        assert_eq!(
+            response.status(),
+            StatusCode::FOUND,
+            "{uri} should redirect"
+        );
+        let token = location_query(&response)["approval"].clone();
+        let sealed = open("test-secret", &token, 0).unwrap();
+        assert_eq!(sealed.client_redirect_uri, uri);
+    }
+}

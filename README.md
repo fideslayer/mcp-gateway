@@ -62,7 +62,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_OAUTH_TOKEN_URL` | — | Overrides the token endpoint found in the issuer OpenID configuration. HTTPS, or `http` on loopback only |
 | `MCP_OAUTH_SEND_AUDIENCE` | `true` | Send the `audience` parameter on `/oauth/authorize`; set `false` for issuers that reject it |
 
-The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback` and `/oauth/token`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI.
+The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback` and `/oauth/token`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI or to one of the two exact Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`).
 
 ## Run and verify
 
@@ -106,7 +106,7 @@ Auth0 calls back to `<MCP_RESOURCE_URI>/oauth/callback`. The gateway forwards th
 Claude Code needs only the gateway URL. The gateway answers dynamic client
 registration itself through `POST /register`, which returns the shared public
 client ID. Auth0 calls back to `<MCP_RESOURCE_URI>/oauth/callback`, and the
-gateway forwards the authorization code to the client's loopback redirect:
+gateway forwards the authorization code to the client's loopback redirect or Claude connector callback:
 
 ```sh
 claude mcp add --transport http fideslayer http://127.0.0.1:8080/mcp
