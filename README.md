@@ -195,10 +195,10 @@ The gateway is fail-closed by default and now requires:
 - No caller bearer, unsigned principal, or arbitrary client headers forwarded downstream. The internal key and signed context go only to configured owning services; HTTP redirects are never followed.
 - Read-only OpenAPI operations only; mutations remain disabled by default.
 
-The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, authenticate the nonce, and enforce final workspace/System authorization. The v1
+The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, authenticate the nonce, and enforce final workspace/System authorization. The v2
 assertion has a short freshness window but no single-use nonce replay store. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
 
-The assertion uses `v1\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}` as its canonical payload and sends `x-fideslayer-context-version`, `-sub`, `-workspace-id`, `-issued-at`, `-nonce`, and `-signature` headers. Signatures are lowercase hexadecimal HMAC-SHA256 values.
+The assertion uses `v2\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}\nmcp\nmcp_oauth\n-` as its canonical payload: the channel is always `mcp`, the credential type is always `mcp_oauth`, and the client is `-` because the gateway does not know the OAuth client id. It sends `x-fideslayer-context-version`, `-sub`, `-workspace-id`, `-issued-at`, `-nonce`, `-channel`, `-credential-type`, `-client`, and `-signature` headers. Profile and client names are not signed, so the gateway does not send them. Signatures are lowercase hexadecimal HMAC-SHA256 values.
 
 Required production configuration is documented in `.env.example`. Never commit the downstream key or JWT credentials.
 
