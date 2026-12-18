@@ -6,6 +6,7 @@ pub(super) fn validate(
     authorization_server: &str,
     resource_uri: &str,
     allow_loopback_http_resource: bool,
+    allow_insecure_authorization_server: bool,
 ) -> Result<(), GatewayConfigurationError> {
     if !require_auth {
         return Err(GatewayConfigurationError::Invalid(
@@ -26,10 +27,11 @@ pub(super) fn validate(
     if require_auth
         && !authorization_server.starts_with("https://")
         && !(allow_loopback_http_resource && loopback_authorization_server)
+        && !(allow_insecure_authorization_server && authorization_server.starts_with("http://"))
     {
         return Err(GatewayConfigurationError::Invalid(
             "MCP_AUTHORIZATION_SERVER",
-            "must use HTTPS unless MCP_ALLOW_LOOPBACK_HTTP_RESOURCE=true and targets loopback"
+            "must use HTTPS unless MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER=true, or MCP_ALLOW_LOOPBACK_HTTP_RESOURCE=true and targets loopback"
                 .into(),
         ));
     }

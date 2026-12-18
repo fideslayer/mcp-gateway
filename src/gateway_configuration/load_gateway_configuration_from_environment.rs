@@ -2,7 +2,8 @@ use std::net::SocketAddr;
 
 use super::{
     GatewayConfiguration, GatewayConfigurationError, PostHogConfiguration, allowed_origins,
-    approval_page_url, oauth_client_id, read_gateway_configuration_environment,
+    approval_page_url, oauth::oauth_settings, oauth_client_id,
+    read_gateway_configuration_environment, read_resource_urls_from_environment,
     read_service_base_urls_from_environment, validate_gateway_configuration_security_policy,
 };
 
@@ -40,20 +41,18 @@ impl GatewayConfiguration {
             std::env::var("MCP_REQUIRED_SCOPE").unwrap_or_else(|_| "fideslayer:read".into());
         let write_scope =
             std::env::var("MCP_WRITE_SCOPE").unwrap_or_else(|_| "fideslayer:write".into());
-
         let allow_loopback_http_resource = read_gateway_configuration_environment::parse_bool(
             "MCP_ALLOW_LOOPBACK_HTTP_RESOURCE",
             false,
         )?;
-        let resource_uri = std::env::var("MCP_RESOURCE_URI")
-            .unwrap_or_else(|_| "https://mcp.fideslayer.com".into());
-        let resource_metadata_url =
-            std::env::var("MCP_RESOURCE_METADATA_URL").unwrap_or_else(|_| {
-                format!(
-                    "{}/.well-known/oauth-protected-resource",
-                    resource_uri.trim_end_matches('/')
-                )
-            });
+        let allow_insecure_authorization_server =
+            read_gateway_configuration_environment::parse_bool(
+                "MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER",
+                false,
+            )?;
+        let (resource_uri, resource_metadata_url) =
+            read_resource_urls_from_environment::resource_urls();
+        let oauth = oauth_settings::from_environment()?;
         let allowed_origins = allowed_origins::from_environment(&resource_uri)?;
         let service_base_urls =
             read_service_base_urls_from_environment::service_base_urls(&registry_url)?;
@@ -63,6 +62,7 @@ impl GatewayConfiguration {
             &authorization_server,
             &resource_uri,
             allow_loopback_http_resource,
+            allow_insecure_authorization_server,
         )?;
         Ok(Self {
             bind,
@@ -74,7 +74,6 @@ impl GatewayConfiguration {
             authorization_server,
             required_scope,
             write_scope,
-
             resource_uri,
             resource_metadata_url,
             allowed_origins,
@@ -86,6 +85,9 @@ impl GatewayConfiguration {
             approval_page_url: approval_page_url::from_configured_value(
                 std::env::var("MCP_APPROVAL_PAGE_URL").ok(),
             )?,
+            oauth_authorize_url: oauth.authorize_url,
+            oauth_token_url: oauth.token_url,
+            oauth_send_audience: oauth.send_audience,
         })
     }
 }

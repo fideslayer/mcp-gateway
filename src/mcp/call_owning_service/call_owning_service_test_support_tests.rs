@@ -50,5 +50,8 @@ pub(super) fn config() -> GatewayConfiguration {
         posthog: None,
         oauth_client_id: None,
         approval_page_url: None,
+        oauth_authorize_url: None,
+        oauth_token_url: None,
+        oauth_send_audience: true,
     }
 }

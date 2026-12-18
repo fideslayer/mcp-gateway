@@ -5,8 +5,8 @@ name: Staging image
 # infrastructure repository's GCP staging workflow deploys the develop tag.
 
 # GitHub Actions only builds and publishes images here; it does not run
-# tests or lints. There is no automatic test gate; run the scripts/
-# checks by hand (see README).
+# tests or lints. The pull request workflow checks.yml runs the Rust checks
+# on each PR. Run the remaining scripts/ checks by hand (see README).
 
 on:
   push:
@@ -29,9 +29,9 @@ env:
 jobs:
   push:
     name: Build and push staging image
-    runs-on: [self-hosted, nixos]
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # REGISTRY_READ_TOKEN reads only fideslayer/registry, so only the submodule uses it.
       - name: Read the registry submodule commit
@@ -46,7 +46,7 @@ jobs:
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: fideslayer/registry
           path: openapi/contracts/registry
@@ -107,3 +107,21 @@ jobs:
           package-name: ${{ env.IMAGE }}
           package-type: container
           min-versions-to-keep: 90
+
+      # Infrastructure applies staging only when this run starts it. GITHUB_TOKEN
+      # cannot start a workflow in another repository, so the production deploy
+      # token starts gcp-staging (the same Actions write that production uses).
+      # Without the secret this step skips; staging then needs a manual dispatch.
+      # A failed start must not fail this run, because production trusts this run's
+      # success. The failure shows as a warning annotation instead.
+      - name: Start the infrastructure staging apply
+        if: success() && github.ref == 'refs/heads/develop'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::INFRA_DISPATCH_TOKEN is not set. Skipping the staging apply."
+            exit 0
+          fi
+          gh workflow run gcp-staging.yml --repo fideslayer/infrastructure --ref develop || echo "::warning::staging apply start failed; run gcp-staging.yml by hand"

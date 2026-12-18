@@ -26,6 +26,21 @@ async fn rejects_a_non_loopback_redirect_without_redirecting() {
 }
 
 #[tokio::test]
+async fn rejects_claude_look_alike_redirects_without_redirecting() {
+    let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
+    for uri in [
+        "https://claude.ai.evil.example/api/mcp/auth_callback",
+        "https://claude.ai/api/mcp/auth_callback?x=1",
+        "http://claude.ai/api/mcp/auth_callback",
+    ] {
+        let response = get(&state, &authorize_uri(&[("redirect_uri", uri)])).await;
+
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{uri}");
+        assert!(response.headers().get("location").is_none(), "{uri}");
+    }
+}
+
+#[tokio::test]
 async fn redirects_a_missing_code_challenge_method_back_to_the_client() {
     let state = oauth_test_state("https://mcp.example", Some(CLIENT_ID));
     let response = get(
