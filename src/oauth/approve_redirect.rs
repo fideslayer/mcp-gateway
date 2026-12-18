@@ -37,7 +37,7 @@ pub async fn approve(
     let Some(request) = query
         .approval
         .as_deref()
-        .and_then(|token| open(&state.config.downstream_context_secret, token, now_secs()))
+        .and_then(|token| open(&state.config.downstream_context_secret, token, now_secs()?))
     else {
         return with_cleared_binding(expired_request(&state));
     };

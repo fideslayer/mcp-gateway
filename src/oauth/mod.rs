@@ -24,6 +24,8 @@ mod token_revoke;
 mod token_revoke_upstream_response;
 
 #[cfg(test)]
+mod approval_clock_tests;
+#[cfg(test)]
 mod approve_audience_tests;
 #[cfg(test)]
 mod approve_expired_tests;
