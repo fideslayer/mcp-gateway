@@ -55,12 +55,15 @@ pub async fn authorize(
     let Some(code_challenge) = query.code_challenge.filter(|value| !value.is_empty()) else {
         return error_redirect(&client_redirect_uri, client_state, "invalid_request");
     };
+    let Some(now) = now_secs() else {
+        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
+    };
     let request = ApprovalRequest {
         client_redirect_uri,
         client_state: query.state,
         code_challenge,
         binding: random_string(32),
-        expires_at: now_secs() + APPROVAL_TTL_SECS,
+        expires_at: now + APPROVAL_TTL_SECS,
     };
     let pending = PendingAuthorization {
         client_redirect_uri: request.client_redirect_uri.clone(),
