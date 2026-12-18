@@ -31,13 +31,16 @@ pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>
             approval_page_url: Some("https://approval.example/oauth/mcp/authorize".into()),
             oauth_authorize_url: None,
             oauth_token_url: None,
+            oauth_revocation_url: None,
             oauth_send_audience: true,
         },
         // Preset so issuer.example is never contacted. Equals the Auth0 paths.
         oauth_discovery: OnceLock::from(DiscoveredEndpoints {
             authorization_endpoint: "https://issuer.example/authorize".into(),
             token_endpoint: "https://issuer.example/oauth/token".into(),
+            revocation_endpoint: None,
         }),
+        oauth_discovery_failed_at: Default::default(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
             "registry".into(),
