@@ -62,7 +62,7 @@ async fn discover_logged(state: &crate::mcp::AppState) -> (Option<DiscoveredEndp
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
     let found = discover(state).await;
-    let output = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    let output = logs.contents();
     (found, output)
 }
 
