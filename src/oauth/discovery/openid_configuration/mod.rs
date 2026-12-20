@@ -10,14 +10,12 @@ struct OpenIdConfiguration {
     revocation_endpoint: Option<String>,
 }
 
-/// Returns both required endpoints, or `None` when either one is missing or not a secure URL.
+/// Returns both required endpoints, or `None` when either one is missing or not an absolute URL.
 pub(crate) fn parse_openid_configuration(body: &[u8]) -> Option<DiscoveredEndpoints> {
     let document: OpenIdConfiguration = serde_json::from_slice(body).ok()?;
     Some(DiscoveredEndpoints {
-        authorization_endpoint: document
-            .authorization_endpoint
-            .filter(|value| secure_url(value))?,
-        token_endpoint: document.token_endpoint.filter(|value| secure_url(value))?,
+        authorization_endpoint: absolute_url(document.authorization_endpoint)?,
+        token_endpoint: absolute_url(document.token_endpoint)?,
         revocation_endpoint: document
             .revocation_endpoint
             .filter(|value| secure_url(value)),
@@ -34,6 +32,10 @@ fn secure_url(value: &str) -> bool {
         },
         Err(_) => false,
     }
+}
+
+fn absolute_url(value: Option<String>) -> Option<String> {
+    value.filter(|candidate| Url::parse(candidate).is_ok())
 }
 
 #[cfg(test)]
