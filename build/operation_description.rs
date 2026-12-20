@@ -16,10 +16,53 @@ pub fn description(operation: &Map<String, Value>, fallback: &str) -> String {
     }
 }
 
+const RUN_ORDER_OPERATIONS: [&str; 5] = [
+    "create_run_for_flow",
+    "set_run_plan",
+    "execute_run",
+    "submit_run_result",
+    "review_run",
+];
+const RUN_ORDER: &str = "Run order: create_run_for_flow -> set_run_plan -> execute_run -> submit_run_result -> review_run.";
+
+/// Registry text plus the gateway-side run order for the run tools.
+pub fn for_operation(operation: &Map<String, Value>, operation_id: &str) -> String {
+    let text = description(operation, operation_id);
+    if RUN_ORDER_OPERATIONS.contains(&operation_id) {
+        format!("{text}\n\n{RUN_ORDER}")
+    } else {
+        text
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::description;
+    use super::{description, for_operation};
     use serde_json::json;
+
+    #[test]
+    fn run_tools_state_the_run_order_and_other_tools_do_not() {
+        let operation = json!({"summary":"Summary"});
+        for id in [
+            "create_run_for_flow",
+            "set_run_plan",
+            "execute_run",
+            "submit_run_result",
+            "review_run",
+        ] {
+            let text = for_operation(operation.as_object().unwrap(), id);
+            assert!(
+                text.ends_with(
+                    "Run order: create_run_for_flow -> set_run_plan -> execute_run -> submit_run_result -> review_run."
+                ),
+                "{id}: {text}"
+            );
+        }
+        assert_eq!(
+            for_operation(operation.as_object().unwrap(), "list_runs"),
+            "Summary"
+        );
+    }
 
     #[test]
     fn preserves_source_summary_and_detail_with_fallbacks() {
