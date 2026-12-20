@@ -1,6 +1,6 @@
 use std::time::{SystemTime, SystemTimeError, UNIX_EPOCH};
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use rand::{Rng, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
 
