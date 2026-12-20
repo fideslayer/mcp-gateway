@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use opentelemetry::{global, trace::TracerProvider as _};
+use opentelemetry::{global, propagation::TextMapCompositePropagator, trace::TracerProvider as _};
 use opentelemetry_sdk::{propagation::TraceContextPropagator, trace::SdkTracerProvider};
 use tracing::Instrument;
 use tracing_subscriber::layer::SubscriberExt;
@@ -19,6 +19,23 @@ const SERVER_ERROR: &str =
 /// Declares 500 bytes and sends only the first few, then closes the socket.
 const TRUNCATED: &str =
     "HTTP/1.1 200 OK\r\ncontent-length: 500\r\nconnection: close\r\n\r\n{\"auth";
+
+/// Sets the global trace-context propagator for one test. On drop it puts an empty propagator, which injects nothing like the default back,
+/// because the OpenTelemetry API cannot hand out the previous propagator.
+struct PropagatorGuard;
+
+impl PropagatorGuard {
+    fn install() -> Self {
+        global::set_text_map_propagator(TraceContextPropagator::new());
+        Self
+    }
+}
+
+impl Drop for PropagatorGuard {
+    fn drop(&mut self) {
+        global::set_text_map_propagator(TextMapCompositePropagator::new(Vec::new()));
+    }
+}
 
 /// Loopback server on a raw socket. It records the request head and writes `reply` verbatim.
 fn raw_idp(reply: &'static str) -> (String, Arc<Mutex<String>>) {
@@ -83,7 +100,7 @@ async fn the_discovery_request_carries_the_active_trace_context() {
     let (base, seen) = raw_idp(SERVER_ERROR);
     let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
     use_issuer(&mut state, base);
-    global::set_text_map_propagator(TraceContextPropagator::new());
+    let _propagator = PropagatorGuard::install();
     let provider = SdkTracerProvider::builder().build();
     let subscriber = tracing_subscriber::registry()
         .with(tracing_opentelemetry::layer().with_tracer(provider.tracer("test")));
