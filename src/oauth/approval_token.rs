@@ -1,7 +1,7 @@
 use std::time::{SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use hmac::{Hmac, KeyInit, Mac};
-use rand::{Rng, distr::Alphanumeric};
+use rand::{RngExt, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
 
 use super::{
