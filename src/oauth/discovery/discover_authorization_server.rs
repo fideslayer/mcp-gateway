@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use axum::http::HeaderMap;
 
-use super::discovery_error_fields::{issuer_host_for_log, transport_error_kind};
+use super::fetch_logging::{issuer_host_for_log, transport_error_kind};
 use super::openid_configuration::parse_openid_configuration;
 use crate::mcp::AppState;
 

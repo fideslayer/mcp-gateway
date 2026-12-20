@@ -9,8 +9,8 @@ use opentelemetry_sdk::{propagation::TraceContextPropagator, trace::SdkTracerPro
 use tracing::Instrument;
 use tracing_subscriber::layer::SubscriberExt;
 
-use super::discover_authorization_server::{DiscoveredEndpoints, discover};
 use crate::auth::log_buffer_test_support::LogBuffer;
+use crate::oauth::discovery::discover_authorization_server::{DiscoveredEndpoints, discover};
 use crate::oauth::oauth_discovery_test_support::UNREACHABLE_AUTH_SERVICE;
 use crate::oauth::oauth_test_state::{oauth_test_state, use_issuer};
 
