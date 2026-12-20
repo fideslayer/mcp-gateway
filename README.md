@@ -175,10 +175,8 @@ because they need Docker, Chromium or live registry access:
 `scripts/validate-registry-submodule.sh` and `scripts/check-signed-rest.sh`
 (see that file's header).
 
-Because contract submodules can be private, the image build needs read access to
-every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
-secret with read-only access to `fideslayer/registry`; the workflow falls back to
-its repository token when that token already has the required access.
+The contract submodules are public: CI checks them out with the default repository
+token and needs no extra secret.
 
 
 ## Security boundary

@@ -12,7 +12,7 @@ name: Checks
 #   fetch would fail, and it breaks whenever registry main moves.
 #   scripts/check-signed-rest.sh needs Docker (Postgres), headless Chromium and an
 #   Auth Service checkout, and takes minutes.
-# Fork PRs are skipped: the job reads the private registry with REGISTRY_READ_TOKEN.
+# Fork PRs are skipped.
 
 on:
   pull_request:
@@ -37,7 +37,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # REGISTRY_READ_TOKEN reads only fideslayer/registry, so only the submodule uses it.
+      # fideslayer/registry is public: the checkout needs no token, so Dependabot runs work.
       - name: Read the registry submodule commit
         id: registry
         # An empty ref makes the next checkout fall back to registry main: fail instead.
@@ -55,7 +55,6 @@ jobs:
           repository: fideslayer/registry
           path: openapi/contracts/registry
           ref: ${{ steps.registry.outputs.sha }}
-          token: ${{ secrets.REGISTRY_READ_TOKEN }}
           persist-credentials: false
 
       # Only actions/* is allowed in this repository, so the toolchain comes from the runner image.
