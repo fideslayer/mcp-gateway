@@ -2,21 +2,17 @@ mod auth;
 mod gateway_configuration;
 mod gateway_observability;
 mod gateway_request_trace;
+mod gateway_routes;
 mod gateway_telemetry_logs;
 mod mcp;
 mod oauth;
 mod product_analytics;
 mod trusted_http_client;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
-use axum::{Router, middleware, routing::get};
+use axum::middleware;
 use gateway_configuration::GatewayConfiguration;
-use mcp::{
-    AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog, health,
-    protected_resource_metadata, streamable_http_config,
-};
-use rmcp::transport::streamable_http_server::{
-    StreamableHttpService, session::never::NeverSessionManager,
-};
+use gateway_routes::gateway_routes;
+use mcp::{AppState, available_mcp_tool_catalog::AvailableMcpToolCatalog, mcp_routes};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tracing::info;
@@ -52,19 +48,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let state = Arc::new(AppState {
         oauth_pending: Default::default(),
+        oauth_discovery: Default::default(),
+        oauth_discovery_failed_at: Default::default(),
         config,
         client,
         catalog,
     });
     let allowed_origins = state.config.allowed_origins.clone();
-    let mcp_state = state.clone();
-    let mcp_service = StreamableHttpService::new(
-        move || Ok(McpGateway::new(mcp_state.clone())),
-        NeverSessionManager::default().into(),
-        streamable_http_config(allowed_hosts, allowed_origins),
-    );
     let app = gateway_routes()
-        .nest_service("/mcp", mcp_service)
+        .merge(mcp_routes(state.clone(), allowed_hosts, allowed_origins))
         .with_state(state.clone());
     let app = match auth {
         Some(auth) => app.layer(middleware::from_fn_with_state(
@@ -78,20 +70,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     info!(%bind, "FidesLayer MCP gateway listening");
     axum::serve(listener, app).await?;
     Ok(())
-}
-
-fn gateway_routes() -> Router<Arc<AppState>> {
-    Router::new()
-        .route("/health", get(health))
-        .route(
-            "/.well-known/oauth-protected-resource",
-            get(protected_resource_metadata),
-        )
-        .route(
-            "/mcp/.well-known/oauth-protected-resource",
-            get(protected_resource_metadata),
-        )
-        .merge(oauth::oauth_routes())
 }
 
 #[cfg(test)]

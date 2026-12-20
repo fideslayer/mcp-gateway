@@ -31,6 +31,8 @@ async fn forwards_workspace_discovery_without_a_workspace_selection_or_signed_co
     tokio::spawn(axum::serve(listener, app).into_future());
     let gateway = McpGateway::new(Arc::new(AppState {
         oauth_pending: Default::default(),
+        oauth_discovery: Default::default(),
+        oauth_discovery_failed_at: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

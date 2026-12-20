@@ -1,5 +1,9 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, OnceLock},
+};
 
+use super::discovery::discover_authorization_server::DiscoveredEndpoints;
 use crate::{
     gateway_configuration::GatewayConfiguration,
     mcp::{AppState, available_mcp_tool_catalog::AvailableMcpToolCatalog},
@@ -25,7 +29,18 @@ pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>
             posthog: None,
             oauth_client_id: oauth_client_id.map(str::to_owned),
             approval_page_url: Some("https://approval.example/oauth/mcp/authorize".into()),
+            oauth_authorize_url: None,
+            oauth_token_url: None,
+            oauth_revocation_url: None,
+            oauth_send_audience: true,
         },
+        // Preset so issuer.example is never contacted. Equals the Auth0 paths.
+        oauth_discovery: OnceLock::from(DiscoveredEndpoints {
+            authorization_endpoint: "https://issuer.example/authorize".into(),
+            token_endpoint: "https://issuer.example/oauth/token".into(),
+            revocation_endpoint: None,
+        }),
+        oauth_discovery_failed_at: Default::default(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
             "registry".into(),
@@ -33,4 +48,11 @@ pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>
         )]))
         .unwrap(),
     })
+}
+
+/// Points the state at another issuer and drops the cached discovery for issuer.example.
+pub(crate) fn use_issuer(state: &mut Arc<AppState>, issuer: impl Into<String>) {
+    let state = Arc::make_mut(state);
+    state.config.authorization_server = issuer.into();
+    state.oauth_discovery = Default::default();
 }

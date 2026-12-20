@@ -33,6 +33,8 @@ async fn forwards_system_and_flow_filters_without_leaking_workspace_into_the_que
     let tool = list_runs_query_tool(format!("http://{address}"));
     let gateway = McpGateway::new(Arc::new(AppState {
         oauth_pending: Default::default(),
+        oauth_discovery: Default::default(),
+        oauth_discovery_failed_at: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

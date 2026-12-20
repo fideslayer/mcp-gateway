@@ -39,6 +39,8 @@ async fn assert_workspace_query_forwarded(arguments: serde_json::Value) {
     let tool = workspace_query_tool(format!("http://{address}"));
     let gateway = McpGateway::new(Arc::new(AppState {
         oauth_pending: Default::default(),
+        oauth_discovery: Default::default(),
+        oauth_discovery_failed_at: Default::default(),
         config: config(),
         client: reqwest::Client::new(),
         catalog: AvailableMcpToolCatalog::default(),

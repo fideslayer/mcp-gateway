@@ -10,7 +10,7 @@ use tower_http::cors::{Any, CorsLayer};
 use super::{
     approve_redirect::approve, authorization_server_metadata::authorization_server_metadata,
     authorize_redirect::authorize, callback_redirect::callback, register_client::register_client,
-    token_proxy::token,
+    token_proxy::token, token_revoke::revoke,
 };
 use crate::mcp::AppState;
 
@@ -28,6 +28,7 @@ pub fn oauth_routes() -> Router<Arc<AppState>> {
         )
         .route("/register", post(register_client))
         .route("/oauth/token", post(token))
+        .route("/oauth/revoke", post(revoke))
         .layer(cors);
     let navigation_routes = Router::new()
         .route("/oauth/authorize", get(authorize))

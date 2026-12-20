@@ -47,7 +47,7 @@ async fn reject_with_verify_status(
         .await
         .map(|_| ());
     server.abort();
-    let output = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    let output = logs.contents();
     (result, output)
 }
 

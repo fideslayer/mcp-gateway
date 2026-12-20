@@ -1,0 +1,92 @@
+name: Checks
+
+# Pull request gate. Runs the fast, deterministic Rust checks that the removed
+# pre-push hook ran:
+#   cargo fmt --all -- --check
+#   cargo clippy --locked --all-targets --all-features -- -D warnings
+#   cargo nextest run --locked
+#   scripts/linecheck.sh
+# Two checks stay manual, on purpose:
+#   scripts/validate-registry-submodule.sh compares the pinned registry commit to
+#   the live origin/main; the checkout uses persist-credentials: false, so its
+#   fetch would fail, and it breaks whenever registry main moves.
+#   scripts/check-signed-rest.sh needs Docker (Postgres), headless Chromium and an
+#   Auth Service checkout, and takes minutes.
+# Fork PRs are skipped: the job reads the private registry with REGISTRY_READ_TOKEN.
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Format, lint, test and line limit
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # REGISTRY_READ_TOKEN reads only fideslayer/registry, so only the submodule uses it.
+      - name: Read the registry submodule commit
+        id: registry
+        # An empty ref makes the next checkout fall back to registry main: fail instead.
+        run: |
+          set -euo pipefail
+          sha=$(git ls-tree HEAD openapi/contracts/registry | awk '{print $3}')
+          if ! printf '%s' "$sha" | grep -Eqx '[0-9a-f]{40}'; then
+            echo "::error::Registry gitlink SHA is empty or not 40 hex chars: '$sha'"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: fideslayer/registry
+          path: openapi/contracts/registry
+          ref: ${{ steps.registry.outputs.sha }}
+          token: ${{ secrets.REGISTRY_READ_TOKEN }}
+          persist-credentials: false
+
+      # Only actions/* is allowed in this repository, so the toolchain comes from the runner image.
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
+
+      - name: Cache cargo tools and registry
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: checks-tools-${{ runner.os }}-nextest-0.9.140-linecheck-1.2.0-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Install cargo-nextest and linecheck
+        run: |
+          set -euo pipefail
+          cargo nextest --version 2>/dev/null | grep -q ' 0.9.140 ' \
+            || cargo install cargo-nextest --version 0.9.140 --locked
+          linecheck --version 2>/dev/null | grep -q ' 1.2.0' \
+            || cargo install linecheck --version 1.2.0 --locked
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+
+      - name: Run tests
+        run: cargo nextest run --locked
+
+      - name: Check source file line limit
+        run: scripts/linecheck.sh

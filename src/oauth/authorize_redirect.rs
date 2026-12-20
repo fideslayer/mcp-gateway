@@ -12,9 +12,9 @@ use super::{
     approval_token::{ApprovalRequest, approval_key, now_secs, random_string, seal},
     binding_cookie::{APPROVAL_TTL_SECS, binding_cookie},
     browser_error_page::invalid_request_page,
+    client_redirect_uri::is_allowed_client_redirect_uri,
     error_redirect::error_redirect,
     found_redirect::found_redirect,
-    loopback_redirect_uri::is_loopback_redirect_uri,
     oauth_error::oauth_error,
     pending_authorization_store::PendingAuthorization,
 };
@@ -33,7 +33,7 @@ pub async fn authorize(
     };
     let Some(client_redirect_uri) = query
         .redirect_uri
-        .filter(|uri| is_loopback_redirect_uri(uri))
+        .filter(|uri| is_allowed_client_redirect_uri(uri))
     else {
         return invalid_request_page();
     };
@@ -55,12 +55,15 @@ pub async fn authorize(
     let Some(code_challenge) = query.code_challenge.filter(|value| !value.is_empty()) else {
         return error_redirect(&client_redirect_uri, client_state, "invalid_request");
     };
+    let Some(now) = now_secs() else {
+        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
+    };
     let request = ApprovalRequest {
         client_redirect_uri,
         client_state: query.state,
         code_challenge,
         binding: random_string(32),
-        expires_at: now_secs() + APPROVAL_TTL_SECS,
+        expires_at: now + APPROVAL_TTL_SECS,
     };
     let pending = PendingAuthorization {
         client_redirect_uri: request.client_redirect_uri.clone(),

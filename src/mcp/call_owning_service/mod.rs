@@ -41,6 +41,8 @@ mod response_order_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
 #[cfg(test)]
+mod workspace_path_conflict_tests;
+#[cfg(test)]
 mod workspace_path_tests;
 #[cfg(test)]
 mod workspace_query_tests;

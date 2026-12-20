@@ -1,4 +1,4 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, SystemTimeError, UNIX_EPOCH};
 
 use hmac::{Hmac, Mac};
 use rand::{Rng, distr::Alphanumeric};
@@ -23,10 +23,13 @@ pub(super) struct ApprovalRequest {
 
 type HmacSha256 = Hmac<Sha256>;
 
-pub(super) fn now_secs() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
+/// Seconds since the Unix epoch, or `None` when the clock reads before it. Callers fail closed, so a broken clock never makes a token live forever.
+pub(super) fn now_secs() -> Option<u64> {
+    epoch_secs(SystemTime::now().duration_since(UNIX_EPOCH))
+}
+
+pub(super) fn epoch_secs(elapsed: Result<std::time::Duration, SystemTimeError>) -> Option<u64> {
+    elapsed.ok().map(|elapsed| elapsed.as_secs())
 }
 
 pub(super) fn random_string(length: usize) -> String {

@@ -51,14 +51,19 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_RESOURCE_METADATA_URL` | `{MCP_RESOURCE_URI}/.well-known/oauth-protected-resource` | Protected Resource Metadata URL advertised on `401`; override only if it is not derivable from `MCP_RESOURCE_URI` |
 | `MCP_ALLOWED_ORIGINS` | resource origin | Comma-separated browser origins allowed at the MCP transport boundary |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
+| `MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER` | `false` | Permit a non-loopback `http://` `MCP_AUTHORIZATION_SERVER` for on-prem deployments on a trusted network; the default requires HTTPS |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
 | `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |
 | `POSTHOG_HOST` | `https://eu.i.posthog.com` | PostHog capture host used when `POSTHOG_PROJECT_TOKEN` is set |
 | `MCP_OAUTH_CLIENT_ID` | — | Shared public Auth0 client ID returned to every MCP client by `/register`; blank or unset answers 503 on `/register`, `/oauth/authorize` and `/oauth/token` |
 | `MCP_APPROVAL_PAGE_URL` | — | Web page where the signed-in person approves agent access; `/oauth/authorize` sends the browser there first. HTTPS, or `http` on loopback only. Blank or unset answers 503 on `/oauth/authorize` |
+| `MCP_OAUTH_AUTHORIZE_URL` | — | Overrides the authorization endpoint found in the issuer OpenID configuration. HTTPS, or `http` on loopback only |
+| `MCP_OAUTH_TOKEN_URL` | — | Overrides the token endpoint found in the issuer OpenID configuration. HTTPS, or `http` on loopback only |
+| `MCP_OAUTH_REVOCATION_URL` | — | Overrides the revocation endpoint (RFC 7009, `POST /oauth/revoke`) found in the issuer OpenID configuration, else `{issuer}/oauth/revoke`. HTTPS, or `http` on loopback only |
+| `MCP_OAUTH_SEND_AUDIENCE` | `true` | Send the `audience` parameter on `/oauth/authorize`; set `false` for issuers that reject it |
 
-The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback` and `/oauth/token`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI.
+The gateway answers OAuth dynamic client registration itself and never calls Auth0 for it. It serves `/.well-known/oauth-authorization-server`, `/register`, `/oauth/authorize`, `/oauth/callback`, `/oauth/token` and `/oauth/revoke`. Auth0 does not accept any-port loopback callbacks, so the gateway proxies the authorization-code flow: register `<MCP_RESOURCE_URI>/oauth/callback` as the allowed callback URL of the shared Auth0 client, and the gateway forwards each code to the client's own loopback redirect URI or to one of the two exact Claude connector callbacks (`https://claude.ai/api/mcp/auth_callback`, `https://claude.com/api/mcp/auth_callback`).
 
 ## Run and verify
 
@@ -102,7 +107,7 @@ Auth0 calls back to `<MCP_RESOURCE_URI>/oauth/callback`. The gateway forwards th
 Claude Code needs only the gateway URL. The gateway answers dynamic client
 registration itself through `POST /register`, which returns the shared public
 client ID. Auth0 calls back to `<MCP_RESOURCE_URI>/oauth/callback`, and the
-gateway forwards the authorization code to the client's loopback redirect:
+gateway forwards the authorization code to the client's loopback redirect or Claude connector callback:
 
 ```sh
 claude mcp add --transport http fideslayer http://127.0.0.1:8080/mcp
@@ -164,11 +169,11 @@ Install the tracked git hooks (pre-commit, post-merge and others) once per check
 ./scripts/install-hooks.sh
 ```
 
-There is no pre-push hook and no automatic test gate: GitHub Actions only builds
-images. Run the checks by hand when needed (`scripts/linecheck.sh` needs
-`cargo install linecheck --version 1.2.0 --locked`): `cargo fmt --all -- --check`,
-`cargo nextest run --locked`, `cargo clippy --locked --all-targets --all-features -- -D warnings`,
-`scripts/linecheck.sh`, `scripts/validate-registry-submodule.sh`, `scripts/check-signed-rest.sh`.
+There is no pre-push hook. CI runs the checks listed in
+`.github/workflows/checks.yml` on each pull request. Two checks stay manual,
+because they need Docker, Chromium or live registry access:
+`scripts/validate-registry-submodule.sh` and `scripts/check-signed-rest.sh`
+(see that file's header).
 
 Because contract submodules can be private, the image build needs read access to
 every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
@@ -190,10 +195,10 @@ The gateway is fail-closed by default and now requires:
 - No caller bearer, unsigned principal, or arbitrary client headers forwarded downstream. The internal key and signed context go only to configured owning services; HTTP redirects are never followed.
 - Read-only OpenAPI operations only; mutations remain disabled by default.
 
-The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, authenticate the nonce, and enforce final workspace/System authorization. The v1
+The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, authenticate the nonce, and enforce final workspace/System authorization. The v2
 assertion has a short freshness window but no single-use nonce replay store. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
 
-The assertion uses `v1\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}` as its canonical payload and sends `x-fideslayer-context-version`, `-sub`, `-workspace-id`, `-issued-at`, `-nonce`, and `-signature` headers. Signatures are lowercase hexadecimal HMAC-SHA256 values.
+The assertion uses `v2\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}\nmcp\nmcp_oauth\n-` as its canonical payload: the channel is always `mcp`, the credential type is always `mcp_oauth`, and the client is `-` because the gateway does not know the OAuth client id. It sends `x-fideslayer-context-version`, `-sub`, `-workspace-id`, `-issued-at`, `-nonce`, `-channel`, `-credential-type`, `-client`, and `-signature` headers. Profile and client names are not signed, so the gateway does not send them. Signatures are lowercase hexadecimal HMAC-SHA256 values.
 
 Required production configuration is documented in `.env.example`. Never commit the downstream key or JWT credentials.
 

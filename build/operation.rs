@@ -55,7 +55,7 @@ fn tool(
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
         .ok_or("operationId must be a non-empty string")?;
-    let description = operation_description::description(operation, local);
+    let description = operation_description::for_operation(operation, local);
     Ok(Tool {
         name: format!("{}__{local}", service.id),
         service_id: service.id.clone(),

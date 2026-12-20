@@ -15,10 +15,10 @@ pub struct TelemetryGuard {
 impl Drop for TelemetryGuard {
     fn drop(&mut self) {
         if let Some(Err(error)) = self.provider.take().map(|provider| provider.shutdown()) {
-            eprintln!("OpenTelemetry shutdown failed: {error}");
+            tracing::error!(%error, "OpenTelemetry shutdown failed");
         }
         if let Some(Err(error)) = self.logger.take().map(|logger| logger.shutdown()) {
-            eprintln!("OpenTelemetry log shutdown failed: {error}");
+            tracing::error!(%error, "OpenTelemetry log shutdown failed");
         }
     }
 }

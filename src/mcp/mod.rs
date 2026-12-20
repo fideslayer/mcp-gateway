@@ -9,11 +9,22 @@ pub(crate) mod tool_contract;
 
 #[cfg(test)]
 mod authorize_mutation_tests;
+mod json_rpc_guard;
 mod list_available_mcp_tools;
 mod select_available_mcp_tool;
 #[path = "server_handler/server_handler.rs"]
 mod server_handler;
+#[cfg(test)]
+mod streamable_http_compliance;
 mod transport;
+
+use std::sync::Arc;
+
+use axum::{Router, middleware::from_fn};
+use json_rpc_guard::reject_malformed_json_rpc;
+use rmcp::transport::streamable_http_server::{
+    StreamableHttpService, session::never::NeverSessionManager,
+};
 
 pub use handle_mcp_tool_call::McpGateway;
 pub(crate) use transport::streamable_http_config;
@@ -24,9 +35,30 @@ pub struct AppState {
     pub client: reqwest::Client,
     pub catalog: available_mcp_tool_catalog::AvailableMcpToolCatalog,
     pub oauth_pending: crate::oauth::PendingAuthorizationStore,
+    /// Successful OpenID discovery result, cached for the process lifetime.
+    pub oauth_discovery: std::sync::OnceLock<crate::oauth::DiscoveredEndpoints>,
+    /// When the last discovery attempt failed. A failure is not retried for a short time.
+    pub oauth_discovery_failed_at: std::sync::Arc<tokio::sync::Mutex<Option<std::time::Instant>>>,
 }
 
-use std::sync::Arc;
+/// Serves the MCP Streamable HTTP endpoint at `/mcp`. Used by the binary and by tests.
+pub(crate) fn mcp_routes<S>(
+    state: Arc<AppState>,
+    allowed_hosts: Vec<String>,
+    allowed_origins: Vec<String>,
+) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    let service = StreamableHttpService::new(
+        move || Ok(McpGateway::new(state.clone())),
+        NeverSessionManager::default().into(),
+        streamable_http_config(allowed_hosts, allowed_origins),
+    );
+    Router::new()
+        .nest_service("/mcp", service)
+        .layer(from_fn(reject_malformed_json_rpc))
+}
 
 use axum::{Json, extract::State, response::IntoResponse};
 use serde_json::json;
