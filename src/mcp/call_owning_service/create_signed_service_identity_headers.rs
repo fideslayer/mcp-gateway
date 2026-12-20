@@ -1,4 +1,4 @@
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use http::{HeaderMap, HeaderValue};
 use sha2::Sha256;
 
@@ -19,7 +19,7 @@ impl ServiceIdentityAssertion {
         let mut mac = HmacSha256::new_from_slice(self.secret.as_bytes())
             .map_err(|_| ServiceIdentityAssertionError::SigningKey)?;
         mac.update(payload.as_bytes());
-        let signature = format!("{:x}", mac.finalize().into_bytes());
+        let signature = hex::encode(mac.finalize().into_bytes());
         let mut headers = HeaderMap::new();
         for (name, value) in [
             ("x-fideslayer-context-version", VERSION.to_string()),
