@@ -58,3 +58,31 @@ fn ignores_a_plain_http_revocation_endpoint_on_a_remote_host() {
         None
     );
 }
+
+#[test]
+fn rejects_a_plain_http_authorization_endpoint_on_a_remote_host() {
+    let body = br#"{"authorization_endpoint":"http://idp.example/authorize","token_endpoint":"https://idp.example/oauth/token"}"#;
+
+    assert_eq!(parse_openid_configuration(body), None);
+}
+
+#[test]
+fn rejects_a_plain_http_token_endpoint_on_a_remote_host() {
+    let body = br#"{"authorization_endpoint":"https://idp.example/authorize","token_endpoint":"http://idp.example/oauth/token"}"#;
+
+    assert_eq!(parse_openid_configuration(body), None);
+}
+
+#[test]
+fn accepts_plain_http_endpoints_on_loopback_hosts() {
+    let body = br#"{"authorization_endpoint":"http://localhost:8080/authorize","token_endpoint":"http://[::1]:8080/oauth/token"}"#;
+
+    assert_eq!(
+        parse_openid_configuration(body),
+        Some(DiscoveredEndpoints {
+            authorization_endpoint: "http://localhost:8080/authorize".into(),
+            token_endpoint: "http://[::1]:8080/oauth/token".into(),
+            revocation_endpoint: None,
+        })
+    );
+}
