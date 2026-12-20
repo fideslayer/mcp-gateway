@@ -1,5 +1,8 @@
 use std::time::{Duration, Instant};
 
+use axum::http::HeaderMap;
+
+use super::discovery_error_fields::{issuer_host_for_log, transport_error_kind};
 use super::openid_configuration::parse_openid_configuration;
 use crate::mcp::AppState;
 
@@ -47,18 +50,41 @@ pub(crate) async fn discover_for_revocation(state: &AppState) -> Option<Discover
 
 async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
     let issuer = state.config.authorization_server.trim_end_matches('/');
-    let response = state
+    let mut trace_headers = HeaderMap::new();
+    crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
+    let response = match state
         .client
         .get(format!("{issuer}/.well-known/openid-configuration"))
+        .headers(trace_headers)
         .timeout(DISCOVERY_TIMEOUT)
         .send()
         .await
-        .ok()?;
+    {
+        Ok(response) => response,
+        Err(error) => {
+            tracing::warn!(
+                issuer_host = %issuer_host_for_log(issuer),
+                reason = %transport_error_kind(&error),
+                "OAuth discovery request failed"
+            );
+            return None;
+        }
+    };
     if !response.status().is_success() {
         tracing::warn!(status = %response.status(), "OAuth discovery returned a non-success status");
         return None;
     }
-    let body = response.bytes().await.ok()?;
+    let body = match response.bytes().await {
+        Ok(body) => body,
+        Err(error) => {
+            tracing::warn!(
+                issuer_host = %issuer_host_for_log(issuer),
+                reason = %transport_error_kind(&error),
+                "OAuth discovery response body could not be read"
+            );
+            return None;
+        }
+    };
     let Some(discovered) = parse_openid_configuration(&body) else {
         tracing::warn!("OAuth discovery document lacks a usable authorization or token endpoint");
         return None;

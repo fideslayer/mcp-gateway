@@ -12,7 +12,7 @@ pub use validate_mcp_bearer_token::McpBearerTokenValidator;
 #[cfg(test)]
 mod authentication_capability_tests;
 #[cfg(test)]
-mod log_buffer_test_support;
+pub(crate) mod log_buffer_test_support;
 #[cfg(test)]
 mod validate_mcp_bearer_token_log_tests;
 #[cfg(test)]

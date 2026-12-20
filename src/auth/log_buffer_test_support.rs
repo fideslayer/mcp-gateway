@@ -4,7 +4,7 @@ use std::{
 };
 
 #[derive(Clone, Default)]
-pub(super) struct LogBuffer(pub(super) Arc<Mutex<Vec<u8>>>);
+pub(crate) struct LogBuffer(pub(crate) Arc<Mutex<Vec<u8>>>);
 
 impl io::Write for LogBuffer {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
