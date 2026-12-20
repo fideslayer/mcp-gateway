@@ -71,7 +71,11 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
         }
     };
     if !response.status().is_success() {
-        tracing::warn!(status = %response.status(), "OAuth discovery returned a non-success status");
+        tracing::warn!(
+            issuer_host = %issuer_host_for_log(issuer),
+            status = %response.status(),
+            "OAuth discovery returned a non-success status"
+        );
         return None;
     }
     let body = match response.bytes().await {
