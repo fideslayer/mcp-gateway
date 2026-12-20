@@ -29,4 +29,6 @@ mod not_applicable_tool_tests;
 #[cfg(test)]
 mod requires_workspace_selection_tests;
 #[cfg(test)]
+mod run_order_description_tests;
+#[cfg(test)]
 mod workspace_transfer_tests;
