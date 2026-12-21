@@ -59,6 +59,7 @@ fn config_can_advertise_local_resource_metadata_while_preserving_canonical_resou
         posthog: None,
         oauth_client_id: None,
         approval_page_url: None,
+        allow_insecure_authorization_server: false,
         oauth_authorize_url: None,
         oauth_token_url: None,
         oauth_revocation_url: None,

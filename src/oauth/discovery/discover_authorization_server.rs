@@ -89,7 +89,9 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
             return None;
         }
     };
-    let Some(discovered) = parse_openid_configuration(&body) else {
+    let Some(discovered) =
+        parse_openid_configuration(&body, state.config.allow_insecure_authorization_server)
+    else {
         tracing::warn!("OAuth discovery document lacks a usable authorization or token endpoint");
         return None;
     };

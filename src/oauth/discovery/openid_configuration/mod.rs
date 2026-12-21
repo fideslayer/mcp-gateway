@@ -10,32 +10,35 @@ struct OpenIdConfiguration {
     revocation_endpoint: Option<String>,
 }
 
-/// Returns both required endpoints, or `None` when either one is missing or not an absolute URL.
-pub(crate) fn parse_openid_configuration(body: &[u8]) -> Option<DiscoveredEndpoints> {
+/// Returns both required endpoints, or `None` when either one is missing or not allowed.
+/// `allow_insecure` (MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER) also allows plain HTTP to a remote host.
+pub(crate) fn parse_openid_configuration(
+    body: &[u8],
+    allow_insecure: bool,
+) -> Option<DiscoveredEndpoints> {
     let document: OpenIdConfiguration = serde_json::from_slice(body).ok()?;
+    let allowed = |value: Option<String>| value.filter(|url| allowed_url(url, allow_insecure));
     Some(DiscoveredEndpoints {
-        authorization_endpoint: absolute_url(document.authorization_endpoint)?,
-        token_endpoint: absolute_url(document.token_endpoint)?,
-        revocation_endpoint: document
-            .revocation_endpoint
-            .filter(|value| secure_url(value)),
+        authorization_endpoint: allowed(document.authorization_endpoint)?,
+        token_endpoint: allowed(document.token_endpoint)?,
+        revocation_endpoint: allowed(document.revocation_endpoint),
     })
 }
 
 /// HTTPS, or plain HTTP to a loopback host, the same rule as the endpoint overrides.
-fn secure_url(value: &str) -> bool {
+/// Plain HTTP to any host only when `allow_insecure` is set. No other scheme.
+fn allowed_url(value: &str, allow_insecure: bool) -> bool {
     match Url::parse(value) {
         Ok(url) => match url.scheme() {
             "https" => true,
-            "http" => matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
+            "http" => {
+                allow_insecure
+                    || matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+            }
             _ => false,
         },
         Err(_) => false,
     }
-}
-
-fn absolute_url(value: Option<String>) -> Option<String> {
-    value.filter(|candidate| Url::parse(candidate).is_ok())
 }
 
 #[cfg(test)]

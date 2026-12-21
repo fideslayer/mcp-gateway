@@ -85,6 +85,7 @@ impl GatewayConfiguration {
             approval_page_url: approval_page_url::from_configured_value(
                 std::env::var("MCP_APPROVAL_PAGE_URL").ok(),
             )?,
+            allow_insecure_authorization_server,
             oauth_authorize_url: oauth.authorize_url,
             oauth_token_url: oauth.token_url,
             oauth_revocation_url: oauth.revocation_url,

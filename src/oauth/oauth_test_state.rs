@@ -29,6 +29,7 @@ pub(crate) fn oauth_test_state(resource_uri: &str, oauth_client_id: Option<&str>
             posthog: None,
             oauth_client_id: oauth_client_id.map(str::to_owned),
             approval_page_url: Some("https://approval.example/oauth/mcp/authorize".into()),
+            allow_insecure_authorization_server: false,
             oauth_authorize_url: None,
             oauth_token_url: None,
             oauth_revocation_url: None,
