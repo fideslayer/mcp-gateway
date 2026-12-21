@@ -1,5 +1,6 @@
 use super::{
     super::discover_authorization_server::DiscoveredEndpoints, parse_openid_configuration,
+    plain_http_remote_allowed,
 };
 
 #[test]
@@ -77,8 +78,19 @@ fn rejects_plain_http_remote_endpoints_unless_insecure_is_allowed() {
 #[test]
 fn accepts_plain_http_loopback_endpoints_and_rejects_other_schemes() {
     let loopback = br#"{"authorization_endpoint":"http://localhost:8080/authorize","token_endpoint":"http://127.0.0.1:8080/token"}"#;
+    let ipv6_loopback = br#"{"authorization_endpoint":"http://[::1]:8080/authorize","token_endpoint":"http://[::1]:8080/token"}"#;
     let other_scheme = br#"{"authorization_endpoint":"javascript:alert(1)","token_endpoint":"https://idp.example/t"}"#;
 
     assert!(parse_openid_configuration(loopback, false).is_some());
+    assert!(parse_openid_configuration(ipv6_loopback, false).is_some());
     assert_eq!(parse_openid_configuration(other_scheme, true), None);
+}
+
+#[test]
+fn plain_http_remote_endpoints_need_the_flag_and_an_http_issuer() {
+    let http = "http://keycloak.internal:8080";
+    assert!(plain_http_remote_allowed(http, true));
+    assert!(!plain_http_remote_allowed("https://idp.example", true));
+    assert!(!plain_http_remote_allowed(http, false));
+    assert!(!plain_http_remote_allowed("https://idp.example", false));
 }

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use axum::http::HeaderMap;
 
 use super::fetch_logging::{issuer_host_for_log, transport_error_kind};
-use super::openid_configuration::parse_openid_configuration;
+use super::openid_configuration::{parse_openid_configuration, plain_http_remote_allowed};
 use crate::mcp::AppState;
 
 const DISCOVERY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -89,9 +89,9 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
             return None;
         }
     };
-    let Some(discovered) =
-        parse_openid_configuration(&body, state.config.allow_insecure_authorization_server)
-    else {
+    let allow_plain_http_remote =
+        plain_http_remote_allowed(issuer, state.config.allow_insecure_authorization_server);
+    let Some(discovered) = parse_openid_configuration(&body, allow_plain_http_remote) else {
         tracing::warn!("OAuth discovery document lacks a usable authorization or token endpoint");
         return None;
     };
