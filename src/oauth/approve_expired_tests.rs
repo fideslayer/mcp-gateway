@@ -9,7 +9,7 @@ use super::approve_test_support::{approve, start};
 use super::oauth_request_test_support::{CLIENT_ID, body_text};
 use super::oauth_test_state::oauth_test_state;
 
-async fn assert_expired_page(response: Response) {
+fn assert_expired_page(response: &Response) {
     assert_eq!(response.status(), StatusCode::FOUND);
     assert_eq!(
         response.headers()[LOCATION],
@@ -47,7 +47,7 @@ async fn a_missing_binding_cookie_gets_the_expired_page() {
     )
     .await;
 
-    assert_expired_page(response).await;
+    assert_expired_page(&response);
 }
 
 #[tokio::test]
@@ -63,7 +63,7 @@ async fn another_browsers_binding_cookie_is_rejected() {
     )
     .await;
 
-    assert_expired_page(response).await;
+    assert_expired_page(&response);
 }
 
 #[tokio::test]
@@ -78,7 +78,7 @@ async fn a_tampered_token_gets_the_expired_page() {
     )
     .await;
 
-    assert_expired_page(response).await;
+    assert_expired_page(&response);
 }
 
 #[tokio::test]
@@ -88,5 +88,5 @@ async fn a_missing_token_gets_the_expired_page() {
 
     let response = approve(&state, "decision=approve&preset=limited", Some(&cookie)).await;
 
-    assert_expired_page(response).await;
+    assert_expired_page(&response);
 }
