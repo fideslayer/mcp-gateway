@@ -1,4 +1,5 @@
 use std::{
+    sync::Arc,
     sync::atomic::Ordering,
     time::{Duration, Instant},
 };
@@ -60,4 +61,38 @@ async fn a_failed_discovery_is_not_held_off_for_authorize_and_token() {
     assert_eq!(discover(&state).await, None);
     assert_eq!(discover(&state).await, None);
     assert_eq!(idp.discovery_hits.load(Ordering::SeqCst), 2);
+}
+
+/// The document of an on-prem identity provider that advertises remote plain-HTTP endpoints.
+fn remote_plain_http_configuration(_base: &str) -> (StatusCode, String) {
+    (
+        StatusCode::OK,
+        r#"{"authorization_endpoint":"http://keycloak.internal/auth","token_endpoint":"http://keycloak.internal/token"}"#.into(),
+    )
+}
+
+#[tokio::test]
+async fn a_remote_plain_http_discovery_is_rejected_without_the_flag() {
+    let idp = fake_idp(remote_plain_http_configuration).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    use_issuer(&mut state, idp.base.clone());
+
+    assert_eq!(discover(&state).await, None);
+}
+
+#[tokio::test]
+async fn a_remote_plain_http_discovery_is_accepted_with_the_flag_and_an_http_issuer() {
+    let idp = fake_idp(remote_plain_http_configuration).await;
+    let mut state = oauth_test_state("https://mcp.example", Some("shared-public-client"));
+    use_issuer(&mut state, idp.base.clone());
+    Arc::make_mut(&mut state)
+        .config
+        .allow_insecure_authorization_server = true;
+
+    let discovered = discover(&state).await.unwrap();
+    assert_eq!(
+        discovered.authorization_endpoint,
+        "http://keycloak.internal/auth"
+    );
+    assert_eq!(discovered.token_endpoint, "http://keycloak.internal/token");
 }

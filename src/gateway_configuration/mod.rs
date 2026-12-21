@@ -33,6 +33,8 @@ pub struct GatewayConfiguration {
     pub service_base_urls: BTreeMap<String, String>,
     pub posthog: Option<PostHogConfiguration>,
     pub oauth_client_id: Option<String>,
+    /// MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER: accept plain-http discovered OAuth endpoints.
+    pub allow_insecure_authorization_server: bool,
     /// MCP_OAUTH_AUTHORIZE_URL: overrides the discovered authorization endpoint.
     pub oauth_authorize_url: Option<String>,
     /// MCP_OAUTH_TOKEN_URL: overrides the discovered token endpoint.
