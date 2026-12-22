@@ -20,6 +20,9 @@ struct Services {
 pub(super) struct Service {
     pub id: String,
     spec_path: String,
+    /// Operations this Gateway does not expose: operationId to the reason.
+    #[serde(default)]
+    hidden: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]

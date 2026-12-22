@@ -36,6 +36,10 @@ pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, String> {
             if operation.get("x-mcp-hide").and_then(Value::as_bool) == Some(true) {
                 continue;
             }
+            let id = operation.get("operationId").and_then(Value::as_str);
+            if id.is_some_and(|id| service.hidden.contains_key(id)) {
+                continue;
+            }
             tools.push(tool(service, path, item, operation, method, &schemas)?);
         }
     }

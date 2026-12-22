@@ -17,6 +17,9 @@ fn excludes_operations_marked_not_for_mcp() {
                     "operationId": "shown",
                     "x-mcp-read-only": true
                 }
+            },
+            "/not-here": {
+                "post": { "operationId": "not_here" }
             }
         }
     });
@@ -25,6 +28,7 @@ fn excludes_operations_marked_not_for_mcp() {
         &Service {
             id: "registry".to_string(),
             spec_path: "registry/openapi.json".to_string(),
+            hidden: [("not_here".to_string(), "reason".to_string())].into(),
         },
     )
     .expect("catalog parses");
