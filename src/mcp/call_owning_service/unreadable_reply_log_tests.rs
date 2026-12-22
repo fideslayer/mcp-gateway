@@ -1,10 +1,10 @@
 use http::StatusCode;
 
-use super::reply_call_fixture::call_with;
+use super::reply_call_fixture::{JSON_200, call_with};
 use crate::auth::log_buffer_test_support::LogBuffer;
 
 #[tokio::test]
-async fn unreadable_2xx_reply_logs_tool_and_trace_code_without_body_text() {
+async fn unreadable_2xx_reply_logs_tool_without_trace_code_or_body_text() {
     let logs = LogBuffer::default();
     let subscriber = tracing_subscriber::fmt()
         .with_writer(logs.clone())
@@ -15,24 +15,18 @@ async fn unreadable_2xx_reply_logs_tool_and_trace_code_without_body_text() {
     let error = call_with(
         "test__export",
         true,
-        true,
+        JSON_200,
         StatusCode::OK,
         "secret-reply-body",
     )
     .await
     .expect_err("an unreadable 2xx reply must fail");
 
-    let trace_code = error
-        .message
-        .split_once("Trace code: ")
-        .expect("the message names a trace code")
-        .1
-        .trim_end_matches('.');
-    assert_eq!(trace_code.len(), 32, "{trace_code}");
+    assert!(!error.message.contains("Trace code"), "{}", error.message);
     let logs = logs.contents();
     assert!(logs.contains("owning service reply unreadable"), "{logs}");
     assert!(logs.contains("tool=test__export"), "{logs}");
-    assert!(logs.contains(&format!("trace_code={trace_code}")), "{logs}");
+    assert!(!logs.contains("trace_code="), "{logs}");
     assert!(!logs.contains("secret-reply-body"), "{logs}");
     assert!(!logs.contains("127.0.0.1"), "{logs}");
 }
@@ -49,7 +43,7 @@ async fn unreadable_error_reply_logs_its_reason_once_without_body_text() {
     let result = call_with(
         "test__export",
         true,
-        true,
+        JSON_200,
         StatusCode::BAD_GATEWAY,
         "secret-reply-body",
     )

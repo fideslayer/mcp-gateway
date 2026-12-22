@@ -20,11 +20,14 @@ use crate::{
     },
 };
 
+pub(super) const JSON_200: &[u16] = &[200];
+pub(super) const NO_JSON: &[u16] = &[];
+
 /// Serves one reply from a local server and calls the owning-service path.
 pub(super) async fn call_with(
     tool_name: &str,
     read_only: bool,
-    json_reply: bool,
+    json_statuses: &'static [u16],
     status: StatusCode,
     body: &'static str,
 ) -> Result<CallToolResult, McpError> {
@@ -35,7 +38,7 @@ pub(super) async fn call_with(
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base_url = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(axum::serve(listener, app).into_future());
-    let result = call_at(tool_name, read_only, json_reply, base_url).await;
+    let result = call_at(tool_name, read_only, json_statuses, base_url).await;
     server.abort();
     result
 }
@@ -44,7 +47,7 @@ pub(super) async fn call_with(
 pub(super) async fn call_with_cut_off_reply(
     tool_name: &str,
     read_only: bool,
-    json_reply: bool,
+    json_statuses: &'static [u16],
 ) -> Result<CallToolResult, McpError> {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let base_url = format!("http://{}", listener.local_addr().unwrap());
@@ -56,19 +59,19 @@ pub(super) async fn call_with_cut_off_reply(
             .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n{\"partial\":")
             .unwrap();
     });
-    call_at(tool_name, read_only, json_reply, base_url).await
+    call_at(tool_name, read_only, json_statuses, base_url).await
 }
 
 async fn call_at(
     tool_name: &str,
     read_only: bool,
-    json_reply: bool,
+    json_statuses: &'static [u16],
     base_url: String,
 ) -> Result<CallToolResult, McpError> {
     let mut tool = workspace_path_tool(base_url);
     tool.name = tool_name.into();
     tool.read_only = read_only;
-    tool.json_reply = json_reply;
+    tool.json_statuses = json_statuses.to_vec();
     let gateway = McpGateway::new(Arc::new(AppState {
         oauth_pending: Default::default(),
         oauth_discovery: Default::default(),

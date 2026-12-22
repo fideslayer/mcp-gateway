@@ -1,6 +1,6 @@
 use super::{
     map_owning_service_failure_to_mcp_error::{
-        log_unreadable_error_reply, owning_service_reply_unreadable,
+        log_non_json_success_reply, log_unreadable_error_reply, owning_service_reply_unreadable,
     },
     unreadable_reply::UnreadableReply,
 };
@@ -9,17 +9,23 @@ use http::request::Parts;
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
 
-/// Reads the JSON body. An empty reply becomes Null. A 2xx reply that is not
-/// JSON becomes Null when the contract declares no JSON reply; any other
-/// unreadable 2xx reply fails. A non-2xx reply keeps a Null body.
+/// Reads the JSON body, decided per status. An empty or non-JSON 2xx reply is an
+/// error only when the contract declares JSON for that status. Otherwise it
+/// becomes Null, and a non-JSON one is logged. A non-2xx reply keeps a Null body.
 pub(super) async fn read_owning_service_body(
     response: reqwest::Response,
     tool: &AvailableMcpTool,
     parts: &Parts,
 ) -> Result<Value, McpError> {
     let status = response.status();
+    let declares_json = tool.json_statuses.contains(&status.as_u16());
     let reply = match response.bytes().await {
-        Ok(bytes) if bytes.is_empty() => return Ok(Value::Null),
+        Ok(bytes) if bytes.is_empty() => {
+            if !(status.is_success() && declares_json) {
+                return Ok(Value::Null);
+            }
+            UnreadableReply::Empty
+        }
         Ok(bytes) => match serde_json::from_slice(&bytes) {
             Ok(value) => return Ok(value),
             Err(_) => UnreadableReply::NotJson,
@@ -31,7 +37,8 @@ pub(super) async fn read_owning_service_body(
         log_unreadable_error_reply(tool, status, &reply, parts);
         return Ok(Value::Null);
     }
-    if !tool.json_reply && matches!(reply, UnreadableReply::NotJson) {
+    if !declares_json && matches!(reply, UnreadableReply::NotJson) {
+        log_non_json_success_reply(tool, status);
         return Ok(Value::Null);
     }
     Err(owning_service_reply_unreadable(tool, status, &reply, parts))

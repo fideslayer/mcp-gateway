@@ -17,7 +17,7 @@ pub struct Tool {
     method: String,
     path: String,
     read_only: bool,
-    json_reply: bool,
+    json_statuses: Vec<u16>,
 }
 
 pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, String> {
@@ -70,7 +70,7 @@ fn tool(
             .get("x-mcp-read-only")
             .and_then(Value::as_bool)
             .unwrap_or(method == "GET"),
-        json_reply: contract_json_reply::declares_json_reply(operation),
+        json_statuses: contract_json_reply::json_statuses(operation)?,
     })
 }
 

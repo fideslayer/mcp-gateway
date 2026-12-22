@@ -52,7 +52,7 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
     let logs = logs.contents();
     assert!(logs.contains("reason=connect"), "{logs}");
     assert!(logs.contains("tool=test__read"), "{logs}");
-    assert!(logs.contains("trace_code="), "{logs}");
+    assert!(!logs.contains("trace_code="), "{logs}");
     assert!(!logs.contains("fake-signature"), "{logs}");
     assert!(!format!("{error:?}").contains("fake-signature"));
 }

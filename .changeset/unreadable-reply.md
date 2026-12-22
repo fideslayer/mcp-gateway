@@ -1,4 +1,4 @@
 ---
 "fideslayer-mcp-gateway": patch
 ---
-Return an error instead of an empty result when a successful owning-service reply cannot be read.
+Return an error when a successful owning-service reply is empty or unreadable on a status that declares JSON. Show a trace code only when the request has one.

@@ -26,6 +26,7 @@ async fn cut_off_error() -> reqwest::Error {
 async fn read_only_reply_error_names_the_cause_and_says_try_again() {
     let parts = Request::new(()).into_parts().0;
     let cases = [
+        (UnreadableReply::Empty, "the reply body is empty"),
         (UnreadableReply::NotJson, "the reply is not valid JSON"),
         (
             UnreadableReply::Transport(cut_off_error().await),
@@ -48,6 +49,7 @@ async fn read_only_reply_error_names_the_cause_and_says_try_again() {
 async fn write_reply_error_names_the_cause_and_says_a_change_can_be_applied() {
     let parts = Request::new(()).into_parts().0;
     let cases = [
+        (UnreadableReply::Empty, "the reply body is empty"),
         (UnreadableReply::NotJson, "the reply is not valid JSON"),
         (
             UnreadableReply::Transport(cut_off_error().await),

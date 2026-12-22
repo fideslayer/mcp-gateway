@@ -1,17 +1,34 @@
 use serde_json::{Map, Value};
 
-/// A 2xx response that declares `application/json` content replies with JSON.
-pub(super) fn declares_json_reply(operation: &Map<String, Value>) -> bool {
-    operation
-        .get("responses")
+/// The 2xx statuses whose content declares JSON. `default` names no 2xx status,
+/// so it never counts. A `2XX` range cannot be kept per status, so it fails the build.
+pub(super) fn json_statuses(operation: &Map<String, Value>) -> Result<Vec<u16>, String> {
+    let mut statuses = Vec::new();
+    let responses = operation.get("responses").and_then(Value::as_object);
+    for (status, response) in responses.into_iter().flatten() {
+        if !declares_json(response) {
+            continue;
+        }
+        match status.parse::<u16>() {
+            Ok(code) if (200..300).contains(&code) => statuses.push(code),
+            _ if status == "2XX" => return Err("2XX response may not declare JSON content".into()),
+            _ => {}
+        }
+    }
+    statuses.sort_unstable();
+    Ok(statuses)
+}
+
+fn declares_json(response: &Value) -> bool {
+    response
+        .get("content")
         .and_then(Value::as_object)
-        .is_some_and(|responses| {
-            responses.iter().any(|(status, response)| {
-                status.starts_with('2')
-                    && response
-                        .get("content")
-                        .and_then(Value::as_object)
-                        .is_some_and(|content| content.contains_key("application/json"))
-            })
-        })
+        .is_some_and(|content| content.keys().any(|media| is_json_media_type(media)))
+}
+
+/// Matches `application/json` with any parameters, and any `+json` type. Case is ignored.
+fn is_json_media_type(media: &str) -> bool {
+    let essence = media.split(';').next().unwrap_or_default().trim();
+    let essence = essence.to_ascii_lowercase();
+    essence == "application/json" || essence.ends_with("+json")
 }
