@@ -9,6 +9,8 @@ use serde_json::Value;
 use tracing::warn;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
+use super::rejected_request_message::{downstream_error_summary, rejected_request_message};
+
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
@@ -64,35 +66,12 @@ pub(crate) fn owning_service_rejected_request(
         downstream_error = ?downstream_error_summary(body),
         "owning service rejected request"
     );
-    create_failed_mcp_tool_call_result(rejected_request_message(status, body, code.as_deref()))
-}
-
-/// Server errors hide the service text; the trace code links the caller to the log.
-/// Client errors name the downstream error text so agents can act on it.
-pub(super) fn rejected_request_message(
-    status: reqwest::StatusCode,
-    body: &Value,
-    trace_code: Option<&str>,
-) -> String {
-    if status.is_server_error() {
-        let trace = trace_code.map_or_else(String::new, |c| format!(" Trace code: {c}."));
-        let code = status.as_u16();
-        return format!("Service request failed (HTTP {code}). Try again.{trace}");
-    }
-    match downstream_error_summary(body) {
-        Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
-        None => format!("Service request failed (HTTP {})", status.as_u16()),
-    }
-}
-
-fn downstream_error_summary(body: &Value) -> Option<String> {
-    let error = body
-        .get("error")?
-        .as_str()?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    (!error.is_empty()).then(|| error.chars().take(240).collect())
+    create_failed_mcp_tool_call_result(rejected_request_message(
+        status,
+        body,
+        code.as_deref(),
+        tool.read_only,
+    ))
 }
 
 #[cfg(test)]

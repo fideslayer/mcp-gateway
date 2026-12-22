@@ -38,6 +38,16 @@ fn returns_none_for_unknown_tool() {
 }
 
 #[test]
+fn padded_name_is_not_quoted_as_a_missing_tool() {
+    let error = requested_available_mcp_tool(&catalog(), "registry__get_run ", false)
+        .expect_err("a padded name is not an exact tool name");
+    assert_eq!(
+        error.message,
+        "Tool not found: the requested tool. Use tools/list to list the tools."
+    );
+}
+
+#[test]
 fn unknown_and_write_only_tools_get_the_same_named_error() {
     let catalog = catalog();
     let unknown = requested_available_mcp_tool(&catalog, "registry__unknown", false)

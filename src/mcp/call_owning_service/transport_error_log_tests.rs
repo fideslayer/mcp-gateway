@@ -64,11 +64,12 @@ fn names_status_and_downstream_error_in_rejection_message() {
             reqwest::StatusCode::BAD_REQUEST,
             &serde_json::json!({ "error": "only a ready local_agent Run accepts a submitted result" }),
             None,
+            true,
         ),
         "Service request failed (HTTP 400): only a ready local_agent Run accepts a submitted result"
     );
     assert_eq!(
-        rejected_request_message(StatusCode::UNAUTHORIZED, &json!({}), None),
+        rejected_request_message(StatusCode::UNAUTHORIZED, &json!({}), None, true),
         "Service request failed (HTTP 401)"
     );
 }
@@ -80,6 +81,7 @@ fn server_error_message_hides_downstream_text() {
             reqwest::StatusCode::INTERNAL_SERVER_ERROR,
             &serde_json::json!({ "error": "db password leaked" }),
             Some("abc123"),
+            true,
         ),
         "Service request failed (HTTP 500). Try again. Trace code: abc123."
     );
