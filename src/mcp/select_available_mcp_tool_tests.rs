@@ -36,3 +36,21 @@ fn returns_mutating_tool_for_privileged_call_lookup() {
 fn returns_none_for_unknown_tool() {
     assert!(available_mcp_tool(&catalog(), "registry__unknown").is_none());
 }
+
+#[test]
+fn unknown_and_write_only_tools_get_the_same_named_error() {
+    let catalog = catalog();
+    let unknown = requested_available_mcp_tool(&catalog, "registry__unknown", false)
+        .expect_err("unknown tool is rejected");
+    let write_only = requested_available_mcp_tool(&catalog, "registry__create_run", false)
+        .expect_err("write-only tool is hidden from a read-only caller");
+
+    assert_eq!(
+        unknown.message,
+        "Tool not found: 'registry__unknown'. Use tools/list to list the tools."
+    );
+    assert_eq!(
+        write_only.message,
+        "Tool not found: 'registry__create_run'. Use tools/list to list the tools."
+    );
+}
