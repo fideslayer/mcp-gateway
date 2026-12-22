@@ -26,6 +26,8 @@ mod verified_bearer_headers;
 mod verified_bearer_headers_tests;
 
 #[cfg(test)]
+mod bodyless_request_tests;
+#[cfg(test)]
 #[path = "call_owning_service_test_support_tests.rs"]
 mod call_owning_service_test_support;
 #[cfg(test)]
