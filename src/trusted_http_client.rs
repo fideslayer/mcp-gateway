@@ -16,6 +16,10 @@ pub(crate) fn transport_error_kind(error: &reqwest::Error) -> &'static str {
         "body"
     } else if error.is_decode() {
         "decode"
+    } else if error.is_builder() {
+        "builder"
+    } else if error.is_request() {
+        "request"
     } else {
         "other"
     }
