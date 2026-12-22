@@ -25,21 +25,25 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
     McpError::internal_error("Service unavailable", None)
 }
 
+/// The request trace id for logs and error messages, or "-" without one.
+pub(super) fn request_trace_code(parts: &Parts) -> String {
+    parts
+        .extensions
+        .get::<GatewayRequestSpan>()
+        .map(|span| span.0.context().span().span_context().trace_id())
+        .filter(|id| *id != TraceId::INVALID)
+        .map_or_else(|| "-".to_owned(), |id| id.to_string())
+}
+
 pub(crate) fn owning_service_could_not_be_reached(
     tool: &AvailableMcpTool,
     error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
-    let trace_code = parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .map(|span| span.0.context().span().span_context().trace_id())
-        .filter(|id| *id != TraceId::INVALID)
-        .map(|id| id.to_string());
     warn!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
-        trace_code = %trace_code.as_deref().unwrap_or("-"),
+        trace_code = %request_trace_code(parts),
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);

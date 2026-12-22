@@ -18,6 +18,7 @@ mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
 mod map_owning_service_failure_to_mcp_error;
 mod pin_selected_workspace;
+mod read_owning_service_body;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
@@ -38,6 +39,8 @@ mod list_runs_query_tests;
 mod mutation_scope_tests;
 #[cfg(test)]
 mod response_order_tests;
+#[cfg(test)]
+mod unreadable_reply_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
 #[cfg(test)]
