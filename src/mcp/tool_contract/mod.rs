@@ -63,7 +63,8 @@ fn wire_examples() -> Result<Value, Box<dyn std::error::Error>> {
     })?;
     let mut headers = http::HeaderMap::new();
     headers.insert("x-fideslayer-discovery-token", "example-token".parse()?);
-    let flow_payload = create_discovery_catalog_result("registry__list_flows", &headers, json!([]));
+    let flow_payload =
+        create_discovery_catalog_result("registry__list_flows", &headers, json!([]), None);
     Ok(json!({
         "workspace": create_successful_mcp_tool_call_result(&workspace_payload),
         "flow_discovery": create_successful_mcp_tool_call_result(&flow_payload),
