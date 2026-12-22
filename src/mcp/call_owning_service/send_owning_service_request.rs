@@ -91,8 +91,7 @@ impl McpGateway {
         if !status.is_success() {
             return Ok(owning_service_rejected_request(tool, status, &body, parts));
         }
-        let body =
-            create_discovery_catalog_result(&tool.name, &response_headers, body, Some(parts));
+        let body = create_discovery_catalog_result(&tool.name, &response_headers, body);
         Ok(create_successful_mcp_tool_call_result(&body))
     }
 }

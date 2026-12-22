@@ -1,10 +1,7 @@
-use http::{HeaderMap, HeaderValue, request::Parts};
+use http::HeaderMap;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
-use tracing::warn;
-
-use super::request_trace_code::request_trace_code;
 
 #[derive(Serialize, JsonSchema)]
 pub(crate) struct DiscoveryCatalog<T> {
@@ -36,33 +33,22 @@ pub(crate) fn output_schema(flows: Value) -> Value {
     schema
 }
 
-const DISCOVERY_TOKEN_HEADER: &str = "x-fideslayer-discovery-token";
+pub(super) const DISCOVERY_TOKEN_HEADER: &str = "x-fideslayer-discovery-token";
 const DISCOVERY_EXPIRES_HEADER: &str = "x-fideslayer-discovery-expires-at";
 
 pub(crate) fn create_discovery_catalog_result(
     tool_name: &str,
     response_headers: &HeaderMap,
     body: Value,
-    parts: Option<&Parts>,
 ) -> Value {
     if tool_name != "registry__list_flows" {
         return body;
     }
-    let token = match response_headers
+    let Some(token) = response_headers
         .get(DISCOVERY_TOKEN_HEADER)
-        .map(HeaderValue::to_str)
-    {
-        Some(Ok(token)) => token,
-        dropped => {
-            let trace_code = parts.and_then(request_trace_code);
-            warn!(
-                tool = %tool_name,
-                reason = if dropped.is_none() { "missing" } else { "unreadable" },
-                trace_code = trace_code.as_deref().map(tracing::field::display),
-                "discovery token not returned to the caller"
-            );
-            return body;
-        }
+        .and_then(|value| value.to_str().ok())
+    else {
+        return body;
     };
     let expires_at = response_headers
         .get(DISCOVERY_EXPIRES_HEADER)
@@ -77,5 +63,28 @@ pub(crate) fn create_discovery_catalog_result(
 }
 
 #[cfg(test)]
-#[path = "create_discovery_catalog_result_tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn wraps_only_mcp_flow_lists_with_discovery_metadata() {
+        let mut headers = HeaderMap::new();
+        headers.insert(DISCOVERY_TOKEN_HEADER, "token".parse().expect("header"));
+        headers.insert(DISCOVERY_EXPIRES_HEADER, "123".parse().expect("header"));
+        let wrapped = create_discovery_catalog_result(
+            "registry__list_flows",
+            &headers,
+            json!([{ "name": "checkout" }]),
+        );
+        assert_eq!(wrapped["capability_token"], "token");
+        assert_eq!(wrapped["expires_at"], 123);
+
+        let unchanged = create_discovery_catalog_result(
+            "registry__get_flow",
+            &headers,
+            json!({ "id": "flow-1" }),
+        );
+        assert_eq!(unchanged["id"], "flow-1");
+    }
+}
