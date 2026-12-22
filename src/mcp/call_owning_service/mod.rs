@@ -17,11 +17,14 @@ pub(crate) mod create_discovery_catalog_result;
 mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
 mod map_owning_service_failure_to_mcp_error;
+mod owning_service_rejected_request;
 mod pin_selected_workspace;
 mod read_owning_service_body;
+mod request_trace_code;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
+mod unreadable_reply;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
@@ -39,6 +42,10 @@ mod list_runs_query_tests;
 mod mutation_scope_tests;
 #[cfg(test)]
 mod response_order_tests;
+#[cfg(test)]
+mod unreadable_reply_log_tests;
+#[cfg(test)]
+mod unreadable_reply_message_tests;
 #[cfg(test)]
 mod unreadable_reply_tests;
 #[cfg(test)]

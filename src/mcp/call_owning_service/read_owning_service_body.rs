@@ -1,45 +1,40 @@
-use crate::{
-    gateway_request_trace::mark_request_span_failed,
-    mcp::available_mcp_tool_catalog::AvailableMcpTool, trusted_http_client::transport_error_kind,
+use super::{
+    map_owning_service_failure_to_mcp_error::{
+        log_unreadable_error_reply, owning_service_reply_unreadable,
+    },
+    unreadable_reply::UnreadableReply,
 };
+use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 use http::request::Parts;
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
-use tracing::warn;
 
-use super::map_owning_service_failure_to_mcp_error::request_trace_code;
+/// Their OpenAPI 200 response declares no content type, so the reply is raw file bytes.
+const RAW_REPLY_TOOLS: [&str; 2] = ["registry__artifact", "registry__signed_artifact"];
 
-/// Reads the JSON body. Non-2xx replies keep a Null body when unreadable.
+/// Reads the JSON body. Empty and raw replies become Null. Other unreadable
+/// replies fail a 2xx call and keep a Null body for a non-2xx call.
 pub(super) async fn read_owning_service_body(
     response: reqwest::Response,
     tool: &AvailableMcpTool,
     parts: &Parts,
 ) -> Result<Value, McpError> {
     let status = response.status();
-    let reason = match response.bytes().await {
+    let reply = match response.bytes().await {
         Ok(bytes) if bytes.is_empty() => return Ok(Value::Null),
         Ok(bytes) => match serde_json::from_slice(&bytes) {
             Ok(value) => return Ok(value),
-            Err(_) => "not_json".to_owned(),
+            Err(_) => UnreadableReply::NotJson,
         },
-        Err(error) => transport_error_kind(&error).to_string(),
+        // The URL can carry a signed query, so it never leaves this line.
+        Err(error) => UnreadableReply::Transport(error.without_url()),
     };
-    if !status.is_success() {
+    if RAW_REPLY_TOOLS.contains(&tool.name.as_str()) {
         return Ok(Value::Null);
     }
-    warn!(
-        %reason,
-        %status,
-        tool = %tool.name,
-        trace_code = %request_trace_code(parts),
-        "owning service reply unreadable"
-    );
-    mark_request_span_failed(&parts.extensions);
-    Err(McpError::internal_error(
-        format!(
-            "The service answered, but the reply could not be read. A change can be applied already: check before you try again. Trace code: {}.",
-            request_trace_code(parts)
-        ),
-        None,
-    ))
+    if !status.is_success() {
+        log_unreadable_error_reply(tool, status, &reply, parts);
+        return Ok(Value::Null);
+    }
+    Err(owning_service_reply_unreadable(tool, status, &reply, parts))
 }

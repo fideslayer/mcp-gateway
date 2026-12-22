@@ -12,9 +12,9 @@ use super::{
     create_discovery_catalog_result::create_discovery_catalog_result,
     create_signed_service_identity_headers::signed_context_headers,
     map_owning_service_failure_to_mcp_error::{
-        owning_service_could_not_be_reached, owning_service_rejected_request,
-        signed_service_identity_headers_could_not_be_created,
+        owning_service_could_not_be_reached, signed_service_identity_headers_could_not_be_created,
     },
+    owning_service_rejected_request::owning_service_rejected_request,
     pin_selected_workspace::pin_selected_workspace,
     read_owning_service_body::read_owning_service_body,
     require_write_scope::{missing_required_scope, missing_write_eligibility},

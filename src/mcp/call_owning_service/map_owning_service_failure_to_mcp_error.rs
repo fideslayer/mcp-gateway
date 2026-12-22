@@ -1,20 +1,15 @@
 use crate::{
-    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
-    trusted_http_client::transport_error_kind,
+    gateway_request_trace::mark_request_span_failed,
+    mcp::available_mcp_tool_catalog::AvailableMcpTool, trusted_http_client::transport_error_kind,
 };
-use http::request::Parts;
-use opentelemetry::trace::{TraceContextExt, TraceId};
+use http::{StatusCode, request::Parts};
 use rmcp::ErrorData as McpError;
-use serde_json::Value;
 use tracing::warn;
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use crate::mcp::{
-    available_mcp_tool_catalog::AvailableMcpTool,
-    create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
+use super::{
+    create_service_identity_assertion::ServiceIdentityAssertionError,
+    request_trace_code::request_trace_code, unreadable_reply::UnreadableReply,
 };
-
-use super::create_service_identity_assertion::ServiceIdentityAssertionError;
 
 pub(crate) fn signed_service_identity_headers_could_not_be_created(
     error: &ServiceIdentityAssertionError,
@@ -23,16 +18,6 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
     warn!(%error, "signed service identity headers could not be created");
     mark_request_span_failed(&parts.extensions);
     McpError::internal_error("Service unavailable", None)
-}
-
-/// The request trace id for logs and error messages, or "-" without one.
-pub(super) fn request_trace_code(parts: &Parts) -> String {
-    parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .map(|span| span.0.context().span().span_context().trace_id())
-        .filter(|id| *id != TraceId::INVALID)
-        .map_or_else(|| "-".to_owned(), |id| id.to_string())
 }
 
 pub(crate) fn owning_service_could_not_be_reached(
@@ -50,42 +35,51 @@ pub(crate) fn owning_service_could_not_be_reached(
     McpError::internal_error("Service unavailable", None)
 }
 
-pub(crate) fn owning_service_rejected_request(
+fn warn_unreadable(
     tool: &AvailableMcpTool,
-    status: reqwest::StatusCode,
-    body: &Value,
-    parts: &Parts,
-) -> rmcp::model::CallToolResult {
-    if status.is_server_error() {
-        mark_request_span_failed(&parts.extensions);
-    }
+    status: StatusCode,
+    reply: &UnreadableReply,
+    trace_code: &str,
+) {
     warn!(
+        reason = %reply.reason(),
         %status,
         tool = %tool.name,
-        downstream_error = ?downstream_error_summary(body),
-        "owning service rejected request"
+        trace_code = %trace_code,
+        "owning service reply unreadable"
     );
-    create_failed_mcp_tool_call_result(rejected_request_message(status, body))
 }
 
-/// Names the downstream HTTP status and error text so callers can act on them.
-fn rejected_request_message(status: reqwest::StatusCode, body: &Value) -> String {
-    match downstream_error_summary(body) {
-        Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
-        None => format!("Service request failed (HTTP {})", status.as_u16()),
-    }
+/// Logs a non-2xx reply that cannot be read. The caller keeps the Null body.
+pub(super) fn log_unreadable_error_reply(
+    tool: &AvailableMcpTool,
+    status: StatusCode,
+    reply: &UnreadableReply,
+    parts: &Parts,
+) {
+    warn_unreadable(tool, status, reply, &request_trace_code(parts));
 }
 
-fn downstream_error_summary(body: &Value) -> Option<String> {
-    let error = body
-        .get("error")?
-        .as_str()?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    (!error.is_empty()).then(|| error.chars().take(240).collect())
+/// Logs and marks an unreadable 2xx reply. Returns the tool error for the caller.
+pub(super) fn owning_service_reply_unreadable(
+    tool: &AvailableMcpTool,
+    status: StatusCode,
+    reply: &UnreadableReply,
+    parts: &Parts,
+) -> McpError {
+    let trace_code = request_trace_code(parts);
+    warn_unreadable(tool, status, reply, &trace_code);
+    mark_request_span_failed(&parts.extensions);
+    let next_step = if tool.read_only {
+        "Try again."
+    } else {
+        "A change can be applied already: check before you try again."
+    };
+    McpError::internal_error(
+        format!(
+            "The service answered, but {}. {next_step} Trace code: {trace_code}.",
+            reply.cause()
+        ),
+        None,
+    )
 }
-
-#[cfg(test)]
-#[path = "transport_error_log_tests.rs"]
-mod transport_error_log_tests;
