@@ -41,6 +41,11 @@ mod list_runs_query_tests;
 #[cfg(test)]
 mod mutation_scope_tests;
 #[cfg(test)]
+mod non_json_reply_tests;
+#[cfg(test)]
+#[path = "reply_call_fixture_tests.rs"]
+mod reply_call_fixture;
+#[cfg(test)]
 mod response_order_tests;
 #[cfg(test)]
 mod unreadable_reply_log_tests;

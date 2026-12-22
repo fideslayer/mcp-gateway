@@ -16,6 +16,7 @@ pub struct AvailableMcpTool {
     pub path: String,
     pub base_url: String,
     pub read_only: bool,
+    pub json_reply: bool,
     pub requires_workspace_selection: bool,
     pub proxies_caller_bearer: bool,
     pub(super) tool: Tool,
@@ -59,17 +60,17 @@ impl AvailableMcpToolCatalog {
             .with_annotations(
                 rmcp::model::ToolAnnotations::new().read_only(generated_tool.read_only),
             );
-            let name = generated_tool.name.clone();
             if catalog
                 .0
                 .insert(
-                    name.clone(),
+                    generated_tool.name.clone(),
                     AvailableMcpTool {
-                        name,
+                        name: generated_tool.name.clone(),
                         method,
                         path: generated_tool.path,
                         base_url: base_url.trim_end_matches('/').into(),
                         read_only: generated_tool.read_only,
+                        json_reply: generated_tool.json_reply,
                         requires_workspace_selection,
                         proxies_caller_bearer,
                         tool,

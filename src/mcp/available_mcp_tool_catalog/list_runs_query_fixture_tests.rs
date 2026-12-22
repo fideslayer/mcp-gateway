@@ -26,6 +26,7 @@ pub(crate) fn list_runs_query_tool(base_url: String) -> AvailableMcpTool {
         path: "/api/v1/runs".into(),
         base_url,
         read_only: true,
+        json_reply: true,
         requires_workspace_selection: true,
         proxies_caller_bearer: false,
         tool: Tool::new(

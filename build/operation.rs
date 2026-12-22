@@ -1,3 +1,5 @@
+#[path = "contract_json_reply.rs"]
+mod contract_json_reply;
 #[path = "operation_description.rs"]
 mod operation_description;
 
@@ -15,6 +17,7 @@ pub struct Tool {
     method: String,
     path: String,
     read_only: bool,
+    json_reply: bool,
 }
 
 pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, String> {
@@ -67,6 +70,7 @@ fn tool(
             .get("x-mcp-read-only")
             .and_then(Value::as_bool)
             .unwrap_or(method == "GET"),
+        json_reply: contract_json_reply::declares_json_reply(operation),
     })
 }
 

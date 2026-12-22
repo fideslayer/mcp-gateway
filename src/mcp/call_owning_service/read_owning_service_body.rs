@@ -9,11 +9,9 @@ use http::request::Parts;
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
 
-/// Their OpenAPI 200 response declares no content type, so the reply is raw file bytes.
-const RAW_REPLY_TOOLS: [&str; 2] = ["registry__artifact", "registry__signed_artifact"];
-
-/// Reads the JSON body. Empty and raw replies become Null. Other unreadable
-/// replies fail a 2xx call and keep a Null body for a non-2xx call.
+/// Reads the JSON body. An empty reply becomes Null. A 2xx reply that is not
+/// JSON becomes Null when the contract declares no JSON reply; any other
+/// unreadable 2xx reply fails. A non-2xx reply keeps a Null body.
 pub(super) async fn read_owning_service_body(
     response: reqwest::Response,
     tool: &AvailableMcpTool,
@@ -29,11 +27,11 @@ pub(super) async fn read_owning_service_body(
         // The URL can carry a signed query, so it never leaves this line.
         Err(error) => UnreadableReply::Transport(error.without_url()),
     };
-    if RAW_REPLY_TOOLS.contains(&tool.name.as_str()) {
-        return Ok(Value::Null);
-    }
     if !status.is_success() {
         log_unreadable_error_reply(tool, status, &reply, parts);
+        return Ok(Value::Null);
+    }
+    if !tool.json_reply && matches!(reply, UnreadableReply::NotJson) {
         return Ok(Value::Null);
     }
     Err(owning_service_reply_unreadable(tool, status, &reply, parts))

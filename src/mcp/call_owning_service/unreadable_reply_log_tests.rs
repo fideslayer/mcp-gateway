@@ -1,6 +1,6 @@
 use http::StatusCode;
 
-use super::unreadable_reply_tests::call_with;
+use super::reply_call_fixture::call_with;
 use crate::auth::log_buffer_test_support::LogBuffer;
 
 #[tokio::test]
@@ -12,9 +12,15 @@ async fn unreadable_2xx_reply_logs_tool_and_trace_code_without_body_text() {
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
 
-    let error = call_with("test__export", true, StatusCode::OK, "secret-reply-body")
-        .await
-        .expect_err("an unreadable 2xx reply must fail");
+    let error = call_with(
+        "test__export",
+        true,
+        true,
+        StatusCode::OK,
+        "secret-reply-body",
+    )
+    .await
+    .expect_err("an unreadable 2xx reply must fail");
 
     let trace_code = error
         .message
@@ -42,6 +48,7 @@ async fn unreadable_error_reply_logs_its_reason_once_without_body_text() {
 
     let result = call_with(
         "test__export",
+        true,
         true,
         StatusCode::BAD_GATEWAY,
         "secret-reply-body",

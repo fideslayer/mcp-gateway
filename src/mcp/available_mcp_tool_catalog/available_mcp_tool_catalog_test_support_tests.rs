@@ -13,6 +13,7 @@ pub(crate) fn read_only_available_mcp_tool(base_url: String) -> AvailableMcpTool
         path: "/items".into(),
         base_url,
         read_only: true,
+        json_reply: true,
         requires_workspace_selection: true,
         proxies_caller_bearer: false,
         tool: Tool::new("test__read", "test fixture", Arc::new(Map::new())),
@@ -35,6 +36,7 @@ pub(crate) fn workspace_query_tool(base_url: String) -> AvailableMcpTool {
         path: "/api/v1/systems".into(),
         base_url,
         read_only: true,
+        json_reply: true,
         requires_workspace_selection: true,
         proxies_caller_bearer: false,
         tool: Tool::new(
@@ -51,6 +53,7 @@ pub(crate) fn mutating_available_mcp_tool(base_url: String) -> AvailableMcpTool 
         path: "/items".into(),
         base_url,
         read_only: false,
+        json_reply: true,
         requires_workspace_selection: true,
         proxies_caller_bearer: false,
         tool: Tool::new("test__write", "test fixture", Arc::new(Map::new())),
@@ -74,6 +77,7 @@ pub(crate) fn workspace_path_tool(base_url: String) -> AvailableMcpTool {
         path: "/api/v1/workspaces/{workspace_id}/export".into(),
         base_url,
         read_only: true,
+        json_reply: true,
         requires_workspace_selection: true,
         proxies_caller_bearer: false,
         tool: Tool::new(
