@@ -39,3 +39,19 @@ async fn never_sends_credentials_to_redirect_targets() {
     assert_eq!(hits.load(Ordering::SeqCst), 0);
     server.abort();
 }
+
+#[tokio::test]
+async fn names_a_request_that_cannot_be_built_or_is_cut_off() {
+    let client = reqwest::Client::new();
+    let built = client
+        .get("http://127.0.0.1:1")
+        .header("x-key", "line\nbreak")
+        .send()
+        .await;
+    assert_eq!(super::transport_error_kind(&built.unwrap_err()), "builder");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { drop(listener.accept().await) });
+    let cut = client.get(url).send().await;
+    assert_eq!(super::transport_error_kind(&cut.unwrap_err()), "request");
+}

@@ -1,8 +1,13 @@
-use crate::gateway_request_trace::mark_request_span_failed;
+use crate::{
+    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
+    trusted_http_client::transport_error_kind,
+};
 use http::request::Parts;
+use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::warn;
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
@@ -25,7 +30,18 @@ pub(crate) fn owning_service_could_not_be_reached(
     error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
-    warn!(%error, tool = %tool.name, "owning service could not be reached");
+    let trace_code = parts
+        .extensions
+        .get::<GatewayRequestSpan>()
+        .map(|span| span.0.context().span().span_context().trace_id())
+        .filter(|id| *id != TraceId::INVALID)
+        .map(|id| id.to_string());
+    warn!(
+        reason = %transport_error_kind(error),
+        tool = %tool.name,
+        trace_code = %trace_code.as_deref().unwrap_or("-"),
+        "owning service could not be reached"
+    );
     mark_request_span_failed(&parts.extensions);
     McpError::internal_error("Service unavailable", None)
 }
@@ -67,33 +83,5 @@ fn downstream_error_summary(body: &Value) -> Option<String> {
 }
 
 #[cfg(test)]
-mod map_owning_service_failure_to_mcp_error_tests {
-    use super::{downstream_error_summary, rejected_request_message};
-
-    #[test]
-    fn names_status_and_downstream_error_in_rejection_message() {
-        assert_eq!(
-            rejected_request_message(
-                reqwest::StatusCode::BAD_REQUEST,
-                &serde_json::json!({ "error": "only a ready local_agent Run accepts a submitted result" }),
-            ),
-            "Service request failed (HTTP 400): only a ready local_agent Run accepts a submitted result"
-        );
-        assert_eq!(
-            rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({})),
-            "Service request failed (HTTP 401)"
-        );
-    }
-
-    #[test]
-    fn summarizes_only_structured_downstream_error_messages() {
-        assert_eq!(
-            downstream_error_summary(&serde_json::json!({ "error": "invalid   environment" })),
-            Some("invalid environment".into())
-        );
-        assert_eq!(
-            downstream_error_summary(&serde_json::json!({ "detail": "ignored" })),
-            None
-        );
-    }
-}
+#[path = "transport_error_log_tests.rs"]
+mod transport_error_log_tests;
