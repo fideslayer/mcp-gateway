@@ -5,11 +5,26 @@
 set -eu
 
 dry_run=0
-if [ "${1:-}" = "--dry-run" ]; then dry_run=1; fi
+case "${1:-}" in
+  "") ;;
+  --dry-run) dry_run=1 ;;
+  *) printf '%s\n' "unknown argument: $1" >&2; exit 2 ;;
+esac
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
+# The Dockerfile builds openapi/contracts/registry; an empty or stale submodule gives another image.
+case "$(git submodule status -- openapi/contracts/registry)" in
+  " "*) ;;
+  *) printf '%s\n' "submodule openapi/contracts/registry is not at its pinned commit; run git submodule update --init" >&2; exit 1 ;;
+esac
+if [ -n "$(git status --porcelain)" ]; then
+  printf '%s\n' "warning: uncommitted changes are built, not a clean checkout of HEAD" >&2
+fi
 port=${STAGING_LOCAL_PORT:-5055}
+case "$port" in
+  ''|*[!0-9]*) printf '%s\n' "STAGING_LOCAL_PORT must be a number: $port" >&2; exit 2 ;;
+esac
 name="staging-image-local-$$"
 image="localhost:$port/mcp-gateway:develop-local"
 
