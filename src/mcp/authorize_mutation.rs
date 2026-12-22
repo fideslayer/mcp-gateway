@@ -1,4 +1,4 @@
-use reqwest::Method;
+use reqwest::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -45,7 +45,7 @@ pub(super) fn authorization_request(
     }
 }
 
-/// `Ok(false)` is a refusal: any answer below 500 that is not a decision to allow.
+/// `Ok(false)` is a refusal: a 200 decision that does not allow, or the documented 401.
 /// `Err` means Auth Service gave no usable answer, so the caller must fail closed.
 pub(super) async fn authorize(
     client: &reqwest::Client,
@@ -67,11 +67,11 @@ pub(super) async fn authorize(
         .await
         .map_err(|error| AuthServiceOutage::Transport(transport_error_kind(&error)))?;
     let status = response.status();
-    if crate::auth_service_outage::is_outage_status(status) {
-        return Err(AuthServiceOutage::Status(status.as_u16()));
-    }
-    if !status.is_success() {
+    if status == StatusCode::UNAUTHORIZED {
         return Ok(false);
+    }
+    if status != StatusCode::OK {
+        return Err(AuthServiceOutage::Status(status.as_u16()));
     }
     response
         .json::<AuthorizationDecision>()

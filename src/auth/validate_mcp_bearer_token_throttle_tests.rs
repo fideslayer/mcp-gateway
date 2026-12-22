@@ -27,7 +27,7 @@ async fn a_408_or_429_verify_answer_is_an_outage_not_a_rejected_token() {
         server.abort();
         assert_eq!(
             result,
-            Err(BearerTokenError::ServiceUnavailable),
+            Err(BearerTokenError::ServiceUnavailable(5)),
             "{status}"
         );
     }

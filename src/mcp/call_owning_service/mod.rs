@@ -48,6 +48,8 @@ mod workspace_path_tests;
 mod workspace_query_tests;
 
 #[cfg(test)]
+mod authorize_tool_mutation_status_tests;
+#[cfg(test)]
 mod authorize_tool_mutation_tests;
 
 #[cfg(test)]

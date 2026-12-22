@@ -33,12 +33,12 @@ pub async fn authenticate_mcp_request(
             request.extensions_mut().insert(profile);
             next.run(request).await
         }
-        Err(BearerTokenError::ServiceUnavailable) => {
+        Err(BearerTokenError::ServiceUnavailable(retry_after)) => {
             // Our outage, not a refused token: no WWW-Authenticate, so a client keeps its token.
             mark_request_span_failed(request.extensions());
             (
                 StatusCode::SERVICE_UNAVAILABLE,
-                [(RETRY_AFTER, "5")],
+                [(RETRY_AFTER, retry_after.to_string())],
                 "Sign-in is temporarily unavailable. Try again shortly.",
             )
                 .into_response()

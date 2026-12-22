@@ -9,10 +9,18 @@ use axum::{
 
 use super::{McpBearerTokenValidator, authenticate_mcp_request};
 
-/// Sends one request through the MCP bearer guard while Auth Service answers `auth_status`.
-/// Returns the gateway status, and whether it set Retry-After and WWW-Authenticate.
-async fn sign_in_through_guard(auth_status: StatusCode) -> (StatusCode, bool, bool) {
-    let auth_app = Router::new().route("/v1/verify", post(move || async move { auth_status }));
+/// Sends one request through the MCP bearer guard while Auth Service answers `auth_status`,
+/// with `auth_retry_after` when given. Returns the gateway status, its Retry-After, and whether
+/// it set WWW-Authenticate.
+async fn sign_in_through_guard(
+    auth_status: StatusCode,
+    auth_retry_after: Option<&'static str>,
+) -> (StatusCode, Option<String>, bool) {
+    let answer = move || async move {
+        let retry_after = auth_retry_after.map(|value| [("retry-after", value)]);
+        (auth_status, retry_after, "")
+    };
+    let auth_app = Router::new().route("/v1/verify", post(answer));
     let auth_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let auth_address = auth_listener.local_addr().unwrap();
     let auth_server = tokio::spawn(axum::serve(auth_listener, auth_app).into_future());
@@ -41,7 +49,10 @@ async fn sign_in_through_guard(auth_status: StatusCode) -> (StatusCode, bool, bo
         .await
         .unwrap();
     let status = response.status();
-    let retry_after = response.headers().contains_key("retry-after");
+    let retry_after = response
+        .headers()
+        .get("retry-after")
+        .map(|value| value.to_str().unwrap().to_owned());
     let challenge = response.headers().contains_key("www-authenticate");
     gateway_server.abort();
     auth_server.abort();
@@ -49,19 +60,39 @@ async fn sign_in_through_guard(auth_status: StatusCode) -> (StatusCode, bool, bo
 }
 
 #[tokio::test]
-async fn an_outage_answers_503_with_retry_after_and_no_challenge() {
-    let (status, retry_after, challenge) = sign_in_through_guard(StatusCode::BAD_GATEWAY).await;
+async fn an_undocumented_verify_status_answers_503_without_a_challenge() {
+    for status in [301, 302, 307, 400, 404, 411, 422, 502] {
+        let status = StatusCode::from_u16(status).unwrap();
+        let (answer, retry_after, challenge) = sign_in_through_guard(status, None).await;
+        assert_eq!(answer, StatusCode::SERVICE_UNAVAILABLE, "{status}");
+        assert_eq!(retry_after.as_deref(), Some("5"), "{status}");
+        assert!(!challenge, "{status}: no WWW-Authenticate on an outage");
+    }
+}
 
-    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert!(retry_after, "Retry-After missing");
-    assert!(!challenge, "WWW-Authenticate must not be sent on an outage");
+#[tokio::test]
+async fn an_outage_passes_on_a_sane_retry_after_else_5() {
+    let cases = [
+        ("1", "1"),
+        ("60", "60"),
+        ("0", "5"),
+        ("61", "5"),
+        ("1.5", "5"),
+        ("Wed, 23 Dec 2026 07:28:00 GMT", "5"),
+    ];
+    for (sent, expected) in cases {
+        let status = StatusCode::SERVICE_UNAVAILABLE;
+        let (_, retry_after, _) = sign_in_through_guard(status, Some(sent)).await;
+        assert_eq!(retry_after.as_deref(), Some(expected), "{sent}");
+    }
 }
 
 #[tokio::test]
 async fn a_refused_token_stays_401_with_a_challenge() {
-    let (status, retry_after, challenge) = sign_in_through_guard(StatusCode::UNAUTHORIZED).await;
-
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert!(challenge, "WWW-Authenticate missing on a refusal");
-    assert!(!retry_after, "Retry-After must not be sent on a refusal");
+    for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
+        let (answer, retry_after, challenge) = sign_in_through_guard(status, None).await;
+        assert_eq!(answer, StatusCode::UNAUTHORIZED, "{status}");
+        assert!(challenge, "{status}: WWW-Authenticate missing on a refusal");
+        assert_eq!(retry_after, None, "{status}: no Retry-After on a refusal");
+    }
 }

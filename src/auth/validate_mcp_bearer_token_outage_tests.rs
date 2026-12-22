@@ -39,11 +39,11 @@ async fn a_server_error_or_unreachable_verify_is_an_outage_not_a_rejected_token(
     let server = tokio::spawn(axum::serve(listener, app).into_future());
     let (result, _) = validate_against(format!("http://{address}")).await;
     server.abort();
-    assert_eq!(result, Err(BearerTokenError::ServiceUnavailable));
+    assert_eq!(result, Err(BearerTokenError::ServiceUnavailable(5)));
 
     // Port 1 refuses the connection, so the verify call fails in the transport.
     let (result, _) = validate_against("http://127.0.0.1:1".into()).await;
-    assert_eq!(result, Err(BearerTokenError::ServiceUnavailable));
+    assert_eq!(result, Err(BearerTokenError::ServiceUnavailable(5)));
 }
 
 #[tokio::test]
@@ -53,7 +53,7 @@ async fn logs_the_transport_cause_once_without_the_url() {
     assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
     assert!(logs.contains("call=\"verify\""), "{logs}");
     assert!(logs.contains("cause=Transport(\"connect\")"), "{logs}");
-    assert!(logs.contains("trace_code="), "{logs}");
+    assert!(!logs.contains("trace_code"), "{logs}");
     assert!(!logs.contains("127.0.0.1"), "{logs}");
     assert!(!logs.contains("test-token"), "{logs}");
 }

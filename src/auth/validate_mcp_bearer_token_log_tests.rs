@@ -55,16 +55,17 @@ async fn reject_with_verify_status(
 }
 
 #[tokio::test]
-async fn logs_redirect_hop_without_secrets_and_still_rejects_token() {
+async fn logs_redirect_hop_without_secrets_as_an_outage() {
     let (result, logs) = reject_with_verify_status(
         StatusCode::TEMPORARY_REDIRECT,
         Some("https://hop.example/login?code=abc123"),
     )
     .await;
 
-    assert_eq!(result, Err(BearerTokenError::Rejected("token rejected")));
+    assert_eq!(result, Err(BearerTokenError::ServiceUnavailable(5)));
     assert_eq!(logs.matches("WARN").count(), 1);
     assert!(logs.contains("status=307"), "{logs}");
+    assert!(logs.contains("auth service unavailable"), "{logs}");
     assert!(
         logs.contains("location=https://hop.example/login"),
         "{logs}"

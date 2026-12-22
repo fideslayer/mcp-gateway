@@ -1,13 +1,14 @@
 use crate::{
-    auth_service_outage::{AuthServiceOutage, log_auth_service_outage},
+    auth_service_outage::{AuthServiceOutage, DEFAULT_RETRY_AFTER_SECS, log_auth_service_outage},
     trusted_http_client::transport_error_kind,
 };
 
-/// `Rejected` is the caller's failure (401). `ServiceUnavailable` is ours (503).
+/// `Rejected` is the caller's failure (401). `ServiceUnavailable` is ours (503), with the
+/// Retry-After seconds to send.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BearerTokenError {
     Rejected(&'static str),
-    ServiceUnavailable,
+    ServiceUnavailable(u64),
 }
 
 impl From<&'static str> for BearerTokenError {
@@ -17,9 +18,9 @@ impl From<&'static str> for BearerTokenError {
 }
 
 /// Logs the outage once, then names it for the caller.
-pub(super) fn service_unavailable(outage: AuthServiceOutage) -> BearerTokenError {
-    log_auth_service_outage("verify", outage);
-    BearerTokenError::ServiceUnavailable
+fn service_unavailable(outage: AuthServiceOutage) -> BearerTokenError {
+    log_auth_service_outage("verify", outage, &tracing::Span::current());
+    BearerTokenError::ServiceUnavailable(DEFAULT_RETRY_AFTER_SECS)
 }
 
 pub(super) fn send_failed(error: &reqwest::Error) -> BearerTokenError {

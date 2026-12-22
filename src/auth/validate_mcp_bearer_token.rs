@@ -1,8 +1,8 @@
-use http::HeaderMap;
+use http::{HeaderMap, StatusCode};
 use reqwest::Client;
 
 use crate::{
-    auth_service_outage::{AUTH_SERVICE_TIMEOUT, AuthServiceOutage},
+    auth_service_outage::{AUTH_SERVICE_TIMEOUT, retry_after_secs},
     gateway_configuration::GatewayConfiguration,
 };
 
@@ -12,8 +12,8 @@ use super::{
     authentication_service_verification_response::{
         AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
     },
-    bearer_token_error::{reply_unreadable, send_failed, service_unavailable},
-    log_rejected_verification::log_rejected_verification,
+    bearer_token_error::{reply_unreadable, send_failed},
+    log_unusable_verification::log_unusable_verification,
 };
 
 #[derive(Clone)]
@@ -72,15 +72,17 @@ impl McpBearerTokenValidator {
             .send()
             .await
             .map_err(|error| send_failed(&error))?;
-        let status = response.status();
-        if crate::auth_service_outage::is_outage_status(status) {
-            return Err(service_unavailable(AuthServiceOutage::Status(
-                status.as_u16(),
-            )));
-        }
-        if !status.is_success() {
-            log_rejected_verification(&response);
-            return Err(BearerTokenError::Rejected("token rejected"));
+        // The only refusals. Any other status but 200 is our fault, never the caller's.
+        let refused = matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        );
+        if refused || response.status() != StatusCode::OK {
+            log_unusable_verification(&response, refused);
+            return Err(match refused {
+                true => BearerTokenError::Rejected("token rejected"),
+                false => BearerTokenError::ServiceUnavailable(retry_after_secs(response.headers())),
+            });
         }
         let verified_principal = response
             .json::<AuthenticationServiceVerificationResponse>()

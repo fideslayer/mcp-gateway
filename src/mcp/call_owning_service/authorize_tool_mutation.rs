@@ -1,10 +1,11 @@
 use http::request::Parts;
 use rmcp::model::CallToolResult;
+use tracing::Span;
 
 use crate::{
     auth_service_outage::log_auth_service_outage,
     gateway_configuration::GatewayConfiguration,
-    gateway_request_trace::mark_request_span_failed,
+    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed_as},
     mcp::{
         authorize_mutation::{authorization_request, authorize},
         available_mcp_tool_catalog::AvailableMcpTool,
@@ -47,8 +48,11 @@ pub(super) async fn authorize_tool_mutation(
             "Mutation authorization denied",
         ))),
         Err(outage) => {
-            log_auth_service_outage("authorize", outage);
-            mark_request_span_failed(&parts.extensions);
+            // rmcp runs handlers on spawned tasks, so the current span is not the request span.
+            let span = parts.extensions.get::<GatewayRequestSpan>();
+            let span = span.map_or_else(Span::current, |request| request.0.clone());
+            log_auth_service_outage("authorize", outage, &span);
+            mark_request_span_failed_as(&parts.extensions, "Auth Service request failed");
             Err(Box::new(create_failed_mcp_tool_call_result(
                 "Authorization service unavailable. Try again.",
             )))

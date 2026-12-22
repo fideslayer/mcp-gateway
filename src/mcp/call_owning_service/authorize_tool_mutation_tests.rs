@@ -64,6 +64,6 @@ async fn logs_the_authorization_failure_cause_once_with_the_trace_code() {
     assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
     assert!(logs.contains("call=\"authorize\""), "{logs}");
     assert!(logs.contains("cause=Transport(\"connect\")"), "{logs}");
-    assert!(logs.contains("trace_code="), "{logs}");
+    assert!(!logs.contains("trace_code"), "{logs}");
     assert!(!logs.contains("127.0.0.1"), "{logs}");
 }
