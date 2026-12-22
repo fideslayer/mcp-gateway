@@ -37,6 +37,8 @@ mod list_runs_query_tests;
 #[cfg(test)]
 mod mutation_scope_tests;
 #[cfg(test)]
+mod rejected_request_message_tests;
+#[cfg(test)]
 mod response_order_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;

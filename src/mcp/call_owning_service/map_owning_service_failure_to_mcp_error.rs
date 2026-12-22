@@ -25,14 +25,11 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
     McpError::internal_error("Service unavailable", None)
 }
 
-/// The request trace id, or `-` when no trace span exists.
-fn trace_code_of(parts: &Parts) -> String {
-    parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .map(|span| span.0.context().span().span_context().trace_id())
-        .filter(|id| *id != TraceId::INVALID)
-        .map_or_else(|| "-".to_string(), |id| id.to_string())
+/// The request trace id, or `None` when no trace span exists.
+fn trace_code_of(parts: &Parts) -> Option<String> {
+    let span = parts.extensions.get::<GatewayRequestSpan>()?;
+    let id = span.0.context().span().span_context().trace_id();
+    (id != TraceId::INVALID).then(|| id.to_string())
 }
 
 pub(crate) fn owning_service_could_not_be_reached(
@@ -43,7 +40,7 @@ pub(crate) fn owning_service_could_not_be_reached(
     warn!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
-        trace_code = %trace_code_of(parts),
+        trace_code = %trace_code_of(parts).as_deref().unwrap_or("-"),
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);
@@ -56,28 +53,31 @@ pub(crate) fn owning_service_rejected_request(
     body: &Value,
     parts: &Parts,
 ) -> rmcp::model::CallToolResult {
-    let trace_code = trace_code_of(parts);
+    let code = trace_code_of(parts);
     if status.is_server_error() {
         mark_request_span_failed(&parts.extensions);
     }
     warn!(
         %status,
         tool = %tool.name,
-        %trace_code,
+        trace_code = code.as_deref(),
         downstream_error = ?downstream_error_summary(body),
         "owning service rejected request"
     );
-    create_failed_mcp_tool_call_result(rejected_request_message(status, body, &trace_code))
+    create_failed_mcp_tool_call_result(rejected_request_message(status, body, code.as_deref()))
 }
 
 /// Server errors hide the service text; the trace code links the caller to the log.
 /// Client errors name the downstream error text so agents can act on it.
-fn rejected_request_message(status: reqwest::StatusCode, body: &Value, trace_code: &str) -> String {
+pub(super) fn rejected_request_message(
+    status: reqwest::StatusCode,
+    body: &Value,
+    trace_code: Option<&str>,
+) -> String {
     if status.is_server_error() {
-        return format!(
-            "Service request failed (HTTP {}). Try again. Trace code: {trace_code}.",
-            status.as_u16()
-        );
+        let trace = trace_code.map_or_else(String::new, |c| format!(" Trace code: {c}."));
+        let code = status.as_u16();
+        return format!("Service request failed (HTTP {code}). Try again.{trace}");
     }
     match downstream_error_summary(body) {
         Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
