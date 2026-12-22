@@ -9,6 +9,8 @@
 
 mod authenticated_mcp_principal;
 mod authorize_tool_mutation;
+#[cfg(test)]
+mod authorize_trace_context_tests;
 mod build_owning_service_request;
 #[cfg(test)]
 #[path = "build_owning_service_request_tests.rs"]

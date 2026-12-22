@@ -1,7 +1,9 @@
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
-use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
+use crate::{
+    auth_service_request::auth_service_post, mcp::available_mcp_tool_catalog::AvailableMcpTool,
+};
 
 #[derive(Debug, Serialize)]
 pub(super) struct AuthorizationRequest {
@@ -48,17 +50,17 @@ pub(super) async fn authorize(
     bearer_token: &http::HeaderValue,
     request: &AuthorizationRequest,
 ) -> Result<bool, ()> {
-    let response = client
-        .post(format!(
-            "{}/v1/authorize",
-            auth_service_url.trim_end_matches('/')
-        ))
-        .header("x-auth-service-key", auth_service_api_key)
-        .header(http::header::AUTHORIZATION, bearer_token)
-        .json(request)
-        .send()
-        .await
-        .map_err(|_| ())?;
+    let response = auth_service_post(
+        client,
+        auth_service_url,
+        auth_service_api_key,
+        "/v1/authorize",
+    )
+    .header(http::header::AUTHORIZATION, bearer_token)
+    .json(request)
+    .send()
+    .await
+    .map_err(|_| ())?;
     if !response.status().is_success() {
         return Err(());
     }

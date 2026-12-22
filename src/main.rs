@@ -1,4 +1,5 @@
 mod auth;
+mod auth_service_request;
 mod gateway_configuration;
 mod gateway_observability;
 mod gateway_request_trace;
