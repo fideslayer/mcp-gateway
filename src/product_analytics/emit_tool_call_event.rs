@@ -1,3 +1,4 @@
+use crate::trusted_http_client::transport_error_kind;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -33,6 +34,8 @@ async fn capture(client: &reqwest::Client, url: &str, payload: &Value) {
     match result {
         Ok(response) if response.status().is_success() => {}
         Ok(response) => tracing::warn!(status = %response.status(), "posthog capture rejected"),
-        Err(error) => tracing::warn!(error = %error, "posthog capture failed"),
+        Err(error) => {
+            tracing::warn!(reason = %transport_error_kind(&error), "posthog capture failed")
+        }
     }
 }
