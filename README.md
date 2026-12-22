@@ -79,6 +79,8 @@ cargo run
 curl http://127.0.0.1:8080/health
 ```
 
+To build and push the staging image to a local `registry:2`, without GCP, run `sh scripts/staging-image-local.sh`.
+
 The `/mcp` endpoint uses the MCP 2026-07-28 stateless Streamable HTTP transport. Each JSON-RPC request is an independent `POST /mcp` with the user's Bearer token. Responses are JSON or an SSE stream scoped to that request; the gateway does not issue or accept protocol-level sessions.
 It accepts only protocol version `2026-07-28`, requires matching per-request MCP metadata and HTTP headers, and rejects browser `Origin` values outside `MCP_ALLOWED_ORIGINS`.
 
