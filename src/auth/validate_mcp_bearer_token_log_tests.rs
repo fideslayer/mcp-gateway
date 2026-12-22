@@ -2,14 +2,17 @@ use std::future::IntoFuture;
 
 use axum::{Router, body::Body, http::StatusCode, response::Response, routing::post};
 
-use super::{McpBearerTokenValidator, log_buffer_test_support::LogBuffer};
+use super::{
+    McpBearerTokenValidator, log_buffer_test_support::LogBuffer,
+    validate_mcp_bearer_token::BearerTokenError,
+};
 
 /// Runs one verify call against a fake auth service that answers `status`.
 /// Returns the validation result and the captured log output.
 async fn reject_with_verify_status(
     status: StatusCode,
     location: Option<&'static str>,
-) -> (Result<(), &'static str>, String) {
+) -> (Result<(), BearerTokenError>, String) {
     let app = Router::new().route(
         "/v1/verify",
         post(move || async move {
@@ -59,7 +62,7 @@ async fn logs_redirect_hop_without_secrets_and_still_rejects_token() {
     )
     .await;
 
-    assert_eq!(result, Err("token rejected"));
+    assert_eq!(result, Err(BearerTokenError::Rejected("token rejected")));
     assert_eq!(logs.matches("WARN").count(), 1);
     assert!(logs.contains("status=307"), "{logs}");
     assert!(
@@ -79,7 +82,7 @@ async fn logs_redirect_hop_without_secrets_and_still_rejects_token() {
 async fn logs_unauthorized_verify_and_still_rejects_token() {
     let (result, logs) = reject_with_verify_status(StatusCode::UNAUTHORIZED, None).await;
 
-    assert_eq!(result, Err("token rejected"));
+    assert_eq!(result, Err(BearerTokenError::Rejected("token rejected")));
     assert_eq!(logs.matches("WARN").count(), 1);
     assert!(logs.contains("status=401"), "{logs}");
     assert!(logs.contains("location=-"), "{logs}");

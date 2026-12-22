@@ -1,13 +1,18 @@
 use http::HeaderMap;
 use reqwest::Client;
 
-use crate::gateway_configuration::GatewayConfiguration;
+use crate::{
+    auth_service_outage::{AUTH_SERVICE_TIMEOUT, AuthServiceOutage},
+    gateway_configuration::GatewayConfiguration,
+};
 
+pub use super::bearer_token_error::BearerTokenError;
 use super::{
     AuthenticatedMcpPrincipal,
     authentication_service_verification_response::{
         AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
     },
+    bearer_token_error::{reply_unreadable, send_failed, service_unavailable},
     log_rejected_verification::log_rejected_verification,
 };
 
@@ -44,7 +49,7 @@ impl McpBearerTokenValidator {
     pub async fn validate_mcp_bearer_token(
         &self,
         headers: &http::HeaderMap,
-    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), &'static str> {
+    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), BearerTokenError> {
         let authorization = headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
@@ -58,6 +63,7 @@ impl McpBearerTokenValidator {
                 "{}/v1/verify",
                 self.auth_service_url.trim_end_matches('/')
             ))
+            .timeout(AUTH_SERVICE_TIMEOUT)
             .header("authorization", authorization)
             .header("x-auth-service-key", &self.auth_service_api_key)
             // Google Frontend answers 411 Length Required to a bodyless HTTP/1.1 POST.
@@ -65,15 +71,21 @@ impl McpBearerTokenValidator {
             .headers(trace_headers)
             .send()
             .await
-            .map_err(|_| "authentication service unavailable")?;
-        if !response.status().is_success() {
+            .map_err(|error| send_failed(&error))?;
+        let status = response.status();
+        if status.is_server_error() {
+            return Err(service_unavailable(AuthServiceOutage::Status(
+                status.as_u16(),
+            )));
+        }
+        if !status.is_success() {
             log_rejected_verification(&response);
-            return Err("token rejected");
+            return Err(BearerTokenError::Rejected("token rejected"));
         }
         let verified_principal = response
             .json::<AuthenticationServiceVerificationResponse>()
             .await
-            .map_err(|_| "authentication service unavailable")?;
+            .map_err(|error| reply_unreadable(&error))?;
         let profile = Self::profile_from_verification_response(&verified_principal);
         let principal = Self::authenticated_principal_from_verification_response(
             verified_principal,

@@ -3,12 +3,14 @@ use std::sync::Arc;
 use axum::{
     body::Body,
     extract::State,
-    http::{HeaderMap, HeaderValue, Method, Request, StatusCode},
+    http::{HeaderMap, HeaderValue, Method, Request, StatusCode, header::RETRY_AFTER},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 
-use super::McpBearerTokenValidator;
+use crate::gateway_request_trace::mark_request_span_failed;
+
+use super::{McpBearerTokenValidator, validate_mcp_bearer_token::BearerTokenError};
 
 pub async fn authenticate_mcp_request(
     State(token_validator): State<Arc<McpBearerTokenValidator>>,
@@ -31,7 +33,17 @@ pub async fn authenticate_mcp_request(
             request.extensions_mut().insert(profile);
             next.run(request).await
         }
-        Err(message) => {
+        Err(BearerTokenError::ServiceUnavailable) => {
+            // Our outage, not a refused token: no WWW-Authenticate, so a client keeps its token.
+            mark_request_span_failed(request.extensions());
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [(RETRY_AFTER, "5")],
+                "Sign-in is temporarily unavailable. Try again shortly.",
+            )
+                .into_response()
+        }
+        Err(BearerTokenError::Rejected(message)) => {
             // The reason is a fixed, credential-free label; never log the token.
             tracing::warn!(reason = message, "mcp bearer token rejected");
             let mut headers = HeaderMap::new();

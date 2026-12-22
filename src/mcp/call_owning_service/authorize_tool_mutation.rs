@@ -2,6 +2,7 @@ use http::request::Parts;
 use rmcp::model::CallToolResult;
 
 use crate::{
+    auth_service_outage::log_auth_service_outage,
     gateway_configuration::GatewayConfiguration,
     gateway_request_trace::mark_request_span_failed,
     mcp::{
@@ -40,15 +41,17 @@ pub(super) async fn authorize_tool_mutation(
         &authorization_request(tool, workspace_id),
     )
     .await;
-    // Err covers an unreachable Auth Service and any non-success reply from it.
-    if allowed.is_err() {
-        mark_request_span_failed(&parts.extensions);
-    }
-    if matches!(allowed, Ok(true)) {
-        Ok(())
-    } else {
-        Err(Box::new(create_failed_mcp_tool_call_result(
+    match allowed {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Box::new(create_failed_mcp_tool_call_result(
             "Mutation authorization denied",
-        )))
+        ))),
+        Err(outage) => {
+            log_auth_service_outage("authorize", outage);
+            mark_request_span_failed(&parts.extensions);
+            Err(Box::new(create_failed_mcp_tool_call_result(
+                "Authorization service unavailable. Try again.",
+            )))
+        }
     }
 }

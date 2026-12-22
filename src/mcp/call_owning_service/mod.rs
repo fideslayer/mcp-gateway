@@ -46,3 +46,6 @@ mod workspace_path_conflict_tests;
 mod workspace_path_tests;
 #[cfg(test)]
 mod workspace_query_tests;
+
+#[cfg(test)]
+mod authorize_tool_mutation_tests;

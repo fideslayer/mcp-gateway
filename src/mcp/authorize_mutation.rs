@@ -1,7 +1,11 @@
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
-use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
+use crate::{
+    auth_service_outage::{AUTH_SERVICE_TIMEOUT, AuthServiceOutage},
+    mcp::available_mcp_tool_catalog::AvailableMcpTool,
+    trusted_http_client::transport_error_kind,
+};
 
 #[derive(Debug, Serialize)]
 pub(super) struct AuthorizationRequest {
@@ -41,32 +45,39 @@ pub(super) fn authorization_request(
     }
 }
 
+/// `Ok(false)` is a refusal: any answer below 500 that is not a decision to allow.
+/// `Err` means Auth Service gave no usable answer, so the caller must fail closed.
 pub(super) async fn authorize(
     client: &reqwest::Client,
     auth_service_url: &str,
     auth_service_api_key: &str,
     bearer_token: &http::HeaderValue,
     request: &AuthorizationRequest,
-) -> Result<bool, ()> {
+) -> Result<bool, AuthServiceOutage> {
     let response = client
         .post(format!(
             "{}/v1/authorize",
             auth_service_url.trim_end_matches('/')
         ))
+        .timeout(AUTH_SERVICE_TIMEOUT)
         .header("x-auth-service-key", auth_service_api_key)
         .header(http::header::AUTHORIZATION, bearer_token)
         .json(request)
         .send()
         .await
-        .map_err(|_| ())?;
-    if !response.status().is_success() {
-        return Err(());
+        .map_err(|error| AuthServiceOutage::Transport(transport_error_kind(&error)))?;
+    let status = response.status();
+    if status.is_server_error() {
+        return Err(AuthServiceOutage::Status(status.as_u16()));
+    }
+    if !status.is_success() {
+        return Ok(false);
     }
     response
         .json::<AuthorizationDecision>()
         .await
         .map(|decision| decision.allow)
-        .map_err(|_| ())
+        .map_err(|error| AuthServiceOutage::Unreadable(transport_error_kind(&error)))
 }
 
 fn action(method: &Method) -> &'static str {
