@@ -67,7 +67,7 @@ pub(super) async fn authorize(
         .await
         .map_err(|error| AuthServiceOutage::Transport(transport_error_kind(&error)))?;
     let status = response.status();
-    if status.is_server_error() {
+    if crate::auth_service_outage::is_outage_status(status) {
         return Err(AuthServiceOutage::Status(status.as_u16()));
     }
     if !status.is_success() {

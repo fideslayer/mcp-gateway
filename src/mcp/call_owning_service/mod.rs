@@ -49,3 +49,6 @@ mod workspace_query_tests;
 
 #[cfg(test)]
 mod authorize_tool_mutation_tests;
+
+#[cfg(test)]
+mod authorize_tool_mutation_throttle_tests;

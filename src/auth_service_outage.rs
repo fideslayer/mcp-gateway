@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use http::StatusCode;
 use opentelemetry::trace::{TraceContextExt, TraceId};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
@@ -11,10 +12,17 @@ pub(crate) const AUTH_SERVICE_TIMEOUT: Duration = Duration::from_secs(10);
 pub(crate) enum AuthServiceOutage {
     /// Transport failure kind from `transport_error_kind`, e.g. "timeout" or "connect".
     Transport(&'static str),
-    /// Auth Service answered with a 5xx status.
+    /// Auth Service answered with an outage status (see `is_outage_status`).
     Status(u16),
     /// Auth Service answered, but the reply could not be read as expected.
     Unreadable(&'static str),
+}
+
+/// 5xx, 408 and 429 mean Auth Service could not decide. They are an outage, never a refusal.
+pub(crate) fn is_outage_status(status: StatusCode) -> bool {
+    status.is_server_error()
+        || status == StatusCode::REQUEST_TIMEOUT
+        || status == StatusCode::TOO_MANY_REQUESTS
 }
 
 /// Logs the outage cause and the trace id. Call it once, where the outage is handled.

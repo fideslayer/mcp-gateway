@@ -73,7 +73,7 @@ impl McpBearerTokenValidator {
             .await
             .map_err(|error| send_failed(&error))?;
         let status = response.status();
-        if status.is_server_error() {
+        if crate::auth_service_outage::is_outage_status(status) {
             return Err(service_unavailable(AuthServiceOutage::Status(
                 status.as_u16(),
             )));
