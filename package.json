@@ -1,6 +1,6 @@
 {
   "name": "fideslayer-mcp-gateway",
-  "version": "0.0.20",
+  "version": "0.0.21",
   "private": true,
   "devDependencies": {
     "@changesets/cli": "^3.1.0"
