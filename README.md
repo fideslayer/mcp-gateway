@@ -79,6 +79,8 @@ cargo run
 curl http://127.0.0.1:8080/health
 ```
 
+To build and push the staging image to a local `registry:2`, without GCP, run `sh scripts/staging-image-local.sh`.
+
 The `/mcp` endpoint uses the MCP 2026-07-28 stateless Streamable HTTP transport. Each JSON-RPC request is an independent `POST /mcp` with the user's Bearer token. Responses are JSON or an SSE stream scoped to that request; the gateway does not issue or accept protocol-level sessions.
 It accepts only protocol version `2026-07-28`, requires matching per-request MCP metadata and HTTP headers, and rejects browser `Origin` values outside `MCP_ALLOWED_ORIGINS`.
 
@@ -175,10 +177,8 @@ because they need Docker, Chromium or live registry access:
 `scripts/validate-registry-submodule.sh` and `scripts/check-signed-rest.sh`
 (see that file's header).
 
-Because contract submodules can be private, the image build needs read access to
-every referenced canonical contract. Configure the `REGISTRY_READ_TOKEN` Actions
-secret with read-only access to `fideslayer/registry`; the workflow falls back to
-its repository token when that token already has the required access.
+The contract submodules are public: CI checks them out with the default repository
+token and needs no extra secret.
 
 
 ## Security boundary

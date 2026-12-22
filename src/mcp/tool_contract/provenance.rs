@@ -37,7 +37,7 @@ pub(super) fn source(
     }
     let dirty = !git(root, &["status", "--porcelain", "--untracked-files=all"])?.is_empty();
     Ok(
-        json!({"base_commit": revision, "dirty": dirty, "source_sha256": format!("{:x}", source_hash.finalize()), "upstream_contract_sha256": format!("{:x}", upstream_hash.finalize()), "upstream_registry_commit": registry_revision, "source_revision_on_remote_tracking_ref": reachable, "clone_reproducible": !dirty && reachable}),
+        json!({"base_commit": revision, "dirty": dirty, "source_sha256": hex::encode(source_hash.finalize()), "upstream_contract_sha256": hex::encode(upstream_hash.finalize()), "upstream_registry_commit": registry_revision, "source_revision_on_remote_tracking_ref": reachable, "clone_reproducible": !dirty && reachable}),
     )
 }
 

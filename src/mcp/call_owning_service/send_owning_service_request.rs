@@ -82,7 +82,8 @@ impl McpGateway {
         }
         .send()
         .await
-        .map_err(|error| owning_service_could_not_be_reached(tool, &error, parts))?;
+        // The URL can carry a signed query, so it never leaves this line.
+        .map_err(|error| owning_service_could_not_be_reached(tool, &error.without_url(), parts))?;
         let status = response.status();
         let response_headers = response.headers().clone();
         let body = response.json::<Value>().await.unwrap_or(Value::Null);

@@ -10,6 +10,8 @@ readme = "README.md"
 [lints.clippy]
 needless_pass_by_value = "deny"
 use_self = "deny"
+# Reject an `async fn` that never awaits: it forces every caller to be async for nothing.
+unused_async = "deny"
 
 [dependencies]
 axum = "0.8"
@@ -22,9 +24,10 @@ serde = { version = "1", features = ["derive"] }
 # Preserve owning-service JSON property order when relaying MCP result text.
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
-hmac = "0.12"
-rand = "0.9"
-sha2 = "0.10"
+hmac = "0.13"
+rand = "0.10"
+sha2 = "0.11"
+hex = "0.4"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
 tower-http = { version = "0.7", features = ["trace", "cors"] }
 tracing = "0.1"
