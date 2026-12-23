@@ -8,13 +8,13 @@ use thiserror::Error;
 /// final message names the file, then the method and route, then the cause.
 #[derive(Debug, Error)]
 pub enum CatalogError {
-    #[error("{}: cannot read file: {source}; check that the file exists and that spec_path in services.json is correct", path.display())]
+    #[error("{}: cannot read file: {source}; check that the file exists and is readable; services.json names each spec file in spec_path", path.display())]
     ReadFile {
         path: PathBuf,
         #[source]
         source: io::Error,
     },
-    #[error("{}: cannot parse as JSON: {source}; fix the JSON", path.display())]
+    #[error("{}: invalid content: {source}; fix the JSON or add the missing field", path.display())]
     ParseJson {
         path: PathBuf,
         #[source]
@@ -22,9 +22,10 @@ pub enum CatalogError {
     },
     #[error("{}: manifest has no parent directory; put the manifest inside a directory", manifest.display())]
     ManifestWithoutParent { manifest: PathBuf },
-    #[error("{}: duplicate generated MCP tool name: {name}; {first} and {second} both produce it; rename one operationId, or one service id if two services share it", manifest.display())]
+    #[error(
+        "duplicate generated MCP tool name: {name}; {first} and {second} both produce it; rename one operationId, or one service id if two services share it"
+    )]
     DuplicateToolName {
-        manifest: PathBuf,
         name: String,
         first: String,
         second: String,

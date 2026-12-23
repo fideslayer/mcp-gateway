@@ -1,10 +1,7 @@
 #[path = "../build/catalog.rs"]
 mod catalog;
 
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{fs, path::PathBuf};
 
 /// A temporary directory that is removed when the test ends, even if it fails.
 struct ScratchDir(PathBuf);
@@ -15,12 +12,6 @@ impl ScratchDir {
         fs::create_dir_all(&dir).expect("temporary directory is created");
         Self(dir)
     }
-
-    fn write(&self, name: &str, contents: &str) -> PathBuf {
-        let path = self.0.join(name);
-        fs::write(&path, contents).expect("test file is written");
-        path
-    }
 }
 
 impl Drop for ScratchDir {
@@ -29,67 +20,80 @@ impl Drop for ScratchDir {
     }
 }
 
-fn build_error(manifest: &Path) -> String {
-    catalog::generate(manifest)
-        .err()
-        .expect("broken catalog fails")
-        .to_string()
+const MANIFEST: &str = r#"{"services":[{"id":"registry","spec_path":"broken-spec.json"}]}"#;
+const SPEC: &str = r#"{"paths":{"/items":{"get":{"operationId":"list_items","parameters":[{"in":"query","schema":{"type":"string"}}]}}}}"#;
+const MISSING: &str = r#"{"services":[{"id":"registry","spec_path":"missing-spec.json"}]}"#;
+const DUPLICATE_MANIFEST: &str = r#"{"services":[{"id":"registry","spec_path":"a-spec.json"},{"id":"registry","spec_path":"b-spec.json"}]}"#;
+const LIST: &str = r#"{"paths":{"/items":{"get":{"operationId":"list"}}}}"#;
+const THINGS: &str = r#"{"paths":{"/things":{"get":{"operationId":"list"}}}}"#;
+
+/// Writes the case files and returns the build error text. A name ending in `/` is a directory.
+fn run(name: &str, files: &[(&str, &str)]) -> String {
+    let dir = ScratchDir::new(name);
+    for &(file, contents) in files {
+        if let Some(dir_name) = file.strip_suffix('/') {
+            fs::create_dir(dir.0.join(dir_name)).expect("test directory is created");
+        } else {
+            fs::write(dir.0.join(file), contents).expect("test file is written");
+        }
+    }
+    let error = catalog::generate(&dir.0.join("services.json"));
+    error.err().expect("broken catalog fails").to_string()
+}
+
+fn assert_contains(error: &str, text: &str) {
+    assert!(error.contains(text), "missing {text:?}\n{error}");
 }
 
 #[test]
-fn broken_spec_error_names_file_method_route_and_cause() {
-    let dir = ScratchDir::new("broken-spec");
-    let manifest = dir.write(
-        "services.json",
-        r#"{"services":[{"id":"registry","spec_path":"broken-spec.json"}]}"#,
+fn broken_parameter_names_spec_cause_and_fix() {
+    let error = run(
+        "broken-parameter",
+        &[("services.json", MANIFEST), ("broken-spec.json", SPEC)],
     );
-    dir.write(
-        "broken-spec.json",
-        r#"{"paths":{"/items":{"get":{"operationId":"list_items","parameters":[{"in":"query","schema":{"type":"string"}}]}}}}"#,
+    assert_contains(
+        &error,
+        "broken-spec.json: GET /items: parameter name is required: query; add a name to the parameter",
     );
-
-    let message = build_error(&manifest);
-
-    assert!(message.contains("broken-spec.json"), "{message}");
-    assert!(message.contains("GET"), "{message}");
-    assert!(message.contains("/items"), "{message}");
-    assert!(
-        message.contains("parameter name is required: query"),
-        "{message}"
-    );
-    assert!(message.contains("add a name to the parameter"), "{message}");
-    assert_eq!(message.matches("broken-spec.json").count(), 1, "{message}");
+    assert_eq!(error.matches("broken-spec.json").count(), 1, "{error}");
 }
 
 #[test]
-fn missing_spec_file_error_names_file_and_spec_path() {
-    let dir = ScratchDir::new("missing-spec");
-    let manifest = dir.write(
-        "services.json",
-        r#"{"services":[{"id":"registry","spec_path":"missing-spec.json"}]}"#,
-    );
-
-    let message = build_error(&manifest);
-
-    assert!(message.contains("missing-spec.json"), "{message}");
-    assert!(message.contains("spec_path"), "{message}");
+fn missing_spec_file_names_path_and_field() {
+    let error = run("missing-spec-file", &[("services.json", MISSING)]);
+    assert_contains(&error, "missing-spec.json: cannot read file: No such file");
+    assert_contains(&error, "spec_path");
 }
 
 #[test]
-fn duplicate_tool_name_error_names_both_operations() {
-    let dir = ScratchDir::new("duplicate-name");
-    let manifest = dir.write(
-        "services.json",
-        r#"{"services":[{"id":"registry","spec_path":"spec.json"}]}"#,
+fn manifest_missing_spec_path_names_field_and_fix() {
+    let manifest = r#"{"services":[{"id":"registry"}]}"#;
+    let error = run("manifest-missing-spec-path", &[("services.json", manifest)]);
+    assert_contains(
+        &error,
+        "services.json: invalid content: missing field `spec_path`",
     );
-    dir.write(
-        "spec.json",
-        r#"{"paths":{"/items":{"get":{"operationId":"list"}},"/things":{"get":{"operationId":"list"}}}}"#,
+    assert_contains(&error, "fix the JSON or add the missing field");
+}
+
+#[test]
+fn unreadable_manifest_names_path_and_fix() {
+    let error = run("unreadable-manifest", &[("services.json/", "")]);
+    assert_contains(&error, "services.json: cannot read file: ");
+    assert_contains(&error, "check that the file exists");
+}
+
+#[test]
+fn duplicate_tool_name_names_both_specs_and_fix() {
+    let files = [
+        ("services.json", DUPLICATE_MANIFEST),
+        ("a-spec.json", LIST),
+        ("b-spec.json", THINGS),
+    ];
+    let error = run("duplicate-tool-name", &files);
+    assert_contains(&error, "a-spec.json GET /items and ");
+    assert_contains(
+        &error,
+        "b-spec.json GET /things both produce it; rename one operationId",
     );
-
-    let message = build_error(&manifest);
-
-    assert!(message.contains("registry__list"), "{message}");
-    assert!(message.contains("GET /items"), "{message}");
-    assert!(message.contains("GET /things"), "{message}");
 }

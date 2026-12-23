@@ -11,7 +11,7 @@ mod schema;
 
 pub use catalog_error::CatalogError;
 
-use std::{fs, path::Path};
+use std::{collections::HashMap, fs, path::Path};
 
 use serde::{Deserialize, Serialize};
 
@@ -39,26 +39,31 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
             manifest: manifest.to_path_buf(),
         })?;
     let mut tools = Vec::new();
+    // Maps each tool name to "spec-path METHOD /route" of the operation that produced it.
+    let mut owners: HashMap<String, String> = HashMap::new();
     for service in services.services {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
         let document = read(&spec)?;
         let parsed =
             operation::parse(&document, &service).map_err(|source| CatalogError::Spec {
-                file: spec,
+                file: spec.clone(),
                 source: Box::new(source),
             })?;
-        tools.extend(parsed);
+        for tool in parsed {
+            let place = format!("{} {} {}", spec.display(), tool.method, tool.path);
+            if let Some(first) = owners.get(&tool.name) {
+                return Err(CatalogError::DuplicateToolName {
+                    name: tool.name,
+                    first: first.clone(),
+                    second: place,
+                });
+            }
+            owners.insert(tool.name.clone(), place);
+            tools.push(tool);
+        }
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
-    if let Some(pair) = tools.windows(2).find(|pair| pair[0].name == pair[1].name) {
-        return Err(CatalogError::DuplicateToolName {
-            manifest: manifest.to_path_buf(),
-            name: pair[0].name.clone(),
-            first: format!("{} {}", pair[0].method, pair[0].path),
-            second: format!("{} {}", pair[1].method, pair[1].path),
-        });
-    }
     Ok(Catalog { tools })
 }
 
