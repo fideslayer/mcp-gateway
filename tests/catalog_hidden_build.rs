@@ -29,7 +29,9 @@ fn unknown_hidden_name_names_file_service_name_and_fix() {
         .to_string();
 
     assert!(
-        error.contains("services.json: service registry hides unknown operation gone"),
+        error.contains(
+            "services.json: service registry hides gone, which is not an exposed operation of this service"
+        ),
         "{error}"
     );
     assert!(error.ends_with("; remove or rename it"), "{error}");

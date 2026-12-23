@@ -77,8 +77,8 @@ pub enum CatalogError {
         "schema reference is unknown or unsupported: {name}; reference a whole schema in components.schemas, and add it there if missing"
     )]
     UnknownSchema { name: String },
-    #[error("{}: service {} hides unknown operation {}; remove or rename it", .0.display(), .1, .2)]
-    UnknownHiddenOperation(PathBuf, String, String),
+    #[error("{0}")]
+    UnknownHiddenOperation(String),
     #[error("{}: {source}", file.display())]
     Spec {
         file: PathBuf,

@@ -48,16 +48,13 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
         let document = read(&spec)?;
-        hidden_operations::check(manifest, &service, &document)?;
-        let parsed =
+        let mut parsed =
             operation::parse(&document, &service).map_err(|source| CatalogError::Spec {
                 file: spec.clone(),
                 source: Box::new(source),
             })?;
+        hidden_operations::remove(manifest, &service, &mut parsed)?;
         for tool in parsed {
-            if hidden_operations::is_hidden(&service, &tool) {
-                continue;
-            }
             let place = Place {
                 file: spec.clone(),
                 method: tool.method.clone(),
