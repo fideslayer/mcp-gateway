@@ -49,7 +49,7 @@ pub(super) async fn authorize(
     request: &AuthorizationRequest,
 ) -> Result<bool, ()> {
     let url = format!("{}/v1/authorize", auth_service_url.trim_end_matches('/'));
-    let response = crate::trusted_http_client::request(client, Method::POST, url)
+    let response = crate::gateway_observability::request(client, Method::POST, url)
         .header("x-auth-service-key", auth_service_api_key)
         .header(http::header::AUTHORIZATION, bearer_token)
         .json(request)
@@ -77,6 +77,7 @@ fn action(method: &Method) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::{authorization_request, authorize};
+    use crate::gateway_observability::trace_tests::{assert_callers_trace, run};
     use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::mutating_available_mcp_tool;
 
     #[tokio::test]
@@ -87,11 +88,8 @@ mod tests {
         let call = |url: String| async move {
             authorize(&reqwest::Client::new(), &url, "key", &bearer, &request).await
         };
-        let (result, (traceparent, has_tracestate)) =
-            crate::trusted_http_client::trace_probe::run(call).await;
-        let trace_id = "4bf92f3577b34da6a3ce929d0e0e4736";
+        let (result, (traceparent, has_tracestate)) = run(call).await;
         assert_eq!(result, Ok(true));
-        assert!(traceparent.contains(trace_id), "trace id not sent");
-        assert!(!has_tracestate, "tracestate was forwarded");
+        assert_callers_trace(&traceparent, has_tracestate);
     }
 }

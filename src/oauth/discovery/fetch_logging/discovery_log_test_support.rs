@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use opentelemetry::global;
+use opentelemetry::{global, propagation::TextMapCompositePropagator};
 use opentelemetry_sdk::propagation::TraceContextPropagator;
 
 use crate::auth::log_buffer_test_support::LogBuffer;
@@ -13,13 +13,20 @@ use crate::oauth::discovery::discover_authorization_server::{DiscoveredEndpoints
 pub(super) const SERVER_ERROR: &str =
     "HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
 
-/// Sets the global trace-context propagator. It stays set: a reset would race other tests.
+/// Sets the global trace-context propagator for one test. On drop it puts an empty propagator, which injects nothing like the default back,
+/// because the OpenTelemetry API cannot hand out the previous propagator.
 pub(super) struct PropagatorGuard;
 
 impl PropagatorGuard {
     pub(super) fn install() -> Self {
         global::set_text_map_propagator(TraceContextPropagator::new());
         Self
+    }
+}
+
+impl Drop for PropagatorGuard {
+    fn drop(&mut self) {
+        global::set_text_map_propagator(TextMapCompositePropagator::new(Vec::new()));
     }
 }
 

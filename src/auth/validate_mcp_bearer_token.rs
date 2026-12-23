@@ -51,7 +51,7 @@ impl McpBearerTokenValidator {
             .ok_or("missing bearer token")?;
         let url = format!("{}/v1/verify", self.auth_service_url.trim_end_matches('/'));
         let response =
-            crate::trusted_http_client::request(&self.client, reqwest::Method::POST, url)
+            crate::gateway_observability::request(&self.client, reqwest::Method::POST, url)
                 .header("x-auth-service-key", &self.auth_service_api_key)
                 .header("authorization", authorization)
                 // Google Frontend answers 411 Length Required to a bodyless HTTP/1.1 POST.

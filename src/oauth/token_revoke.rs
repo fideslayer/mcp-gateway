@@ -54,7 +54,7 @@ pub async fn revoke(
     form.push(("client_id".into(), client_id.into()));
     let upstream = resolve_revocation(&state).await;
     let Ok(response) =
-        crate::trusted_http_client::request(&state.client, reqwest::Method::POST, upstream)
+        crate::gateway_observability::request(&state.client, reqwest::Method::POST, upstream)
             .header(
                 axum::http::header::CONTENT_TYPE,
                 "application/x-www-form-urlencoded",
