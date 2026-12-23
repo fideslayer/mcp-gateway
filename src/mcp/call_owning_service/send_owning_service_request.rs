@@ -17,6 +17,7 @@ use super::{
         signed_service_identity_headers_could_not_be_created,
     },
     pin_selected_workspace::pin_selected_workspace,
+    read_owning_service_body::read_owning_service_body,
     require_write_scope::{missing_required_scope, missing_write_eligibility},
     selected_workspace::selected_workspace_id,
     verified_bearer_headers::discovery_bearer_headers,
@@ -84,7 +85,7 @@ impl McpGateway {
         .map_err(|error| owning_service_could_not_be_reached(tool, &error.without_url(), parts))?;
         let status = response.status();
         let response_headers = response.headers().clone();
-        let body = response.json::<Value>().await.unwrap_or(Value::Null);
+        let body = read_owning_service_body(response, tool, parts).await?;
         if !status.is_success() {
             return Ok(owning_service_rejected_request(tool, status, &body, parts));
         }

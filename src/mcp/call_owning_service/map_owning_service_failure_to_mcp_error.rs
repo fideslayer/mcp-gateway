@@ -7,7 +7,10 @@ use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::{Level, error, event};
 
-use super::create_service_identity_assertion::ServiceIdentityAssertionError;
+use super::{
+    create_service_identity_assertion::ServiceIdentityAssertionError,
+    unreachable_error_message::unreachable_error_message,
+};
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
@@ -48,7 +51,7 @@ pub(crate) fn owning_service_could_not_be_reached(
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);
-    McpError::internal_error("Service unavailable", None)
+    McpError::internal_error(unreachable_error_message(tool, error), None)
 }
 
 pub(crate) fn owning_service_rejected_request(

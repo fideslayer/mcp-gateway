@@ -28,9 +28,11 @@ mod map_owning_service_failure_to_mcp_error;
 #[path = "owning_service_rejection_log_tests.rs"]
 mod owning_service_rejection_log_tests;
 mod pin_selected_workspace;
+mod read_owning_service_body;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
+mod unreachable_error_message;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
@@ -48,6 +50,8 @@ mod list_runs_query_tests;
 mod mutation_scope_tests;
 #[cfg(test)]
 mod response_order_tests;
+#[cfg(test)]
+mod timeout_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
 #[cfg(test)]
