@@ -56,7 +56,7 @@ async fn a_browser_gets_the_error_page_for_an_oauth_error() {
 async fn a_token_request_that_is_not_a_form_gets_invalid_request() {
     let (status, body) = send("POST", "/oauth/token", "application/json").await;
 
-    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
     let body: Value = serde_json::from_str(&body).unwrap();
     assert_eq!(body["error"], "invalid_request");
     let description = body["error_description"].as_str().unwrap();

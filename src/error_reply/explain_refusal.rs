@@ -29,7 +29,8 @@ pub(super) async fn explain_refusal(request: Request, next: Next) -> Response {
         if !wants_page {
             return response;
         }
-        let page = page(status, "Approve agent access", oauth.error.description());
+        let text = oauth.error.page_description();
+        let page = page(status, "Approve agent access", text);
         let page = page.html(&oauth.trace_id).into_response();
         return replace_body(&response.into_parts().0, page);
     }
@@ -51,18 +52,20 @@ pub(super) async fn explain_refusal(request: Request, next: Next) -> Response {
     let (parts, body) = response.into_parts();
     // Library texts are short. An unreadable or long one keeps the status message.
     let trace_id = trace_code_or_random(trace_code);
-    let cause = match to_bytes(body, MAX_LIBRARY_TEXT_BYTES).await {
-        Ok(body) => library_cause(&body),
-        Err(error) => {
-            warn!(trace_code = %trace_id, %error, "refusal cause not read");
-            None
-        }
-    };
-    let label = reason.map_or("-", RefusalReason::label);
+    let text = to_bytes(body, MAX_LIBRARY_TEXT_BYTES).await;
+    let text = text.unwrap_or_else(|error| {
+        warn!(trace_code = %trace_id, %error, "refusal cause not read");
+        Default::default()
+    });
+    let cause = library_cause(&text);
+    // An unlisted text can hold request data, so the log only says there was one.
+    let unlisted = (!text.is_empty()).then_some("unlisted library cause");
+    let known = reason.map(RefusalReason::label).or(cause);
+    let label = known.or(unlisted).unwrap_or("-");
     log_refusal(status, &trace_id, label, refused.is_routine());
     let explained = if wants_page {
-        let text = cause.unwrap_or_else(|| refused.page_message());
-        let page = page(status, "MCP gateway", text);
+        // A library cause asks for a header or body change a browser user cannot make.
+        let page = page(status, "MCP gateway", refused.page_message());
         page.html(&trace_id).into_response()
     } else {
         let error = cause.map_or_else(|| refused.message(), str::to_owned);

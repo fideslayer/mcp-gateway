@@ -23,7 +23,14 @@ pub async fn token(
 ) -> Response {
     let Form(fields) = match form {
         Ok(form) => form,
-        Err(rejection) => return oauth_error(rejection.status(), form_error(&rejection)),
+        Err(rejection) => {
+            // RFC 6749 §5.2 answers a bad token request with 400. An oversize one stays 413.
+            let status = match rejection.status() {
+                StatusCode::PAYLOAD_TOO_LARGE => StatusCode::PAYLOAD_TOO_LARGE,
+                _ => StatusCode::BAD_REQUEST,
+            };
+            return oauth_error(status, form_error(&rejection));
+        }
     };
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);

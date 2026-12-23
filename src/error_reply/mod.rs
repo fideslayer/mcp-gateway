@@ -5,6 +5,8 @@
 use axum::{Router, middleware::from_fn};
 
 #[cfg(test)]
+mod browser_tests;
+#[cfg(test)]
 mod cors_tests;
 mod explain_refusal;
 mod gateway_error;

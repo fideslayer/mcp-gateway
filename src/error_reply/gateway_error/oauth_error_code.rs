@@ -25,6 +25,17 @@ impl OAuthError {
         }
     }
 
+    /// What a browser user reads: they cannot change a header or a body.
+    pub(in crate::error_reply) const fn page_description(self) -> &'static str {
+        match self {
+            Self::NotConfigured | Self::ServerError | Self::TemporarilyUnavailable => {
+                self.description()
+            }
+            Self::TooLarge => "This request was too large. Go back and send less.",
+            _ => "Your MCP app uses this address for you. Connect again from the app.",
+        }
+    }
+
     /// Fixed text: no request data. RFC 6749 allows no quote or backslash.
     pub(crate) const fn description(self) -> &'static str {
         match self {
