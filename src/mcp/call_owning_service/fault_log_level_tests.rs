@@ -8,6 +8,7 @@ use super::{
     signed_service_identity_headers_could_not_be_created,
 };
 use crate::auth::log_buffer_test_support::LogBuffer;
+use crate::gateway_request_trace::GatewayRequestSpan;
 use crate::mcp::{
     available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::read_only_available_mcp_tool,
     call_owning_service::create_service_identity_assertion::ServiceIdentityAssertionError,
@@ -76,9 +77,18 @@ fn owning_service_rejection_logs_at_the_level_of_its_fault() {
     ];
     for (status, level) in cases {
         let logs = logs_of(|| {
-            owning_service_rejected_request(&tool, status, &json!({}), &parts());
+            let span = tracing::info_span!("request", otel.status_code = tracing::field::Empty);
+            let mut request = parts();
+            request.extensions.insert(GatewayRequestSpan(span.clone()));
+            let _entered = span.enter();
+            owning_service_rejected_request(&tool, status, &json!({}), &request);
         });
 
         assert!(logs.contains(&format!(" {level} ")), "{status}: {logs}");
+        assert_eq!(
+            logs.contains("otel.status_code"),
+            level == Level::ERROR,
+            "{status}: {logs}"
+        );
     }
 }
