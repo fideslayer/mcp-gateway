@@ -25,7 +25,7 @@ fn unusable_value_is_refused_by_name() {
         endpoint_with("/{a}/x/{b}", serde_json::json!({ "a": ".", "b": "2" }))
             .unwrap_err()
             .message,
-        "Path parameter value cannot be used: a"
+        "Path parameter value cannot be used: a. Send a string, number or boolean that is not empty, `.` or `..` and has no tab or line break."
     );
 }
 

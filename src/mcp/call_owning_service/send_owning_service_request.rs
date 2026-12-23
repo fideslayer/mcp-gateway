@@ -11,6 +11,7 @@ use super::{
     build_owning_service_request::{endpoint, query},
     create_discovery_catalog_result::create_discovery_catalog_result,
     create_signed_service_identity_headers::signed_context_headers,
+    log_refused_path_parameter::log_refused_path_parameter,
     map_owning_service_failure_to_mcp_error::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
@@ -65,7 +66,8 @@ impl McpGateway {
         {
             return Ok(*result);
         }
-        let url = endpoint(tool, &arguments)?;
+        let url = endpoint(tool, &arguments)
+            .map_err(|error| log_refused_path_parameter(tool, error, parts))?;
         let request =
             crate::gateway_observability::request(&self.state.client, tool.method.clone(), url)
                 .header("x-mcp-api-key", &self.state.config.downstream_api_key)

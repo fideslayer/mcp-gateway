@@ -16,9 +16,8 @@ pub(super) fn endpoint(
         };
         let value = values
             .and_then(|values| values.get(name))
-            .map(scalar)
             .ok_or_else(|| missing_path_value(name))?;
-        let segment = path_segment(&value).ok_or_else(|| unusable_path_value(name))?;
+        let segment = path_segment(value).ok_or_else(|| unusable_path_value(name))?;
         path.push_str(literal);
         path.push_str(&segment);
         rest = tail;
@@ -44,13 +43,17 @@ fn scalar(value: &Value) -> String {
 }
 
 /// Encodes one value as one path segment. `None` means no usable value.
-fn path_segment(value: &str) -> Option<String> {
+fn path_segment(value: &Value) -> Option<String> {
+    if matches!(value, Value::Null | Value::Array(_) | Value::Object(_)) {
+        return None;
+    }
+    let text = scalar(value);
     // `push` drops `.`, `..` and tab/CR/LF silently, so they are refused first.
-    if value.is_empty() || matches!(value, "." | "..") || value.contains(['\t', '\r', '\n']) {
+    if text.is_empty() || matches!(text.as_str(), "." | "..") || text.contains(['\t', '\r', '\n']) {
         return None;
     }
     let mut url = url::Url::parse("http://localhost/").ok()?;
-    url.path_segments_mut().ok()?.push(value);
+    url.path_segments_mut().ok()?.push(&text);
     Some(url.path().trim_start_matches('/').to_owned())
 }
 
@@ -59,5 +62,10 @@ fn missing_path_value(name: &str) -> McpError {
 }
 
 fn unusable_path_value(name: &str) -> McpError {
-    McpError::invalid_params(format!("Path parameter value cannot be used: {name}"), None)
+    McpError::invalid_params(
+        format!(
+            "Path parameter value cannot be used: {name}. Send a string, number or boolean that is not empty, `.` or `..` and has no tab or line break."
+        ),
+        None,
+    )
 }

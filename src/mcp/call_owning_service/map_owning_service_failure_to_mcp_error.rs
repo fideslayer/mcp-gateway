@@ -14,13 +14,13 @@ use crate::mcp::{
 };
 /// Logs a rejected call at a literal level; tracing needs the level constant.
 macro_rules! log_rejection {
-    ($level:path, $status:expr, $tool:expr, $body:expr) => {
+    ($level:path, $status:expr, $tool:expr, $body:expr, $trace_code:expr) => {
         event!(
             $level,
             status = %$status,
             tool = %$tool.name,
             downstream_error = ?downstream_error_summary($body),
-            trace_id = %$body.get("trace_id").and_then(serde_json::Value::as_str).unwrap_or("missing"),
+            trace_code = %$trace_code,
             "owning service rejected request"
         )
     };
@@ -57,12 +57,15 @@ pub(crate) fn owning_service_rejected_request(
     body: &Value,
     parts: &Parts,
 ) -> rmcp::model::CallToolResult {
+    let trace_code = request_trace_code(&parts.extensions).unwrap_or_else(|| "-".into());
     // The caller's request can cause these statuses; every other failed status is our fault.
     match status.as_u16() {
-        400 | 403..=405 | 409 | 413 | 415 | 422 => log_rejection!(Level::WARN, status, tool, body),
+        400 | 403..=405 | 409 | 413 | 415 | 422 => {
+            log_rejection!(Level::WARN, status, tool, body, trace_code)
+        }
         _ => {
             mark_request_span_failed(&parts.extensions);
-            log_rejection!(Level::ERROR, status, tool, body)
+            log_rejection!(Level::ERROR, status, tool, body, trace_code)
         }
     }
     create_failed_mcp_tool_call_result(rejected_request_message(status, body))
