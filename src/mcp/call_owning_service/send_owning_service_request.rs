@@ -2,7 +2,7 @@ use crate::mcp::{
     McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
-use http::{HeaderMap, request::Parts};
+use http::request::Parts;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::Value;
 
@@ -65,17 +65,13 @@ impl McpGateway {
         {
             return Ok(*result);
         }
-        let mut trace_headers = HeaderMap::new();
-        crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
-        let request = self
-            .state
-            .client
-            .request(tool.method.clone(), endpoint(tool, &arguments)?)
-            .header("x-mcp-api-key", &self.state.config.downstream_api_key)
-            .headers(service_identity_headers)
-            .headers(discovery_bearer_headers(tool, parts)?)
-            .headers(trace_headers)
-            .query(&query(&arguments));
+        let url = endpoint(tool, &arguments)?;
+        let request =
+            crate::gateway_observability::request(&self.state.client, tool.method.clone(), url)
+                .header("x-mcp-api-key", &self.state.config.downstream_api_key)
+                .headers(service_identity_headers)
+                .headers(discovery_bearer_headers(tool, parts)?)
+                .query(&query(&arguments));
         let response = match arguments.get("body") {
             Some(body) => request.json(body),
             None => request,
