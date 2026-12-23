@@ -4,12 +4,13 @@ use super::McpBearerTokenValidator;
 macro_rules! log_rejection {
     ($level:ident, $response:ident, $location:ident, $server:ident, $via:ident) => {
         tracing::$level!(
+            call = "verify",
             status = $response.status().as_u16(),
             location = %$location,
             server = %$server,
             via = %$via,
             auth_service_host = $response.url().host_str().unwrap_or("-"),
-            "auth service rejected token verification"
+            "auth service call failed"
         )
     };
 }
