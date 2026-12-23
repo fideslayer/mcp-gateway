@@ -6,7 +6,6 @@ use crate::auth::McpBearerTokenValidator;
 const UNAVAILABLE: &str = "authentication service unavailable";
 const REDIRECT: &str = "https://hop.example/login?code=abc123";
 const HOP: &str = "location=https://hop.example/login";
-
 /// Runs one verify call against a fake Auth Service. `None` leaves the port closed.
 async fn reject_with(
     status: Option<u16>,
