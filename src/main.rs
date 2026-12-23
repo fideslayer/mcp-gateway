@@ -6,6 +6,7 @@ mod gateway_request_trace;
 mod gateway_routes;
 mod gateway_telemetry_logs;
 mod mcp;
+mod method_not_allowed;
 mod oauth;
 mod product_analytics;
 mod trusted_http_client;

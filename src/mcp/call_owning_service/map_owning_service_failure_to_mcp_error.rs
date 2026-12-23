@@ -3,11 +3,9 @@ use crate::{
     trusted_http_client::transport_error_kind,
 };
 use http::request::Parts;
-use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::{Level, error, event};
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use super::create_service_identity_assertion::ServiceIdentityAssertionError;
 use crate::mcp::{
@@ -44,9 +42,7 @@ pub(crate) fn owning_service_could_not_be_reached(
     let trace_code = parts
         .extensions
         .get::<GatewayRequestSpan>()
-        .map(|span| span.0.context().span().span_context().trace_id())
-        .filter(|id| *id != TraceId::INVALID)
-        .map(|id| id.to_string());
+        .and_then(GatewayRequestSpan::trace_code);
     error!(
         reason = %transport_error_kind(error),
         tool = %tool.name,

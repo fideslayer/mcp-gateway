@@ -5,11 +5,7 @@ use std::sync::Arc;
 
 use axum::{Router, http::header::CONTENT_TYPE, response::Html, routing::get};
 
-use method_not_allowed::method_not_allowed;
-
-use crate::mcp::AppState;
-
-mod method_not_allowed;
+use crate::{mcp::AppState, method_not_allowed::get_only};
 
 #[cfg(test)]
 mod tests;
@@ -21,7 +17,7 @@ pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
     Router::new()
         .route(
             "/",
-            get(|| async { Html(include_str!("index.html")) }).fallback(method_not_allowed),
+            get(|| async { Html(include_str!("index.html")) }).fallback(get_only),
         )
         .route(
             "/favicon.ico",
@@ -31,7 +27,7 @@ pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
                     include_bytes!("assets/favicon.ico").as_slice(),
                 )
             })
-            .fallback(method_not_allowed),
+            .fallback(get_only),
         )
         .route(
             "/favicon.svg",
@@ -41,7 +37,7 @@ pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
                     include_str!("assets/favicon.svg"),
                 )
             })
-            .fallback(method_not_allowed),
+            .fallback(get_only),
         )
         .route(
             "/apple-touch-icon.png",
@@ -51,6 +47,6 @@ pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
                     include_bytes!("assets/apple-touch-icon.png").as_slice(),
                 )
             })
-            .fallback(method_not_allowed),
+            .fallback(get_only),
         )
 }
