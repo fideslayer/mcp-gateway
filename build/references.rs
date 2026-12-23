@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-use crate::catalog::CatalogError;
+use super::CatalogError;
 
 const PREFIX: &str = "#/components/schemas/";
 

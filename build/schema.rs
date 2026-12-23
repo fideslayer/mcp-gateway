@@ -16,19 +16,13 @@ pub fn input(
         &mut properties,
         &mut required,
         "path",
-        path.get("parameters"),
-    )?;
-    parameters::group(
-        &mut properties,
-        &mut required,
-        "path",
-        operation.get("parameters"),
+        &[path.get("parameters"), operation.get("parameters")],
     )?;
     parameters::group(
         &mut properties,
         &mut required,
         "query",
-        operation.get("parameters"),
+        &[operation.get("parameters")],
     )?;
     if let Some(body) = body(operation) {
         properties.insert("body".into(), body);

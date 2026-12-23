@@ -12,8 +12,8 @@ pub struct Tool {
     service_id: String,
     description: String,
     input_schema: Value,
-    method: String,
-    path: String,
+    pub method: String,
+    pub path: String,
     read_only: bool,
 }
 
@@ -38,11 +38,15 @@ pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, CatalogEr
             if operation.get("x-mcp-hide").and_then(Value::as_bool) == Some(true) {
                 continue;
             }
-            let id = operation.get("operationId").and_then(Value::as_str);
-            if id.is_some_and(|id| service.hidden.contains_key(id)) {
-                continue;
-            }
-            tools.push(tool(service, path, item, operation, method, &schemas)?);
+            let built =
+                tool(service, path, item, operation, method, &schemas).map_err(|source| {
+                    CatalogError::Operation {
+                        method: method.into(),
+                        route: path.clone(),
+                        source: Box::new(source),
+                    }
+                })?;
+            tools.push(built);
         }
     }
     Ok(tools)
@@ -60,10 +64,7 @@ fn tool(
         .get("operationId")
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
-        .ok_or_else(|| CatalogError::MissingOperationId {
-            path: path.into(),
-            method: method.into(),
-        })?;
+        .ok_or(CatalogError::MissingOperationId)?;
     let description = operation_description::for_operation(operation, local);
     Ok(Tool {
         name: format!("{}__{local}", service.id),

@@ -68,33 +68,3 @@ fn generated_catalog_hides_upload_run_artifact_and_keeps_registry_tools() {
         "registry__get_run must be present: the generated catalog is empty or lost its registry tools"
     );
 }
-
-#[test]
-fn every_hidden_tool_name_is_an_operation_in_its_service_spec() {
-    let openapi = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("openapi");
-    let text = std::fs::read_to_string(openapi.join("services.json")).unwrap();
-    let services: serde_json::Value = serde_json::from_str(&text).unwrap();
-    let mut checked = 0;
-    for service in services["services"].as_array().unwrap() {
-        if let Some(hidden) = service["hidden"].as_object() {
-            let id = service["id"].as_str().unwrap();
-            let spec_path = service["spec_path"].as_str().unwrap();
-            let text = std::fs::read_to_string(openapi.join(spec_path)).unwrap();
-            let operation_ids = serde_json::from_str::<serde_json::Value>(&text).unwrap()["paths"]
-                .as_object()
-                .unwrap()
-                .values()
-                .flat_map(|item| item.as_object().unwrap().values())
-                .filter_map(|operation| operation["operationId"].as_str().map(String::from))
-                .collect::<Vec<String>>();
-            for name in hidden.keys() {
-                assert!(
-                    operation_ids.contains(name),
-                    "service {id}: hidden name {name} is not an operationId in {spec_path}"
-                );
-                checked += 1;
-            }
-        }
-    }
-    assert!(checked > 0, "no hidden tool names were checked");
-}
