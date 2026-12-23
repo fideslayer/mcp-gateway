@@ -34,7 +34,7 @@ pub enum CatalogError {
         source: serde_json::Error,
     },
     #[error(
-        "cannot read OUT_DIR: {source}; build through cargo, which sets OUT_DIR for build scripts"
+        "cannot read OUT_DIR: {source}; build through cargo with a target directory whose path is valid Unicode"
     )]
     MissingOutDir {
         #[source]
@@ -46,9 +46,7 @@ pub enum CatalogError {
         #[source]
         source: io::Error,
     },
-    #[error(
-        "cannot serialize generated catalog: {source}; report this generator bug, the catalog holds only JSON values"
-    )]
+    #[error("cannot serialize generated catalog: {source}; report this generator bug")]
     Serialize {
         #[source]
         source: serde_json::Error,
