@@ -2,4 +2,4 @@
 "fideslayer-mcp-gateway": patch
 ---
 
-Every Auth Service call now sends the trace headers. The mutation authorization call did not send them before.
+Every outgoing call of the gateway now sends the trace headers, so a trace is not cut at the Auth Service, the authorization server or analytics.
