@@ -1,4 +1,6 @@
 #[cfg(test)]
+mod discover_authorization_server_rejected_document_log_tests;
+#[cfg(test)]
 mod discover_authorization_server_rejected_endpoint_log_tests;
 #[cfg(test)]
 mod discover_authorization_server_send_failure_log_tests;
