@@ -38,6 +38,7 @@ fn upload_run_artifact_matches_submit_run_result_shape() {
         .unwrap();
 
     assert!(!upload.read_only);
+    assert!(upload.requires_workspace_selection);
     assert_eq!(upload.method, submit.method);
     assert_eq!(
         upload.requires_workspace_selection,

@@ -31,7 +31,7 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
     };
     let value = match serde_json::from_slice::<Value>(&bytes) {
         Ok(value) => value,
-        Err(_) => return RequestRefusal::NotJson.into_response(),
+        Err(error) => return RequestRefusal::NotJson(error).into_response(),
     };
     if value.is_array() || value.get("jsonrpc") == Some(&json!("2.0")) {
         return next
