@@ -45,23 +45,17 @@ fn path_segment(name: &str, value: &str) -> Result<String, PathParameterError> {
     if value.is_empty() {
         return Err(PathParameterError::Empty(name.to_owned()));
     }
+    // `push` drops `.`, `..` and tab/CR/LF silently, so they are refused first.
     if matches!(value, "." | "..") {
         return Err(PathParameterError::DotSegment(name.to_owned()));
     }
     if value.contains(['\t', '\r', '\n']) {
         return Err(PathParameterError::LineBreakOrTab(name.to_owned()));
     }
-    Ok(encode_segment(value))
-}
-
-/// Percent-encodes each byte that could end or split a path segment.
-fn encode_segment(value: &str) -> String {
-    value.bytes().fold(String::new(), |mut encoded, byte| {
-        if byte.is_ascii_graphic() && !b"\"#<>?`{}/%\\".contains(&byte) {
-            encoded.push(char::from(byte));
-        } else {
-            encoded.push_str(&format!("%{byte:02X}"));
-        }
-        encoded
-    })
+    let mut url = url::Url::parse("http://localhost/")
+        .map_err(|_| PathParameterError::Encoding(name.to_owned()))?;
+    url.path_segments_mut()
+        .map_err(|()| PathParameterError::Encoding(name.to_owned()))?
+        .push(value);
+    Ok(url.path().trim_start_matches('/').to_owned())
 }

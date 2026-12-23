@@ -87,3 +87,12 @@ fn rejection_log_names_parameter_and_rule_but_not_the_value() {
     assert!(logs.contains(&format!("trace_code={TRACE_ID}")), "{logs}");
     assert!(!logs.contains("secret-value"), "{logs}");
 }
+
+#[test]
+fn encoding_failure_logs_at_error_and_is_internal() {
+    let (error, logs) =
+        traced(|parts| PathParameterError::Encoding("id".into()).to_mcp_error(&tool(), parts));
+    assert_eq!(error.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
+    assert!(logs.contains(" ERROR "), "{logs}");
+    assert!(logs.contains("rule=encoding"), "{logs}");
+}
