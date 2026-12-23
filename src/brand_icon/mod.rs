@@ -3,7 +3,12 @@
 
 use std::sync::Arc;
 
-use axum::{Router, http::header::CONTENT_TYPE, response::Html, routing::any};
+use axum::{
+    Router,
+    http::header::CONTENT_TYPE,
+    response::Html,
+    routing::{any, get},
+};
 
 use crate::mcp::AppState;
 
@@ -13,10 +18,10 @@ mod tests;
 /// The mark as a `data:` URI, so `serverInfo.icons` needs no public base URL.
 pub(crate) const ICON_DATA_URI: &str = include_str!("assets/icon_data_uri.txt");
 
-/// Static files: every method gets them, so these routes have no error reply.
+/// The icons are static files: every method gets them, so they have no error reply.
 pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/", any(|| async { Html(include_str!("index.html")) }))
+        .route("/", get(|| async { Html(include_str!("index.html")) }))
         .route(
             "/favicon.ico",
             any(|| async {
