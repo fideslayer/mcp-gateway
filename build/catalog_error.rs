@@ -1,5 +1,6 @@
 use std::{env, fmt, io, path::PathBuf};
 
+use super::service_manifest_error::ServiceManifestError;
 use thiserror::Error;
 
 /// The file, method and route of one operation.
@@ -17,8 +18,6 @@ impl fmt::Display for Place {
 }
 
 /// Every way the catalog build can fail.
-///
-/// `Spec`, `Operation` and `DuplicateToolName` name the place of the failure.
 #[derive(Debug, Error)]
 pub enum CatalogError {
     #[error("{}: cannot read file: {source}; check that the file exists and is readable; for a spec file from a submodule, run `git submodule update --init --recursive`", path.display())]
@@ -77,6 +76,8 @@ pub enum CatalogError {
         "schema reference is unknown or unsupported: {name}; reference a whole schema in components.schemas, and add it there if missing"
     )]
     UnknownSchema { name: String },
+    #[error("{}: {}", .0.display(), .1)]
+    InvalidManifest(PathBuf, #[source] ServiceManifestError),
     #[error("{}: {source}", file.display())]
     Spec {
         file: PathBuf,

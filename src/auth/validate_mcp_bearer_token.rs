@@ -1,6 +1,7 @@
 use reqwest::Client;
 
 use crate::gateway_configuration::GatewayConfiguration;
+use crate::trusted_http_client::transport_error_kind;
 
 use super::{
     AuthenticatedMcpPrincipal,
@@ -58,14 +59,25 @@ impl McpBearerTokenValidator {
                 .header(http::header::CONTENT_LENGTH, "0")
                 .send()
                 .await
+                .inspect_err(|error| {
+                    Self::log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
+                })
                 .map_err(|_| "authentication service unavailable")?;
         if !response.status().is_success() {
             log_rejected_verification(&response);
             return Err("token rejected");
         }
+        let status = response.status();
         let verified_principal = response
             .json::<AuthenticationServiceVerificationResponse>()
             .await
+            .inspect_err(|error| {
+                Self::log_auth_call_failure(
+                    "verify",
+                    Some(transport_error_kind(error)),
+                    Some(status.as_u16()),
+                );
+            })
             .map_err(|_| "authentication service unavailable")?;
         let profile = Self::profile_from_verification_response(&verified_principal);
         let principal = Self::authenticated_principal_from_verification_response(

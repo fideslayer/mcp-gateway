@@ -64,20 +64,5 @@ fn error_with_trace_code(error: McpError, code: &str) -> McpError {
 }
 
 #[cfg(test)]
-mod tests {
-    use rmcp::model::{CallToolResult, ContentBlock};
-
-    use super::*;
-
-    #[test]
-    fn without_a_trace_code_replies_stay_unchanged() {
-        let error = McpError::invalid_params("bad", None);
-        let unchanged = add_trace_code(Err(error.clone()), None, "tool");
-        assert_eq!(unchanged.unwrap_err(), error);
-        let reply = CallToolResult::error(vec![ContentBlock::text("bad")]);
-        match add_trace_code(Ok(CallToolResponse::Complete(reply.clone())), None, "tool") {
-            Ok(CallToolResponse::Complete(kept)) => assert_eq!(kept, reply),
-            _ => panic!("expected a complete reply"),
-        }
-    }
-}
+#[path = "trace_error_reply_tests.rs"]
+mod tests;

@@ -9,7 +9,6 @@ use axum::{
 };
 
 use super::McpBearerTokenValidator;
-use crate::request_trace_code::{request_trace_code, with_trace_code};
 
 pub async fn authenticate_mcp_request(
     State(token_validator): State<Arc<McpBearerTokenValidator>>,
@@ -34,12 +33,7 @@ pub async fn authenticate_mcp_request(
         }
         Err(message) => {
             // The reason is a fixed, credential-free label; never log the token.
-            let trace_code = request_trace_code(request.extensions());
-            tracing::warn!(
-                reason = message,
-                trace_code = %trace_code.as_deref().unwrap_or("-"),
-                "mcp bearer token rejected"
-            );
+            tracing::warn!(reason = message, "mcp bearer token rejected");
             let mut headers = HeaderMap::new();
             let challenge = format!(
                 "Bearer resource_metadata=\"{}\"",
@@ -48,35 +42,7 @@ pub async fn authenticate_mcp_request(
             if let Ok(value) = HeaderValue::from_str(&challenge) {
                 headers.insert("www-authenticate", value);
             }
-            let body = with_trace_code(message, trace_code.as_deref());
-            (StatusCode::UNAUTHORIZED, headers, body).into_response()
+            (StatusCode::UNAUTHORIZED, headers, message).into_response()
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use axum::{Router, middleware::from_fn_with_state};
-
-    use super::authenticate_mcp_request;
-    use crate::auth::McpBearerTokenValidator;
-    use crate::gateway_routes;
-    use crate::main_tests::test_state;
-    use crate::mcp::mcp_routes;
-    use crate::request_trace_code::tests::{READ, check, post};
-
-    fn auth_app() -> Router {
-        let state = test_state();
-        let validator = McpBearerTokenValidator::from_config(&state.config, state.client.clone());
-        let auth = from_fn_with_state(Arc::new(validator), authenticate_mcp_request);
-        let mcp = mcp_routes(state.clone(), vec!["localhost".into()], vec![]);
-        gateway_routes().merge(mcp).with_state(state).layer(auth)
-    }
-
-    #[tokio::test]
-    async fn rejected_token_reply_carries_the_trace_code_and_logs_it() {
-        check("401", auth_app(), post("{not json", READ), true).await;
     }
 }

@@ -8,8 +8,6 @@ use axum::{
 };
 use serde_json::{Value, json};
 
-use crate::request_trace_code::{request_trace_code, trace_error_fields, with_trace_code};
-
 // Matches rmcp's DEFAULT_MAX_REQUEST_BODY_BYTES (rmcp 3.1.4, streamable_http_server/tower.rs).
 const MAX_REQUEST_BODY_BYTES: usize = 4 * 1024 * 1024;
 const PARSE_ERROR: i64 = -32700;
@@ -20,29 +18,16 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
     if request.method() != Method::POST {
         return next.run(request).await;
     }
-    let trace_code = request_trace_code(request.extensions());
     let (parts, body) = request.into_parts();
     let Ok(bytes) = to_bytes(body, MAX_REQUEST_BODY_BYTES).await else {
-        tracing::warn!(
-            trace_code = %trace_code.as_deref().unwrap_or("-"),
-            "rejected mcp request body: too large or unreadable"
-        );
-        return payload_too_large(trace_code.as_deref());
+        tracing::warn!("rejected mcp request body: too large or unreadable");
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     };
     let value = match serde_json::from_slice::<Value>(&bytes) {
         Ok(value) => value,
         Err(_) => {
-            tracing::warn!(
-                code = PARSE_ERROR,
-                trace_code = %trace_code.as_deref().unwrap_or("-"),
-                "rejected mcp request body: not json"
-            );
-            return json_rpc_error(
-                PARSE_ERROR,
-                &Value::Null,
-                "Parse error",
-                trace_code.as_deref(),
-            );
+            tracing::warn!(code = PARSE_ERROR, "rejected mcp request body: not json");
+            return json_rpc_error(PARSE_ERROR, &Value::Null, "Parse error");
         }
     };
     if value.is_array() || value.get("jsonrpc") == Some(&json!("2.0")) {
@@ -52,7 +37,6 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
     }
     tracing::warn!(
         code = INVALID_REQUEST,
-        trace_code = %trace_code.as_deref().unwrap_or("-"),
         "rejected mcp request: jsonrpc is not 2.0"
     );
     // JSON-RPC allows only a string, number or null id; anything else is answered with null.
@@ -64,22 +48,10 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
         INVALID_REQUEST,
         &id,
         "Invalid Request: jsonrpc must be \"2.0\"",
-        trace_code.as_deref(),
     )
 }
 
-fn payload_too_large(trace_code: Option<&str>) -> Response {
-    let text = with_trace_code("Request body too large or unreadable", trace_code);
-    (StatusCode::PAYLOAD_TOO_LARGE, text).into_response()
-}
-
-fn json_rpc_error(code: i64, id: &Value, message: &str, trace_code: Option<&str>) -> Response {
-    let mut error = json!({ "code": code, "message": message });
-    if let Some(trace_code) = trace_code {
-        let (text, data) = trace_error_fields(message, None, trace_code);
-        error["message"] = text.into();
-        error["data"] = data;
-    }
-    let body = json!({ "jsonrpc": "2.0", "id": id, "error": error });
+fn json_rpc_error(code: i64, id: &Value, message: &str) -> Response {
+    let body = json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } });
     (StatusCode::BAD_REQUEST, Json(body)).into_response()
 }
