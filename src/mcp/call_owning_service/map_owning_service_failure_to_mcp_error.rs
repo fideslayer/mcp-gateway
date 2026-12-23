@@ -8,7 +8,7 @@ use tracing::{Level, error, event};
 
 use super::{
     create_service_identity_assertion::ServiceIdentityAssertionError,
-    request_trace_code::request_trace_code,
+    request_trace_code::request_trace_code, unreachable_error_message::unreachable_error_message,
 };
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
@@ -49,15 +49,7 @@ pub(crate) fn owning_service_could_not_be_reached(
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);
-    let message = match (error.is_timeout(), tool.read_only) {
-        (false, _) => "Service unavailable",
-        (true, true) => "The service did not answer in time. Try again.",
-        (true, false) => {
-            "The service did not answer in time. The change may already be done. \
-             Read the current state before you repeat the call."
-        }
-    };
-    McpError::internal_error(message, None)
+    McpError::internal_error(unreachable_error_message(tool, error), None)
 }
 
 pub(crate) fn owning_service_rejected_request(

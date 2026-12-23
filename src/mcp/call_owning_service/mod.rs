@@ -19,6 +19,7 @@ mod create_signed_service_identity_headers;
 mod map_owning_service_failure_to_mcp_error;
 mod pin_selected_workspace;
 mod read_owning_service_body;
+mod unreachable_error_message;
 mod request_trace_code;
 mod require_write_scope;
 mod selected_workspace;
