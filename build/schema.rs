@@ -3,13 +3,13 @@ mod parameters;
 
 use serde_json::{Map, Value};
 
-use super::references;
+use super::{CatalogError, references};
 
 pub fn input(
     path: &Map<String, Value>,
     operation: &Map<String, Value>,
     schemas: &Map<String, Value>,
-) -> Result<Value, String> {
+) -> Result<Value, CatalogError> {
     let mut properties = Map::new();
     let mut required = Vec::new();
     parameters::group(
