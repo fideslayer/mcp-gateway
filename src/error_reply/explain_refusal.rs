@@ -1,15 +1,18 @@
 use axum::{
     Json,
+    body::to_bytes,
     extract::Request,
-    http::{StatusCode, header},
+    http::{StatusCode, header, response::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 use tracing::{error, info, warn};
 
-use super::gateway_error::{GatewayError, page};
+use super::gateway_error::{ErrorResponse, GatewayError, library_cause, page};
 use super::{OAuthRefusal, RefusalReason, Relayed};
 use crate::request_trace_code::{request_trace_code, trace_code_or_random};
+
+const MAX_LIBRARY_TEXT_BYTES: usize = 4096;
 
 pub(super) async fn explain_refusal(request: Request, next: Next) -> Response {
     let trace_code = request_trace_code(request.extensions());
@@ -22,12 +25,13 @@ pub(super) async fn explain_refusal(request: Request, next: Next) -> Response {
     let response = next.run(request).await;
     let status = response.status();
     if let Some(oauth) = response.extensions().get::<OAuthRefusal>().cloned() {
-        log_refusal(status, &oauth.trace_id, oauth.error, false);
+        log_refusal(status, &oauth.trace_id, oauth.error.code(), false);
         if !wants_page {
             return response;
         }
-        let page = page(status, "Approve agent access", oauth.description);
-        return replace_body(&response, page.html(&oauth.trace_id).into_response());
+        let page = page(status, "Approve agent access", oauth.error.description());
+        let page = page.html(&oauth.trace_id).into_response();
+        return replace_body(&response.into_parts().0, page);
     }
     // A reply with a JSON or HTML body already says what failed (an MCP JSON-RPC
     // error, an error page), and a relayed upstream reply is not ours to rewrite.
@@ -38,26 +42,28 @@ pub(super) async fn explain_refusal(request: Request, next: Next) -> Response {
         .is_some_and(|value| {
             value.starts_with("application/json") || value.starts_with("text/html")
         });
-    let reason = response.extensions().get::<RefusalReason>().map(|r| r.0);
+    let reason = response.extensions().get::<RefusalReason>().copied();
     let refused = GatewayError::of(status, &method, reason)
         .filter(|_| !has_own_body && response.extensions().get::<Relayed>().is_none());
     let Some(refused) = refused else {
         return response;
     };
-    let reply = refused.response(trace_code_or_random(trace_code));
-    log_refusal(
-        status,
-        &reply.trace_id,
-        reason.unwrap_or("-"),
-        refused.is_routine(),
-    );
+    let (parts, body) = response.into_parts();
+    // Library texts are short. An unreadable or long one keeps the status message.
+    let body = to_bytes(body, MAX_LIBRARY_TEXT_BYTES).await;
+    let cause = body.ok().and_then(|body| library_cause(&body));
+    let trace_id = trace_code_or_random(trace_code);
+    let label = reason.map_or("-", RefusalReason::label);
+    log_refusal(status, &trace_id, label, refused.is_routine());
     let explained = if wants_page {
-        let page = page(status, "MCP gateway", refused.page_message());
-        page.html(&reply.trace_id).into_response()
+        let text = cause.unwrap_or_else(|| refused.page_message());
+        let page = page(status, "MCP gateway", text);
+        page.html(&trace_id).into_response()
     } else {
-        Json(reply).into_response()
+        let error = cause.map_or_else(|| refused.message(), str::to_owned);
+        Json(ErrorResponse { error, trace_id }).into_response()
     };
-    replace_body(&response, explained)
+    replace_body(&parts, explained)
 }
 
 fn log_refusal(status: StatusCode, trace_code: &str, reason: &str, routine: bool) {
@@ -72,9 +78,9 @@ fn log_refusal(status: StatusCode, trace_code: &str, reason: &str, routine: bool
 }
 
 /// Keeps the status and the route's own headers, such as CORS and `WWW-Authenticate`.
-fn replace_body(original: &Response, mut explained: Response) -> Response {
-    *explained.status_mut() = original.status();
-    for (name, value) in original.headers() {
+fn replace_body(original: &Parts, mut explained: Response) -> Response {
+    *explained.status_mut() = original.status;
+    for (name, value) in &original.headers {
         if name != header::CONTENT_TYPE && name != header::CONTENT_LENGTH {
             explained.headers_mut().append(name, value.clone());
         }

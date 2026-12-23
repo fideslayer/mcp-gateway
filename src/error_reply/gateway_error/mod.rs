@@ -1,9 +1,17 @@
 use axum::http::{Method, StatusCode};
 
+mod json_rpc_refusal;
+mod library_cause;
 mod message;
+mod oauth_error_code;
 mod page;
+mod refusal_reason;
 
+pub(crate) use json_rpc_refusal::JsonRpcRefusal;
+pub(super) use library_cause::library_cause;
+pub(crate) use oauth_error_code::OAuthError;
 pub(super) use page::page;
+pub(crate) use refusal_reason::{RefusalReason, SignInFailure};
 
 // `ErrorResponse`, generated from the pinned Registry contract.
 include!(concat!(env!("OUT_DIR"), "/error_response.rs"));
@@ -12,8 +20,7 @@ include!(concat!(env!("OUT_DIR"), "/error_response.rs"));
 #[derive(Clone, Copy)]
 pub(super) enum GatewayError {
     BadRequest,
-    /// Holds the fixed reason label of the sign-in check.
-    NotSignedIn(&'static str),
+    NotSignedIn(Option<SignInFailure>),
     Forbidden,
     UnknownAddress,
     WrongMethod(&'static str),
@@ -29,11 +36,14 @@ impl GatewayError {
     pub(super) fn of(
         status: StatusCode,
         method: &Method,
-        reason: Option<&'static str>,
+        reason: Option<RefusalReason>,
     ) -> Option<Self> {
         Some(match status {
             StatusCode::BAD_REQUEST => Self::BadRequest,
-            StatusCode::UNAUTHORIZED => Self::NotSignedIn(reason.unwrap_or_default()),
+            StatusCode::UNAUTHORIZED => Self::NotSignedIn(match reason {
+                Some(RefusalReason::SignIn(failure)) => Some(failure),
+                Some(RefusalReason::McpBodyTooLarge) | None => None,
+            }),
             StatusCode::FORBIDDEN => Self::Forbidden,
             StatusCode::NOT_FOUND => Self::UnknownAddress,
             StatusCode::METHOD_NOT_ALLOWED => Self::WrongMethod(known_name(method)),
@@ -44,13 +54,6 @@ impl GatewayError {
             status if status.is_server_error() => Self::ServerFault,
             _ => return None,
         })
-    }
-
-    pub(super) fn response(self, trace_id: String) -> ErrorResponse {
-        ErrorResponse {
-            error: self.message(),
-            trace_id,
-        }
     }
 
     /// Clients and scanners often ask with GET for what is not there: that is not a warning.

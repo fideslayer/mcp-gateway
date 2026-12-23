@@ -32,7 +32,7 @@ pub async fn authenticate_mcp_request(
             request.extensions_mut().insert(profile);
             next.run(request).await
         }
-        Err(message) => {
+        Err(failure) => {
             let mut headers = HeaderMap::new();
             let challenge = format!(
                 "Bearer resource_metadata=\"{}\"",
@@ -41,10 +41,12 @@ pub async fn authenticate_mcp_request(
             if let Ok(value) = HeaderValue::from_str(&challenge) {
                 headers.insert("www-authenticate", value);
             }
-            // The reason is a fixed, credential-free label. The refusal layer explains
+            // The reason is a fixed, credential-free case. The refusal layer explains
             // and logs this reply once, with its trace code.
             let mut response = (StatusCode::UNAUTHORIZED, headers).into_response();
-            response.extensions_mut().insert(RefusalReason(message));
+            response
+                .extensions_mut()
+                .insert(RefusalReason::SignIn(failure));
             response
         }
     }

@@ -4,6 +4,7 @@ use axum::{
 };
 
 use super::oauth_error::oauth_error;
+use crate::error_reply::OAuthError;
 use crate::error_reply::Relayed;
 
 /// Turns Auth0's revoke answer into the gateway answer.
@@ -14,11 +15,11 @@ pub(super) async fn gateway_answer(response: reqwest::Response) -> Response {
     let content_type = response.headers().get(CONTENT_TYPE).cloned();
     let Ok(body) = response.bytes().await else {
         tracing::warn!(upstream_status = %status, reason = "body_unreadable", "token revocation upstream failed");
-        return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
+        return oauth_error(StatusCode::BAD_GATEWAY, OAuthError::TemporarilyUnavailable);
     };
     if status.is_server_error() {
         tracing::warn!(upstream_status = %status, reason = "upstream_5xx", "token revocation upstream failed");
-        return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
+        return oauth_error(StatusCode::BAD_GATEWAY, OAuthError::TemporarilyUnavailable);
     }
     let upstream_error = auth0_error_code(&body);
     if status == StatusCode::BAD_REQUEST

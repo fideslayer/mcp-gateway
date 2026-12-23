@@ -7,9 +7,12 @@ use axum::{
 };
 
 use super::{
-    discovery::oauth_endpoints::resolve_revocation, encode_form::encode_form,
-    oauth_error::oauth_error, token_revoke_upstream_response::gateway_answer,
+    discovery::oauth_endpoints::resolve_revocation,
+    encode_form::encode_form,
+    oauth_error::{form_error, oauth_error},
+    token_revoke_upstream_response::gateway_answer,
 };
+use crate::error_reply::OAuthError;
 use crate::mcp::AppState;
 
 /// RFC 7009 revocation. Forwards only `token` and a known `token_type_hint` to Auth0,
@@ -19,11 +22,12 @@ pub async fn revoke(
     State(state): State<Arc<AppState>>,
     form: Result<Form<Vec<(String, String)>>, FormRejection>,
 ) -> Response {
-    let Ok(Form(fields)) = form else {
-        return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
+    let Form(fields) = match form {
+        Ok(form) => form,
+        Err(rejection) => return oauth_error(StatusCode::BAD_REQUEST, form_error(&rejection)),
     };
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);
     };
     let tokens: Vec<&String> = fields
         .iter()
@@ -31,10 +35,10 @@ pub async fn revoke(
         .map(|(_, value)| value)
         .collect();
     let [token] = tokens.as_slice() else {
-        return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
+        return oauth_error(StatusCode::BAD_REQUEST, OAuthError::InvalidRequest);
     };
     if token.is_empty() {
-        return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
+        return oauth_error(StatusCode::BAD_REQUEST, OAuthError::InvalidRequest);
     }
     let hints: Vec<&String> = fields
         .iter()
@@ -42,7 +46,7 @@ pub async fn revoke(
         .map(|(_, value)| value)
         .collect();
     if hints.len() > 1 {
-        return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
+        return oauth_error(StatusCode::BAD_REQUEST, OAuthError::InvalidRequest);
     }
     let mut form = vec![("token".to_owned(), token.to_string())];
     if let Some(hint) = hints
@@ -64,7 +68,7 @@ pub async fn revoke(
             .await
     else {
         tracing::warn!(reason = "unreachable", "token revocation upstream failed");
-        return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
+        return oauth_error(StatusCode::BAD_GATEWAY, OAuthError::TemporarilyUnavailable);
     };
     gateway_answer(response).await
 }
