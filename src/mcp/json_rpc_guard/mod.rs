@@ -27,14 +27,15 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
         return next.run(request).await;
     }
     let (parts, body) = request.into_parts();
-    let trace = trace_code(&parts.extensions);
     let bytes = match read_body(body).await {
         Ok(bytes) => bytes,
-        Err(refusal) => return refusal.into_response_for(trace),
+        Err(refusal) => return refusal.into_response_for(trace_code(&parts.extensions)),
     };
     let value = match serde_json::from_slice::<Value>(&bytes) {
         Ok(value) => value,
-        Err(error) => return RequestRefusal::NotJson(error).into_response_for(trace),
+        Err(error) => {
+            return RequestRefusal::NotJson(error).into_response_for(trace_code(&parts.extensions));
+        }
     };
     if value.is_array() || value.get("jsonrpc") == Some(&json!("2.0")) {
         return next
@@ -46,7 +47,7 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
         Some(id @ (Value::String(_) | Value::Number(_))) => id.clone(),
         _ => Value::Null,
     };
-    RequestRefusal::NotJsonRpc2 { id }.into_response_for(trace)
+    RequestRefusal::NotJsonRpc2 { id }.into_response_for(trace_code(&parts.extensions))
 }
 
 /// Buffers the body up to the guard limit; the limit travels as a request extension.
@@ -64,15 +65,4 @@ fn read_refusal(rejection: BytesRejection) -> RequestRefusal {
         }
         other => RequestRefusal::BodyUnreadable(other),
     }
-}
-
-/// Adds the trace code to an error text and to `data`; without a trace both stay plain.
-pub(crate) fn with_trace_code(message: &str, trace: Option<String>) -> (String, Option<Value>) {
-    let Some(code) = trace else {
-        return (message.to_owned(), None);
-    };
-    (
-        format!("{message}; trace code {code}"),
-        Some(json!({ "trace_code": code })),
-    )
 }

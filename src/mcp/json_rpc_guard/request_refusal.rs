@@ -6,7 +6,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 
-use super::{MAX_REQUEST_BODY_BYTES, with_trace_code};
+use super::MAX_REQUEST_BODY_BYTES;
 
 /// Every refusal of the JSON-RPC guard. Each variant has one JSON-RPC code and one HTTP status.
 #[derive(Debug, thiserror::Error)]
@@ -14,7 +14,7 @@ pub(crate) enum RequestRefusal {
     #[error(
         "request body is too large: the whole request is at most {} MiB, so a file of about {} MiB (base64 adds one third); send a smaller request",
         MAX_REQUEST_BODY_BYTES / (1024 * 1024),
-        MAX_REQUEST_BODY_BYTES / (1024 * 1024) * 3 / 4
+        MAX_REQUEST_BODY_BYTES * 3 / 4 / (1024 * 1024)
     )]
     BodyTooLarge,
     #[error(
@@ -61,18 +61,17 @@ impl RequestRefusal {
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join(": ");
-        let trace = trace_code.as_deref().unwrap_or("-");
         tracing::warn!(
             code = self.code(),
             cause = %cause,
             error = %self,
-            trace_code = %trace,
+            trace_code = %trace_code.as_deref().unwrap_or("-"),
             "rejected mcp request"
         );
-        let (message, data) = with_trace_code(&self.to_string(), trace_code);
-        let mut error = json!({ "code": self.code(), "message": message });
-        if let Some(data) = data {
-            error["data"] = data;
+        let mut error = json!({ "code": self.code(), "message": self.to_string() });
+        if let Some(code) = trace_code {
+            error["message"] = json!(format!("{self}; trace code {code}"));
+            error["data"] = json!({ "trace_code": code });
         }
         let body = json!({ "jsonrpc": "2.0", "id": self.id(), "error": error });
         (self.status(), Json(body)).into_response()
