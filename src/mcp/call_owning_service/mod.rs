@@ -19,11 +19,11 @@ mod create_signed_service_identity_headers;
 mod map_owning_service_failure_to_mcp_error;
 mod pin_selected_workspace;
 mod read_owning_service_body;
-mod unreachable_error_message;
 mod request_trace_code;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
+mod unreachable_error_message;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
