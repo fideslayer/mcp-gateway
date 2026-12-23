@@ -58,7 +58,7 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
 }
 
 #[test]
-fn names_status_and_downstream_error_in_rejection_message() {
+fn names_downstream_error_of_caller_faults_only() {
     assert_eq!(
         rejected_request_message(
             reqwest::StatusCode::BAD_REQUEST,
@@ -68,7 +68,7 @@ fn names_status_and_downstream_error_in_rejection_message() {
     );
     assert_eq!(
         rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({})),
-        "Service request failed (HTTP 401). The service failed, and the fault is on our side."
+        "Service unavailable"
     );
 }
 
@@ -76,9 +76,9 @@ fn names_status_and_downstream_error_in_rejection_message() {
 fn hides_service_text_of_our_faults_but_not_of_caller_faults() {
     let body = serde_json::json!({ "error": "internal detail" });
     let server = rejected_request_message(reqwest::StatusCode::INTERNAL_SERVER_ERROR, &body);
-    assert!(!server.contains("internal detail"), "{server}");
+    assert_eq!(server, "Service unavailable");
     let unauthorized = rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &body);
-    assert!(!unauthorized.contains("internal detail"), "{unauthorized}");
+    assert_eq!(unauthorized, "Service unavailable");
     let caller = rejected_request_message(reqwest::StatusCode::BAD_REQUEST, &body);
     assert!(caller.contains("internal detail"), "{caller}");
 }

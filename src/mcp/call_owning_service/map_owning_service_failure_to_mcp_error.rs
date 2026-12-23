@@ -19,15 +19,26 @@ use crate::mcp::{
 };
 /// Logs a rejected call at a literal level; tracing needs the level constant.
 macro_rules! log_rejection {
-    ($level:path, $status:expr, $tool:expr, $body:expr) => {
+    ($level:path, $status:expr, $tool:expr, $body:expr, $trace:expr) => {
         event!(
             $level,
             status = %$status,
             tool = %$tool.name,
+            trace_code = %$trace,
             downstream_error = ?downstream_error_summary($body),
             "owning service rejected request"
         )
     };
+}
+
+/// The request's trace id for the logs, or "-" when there is none.
+fn request_trace_code(parts: &Parts) -> String {
+    parts
+        .extensions
+        .get::<GatewayRequestSpan>()
+        .map(|span| span.0.context().span().span_context().trace_id())
+        .filter(|id| *id != TraceId::INVALID)
+        .map_or_else(|| "-".into(), |id| id.to_string())
 }
 
 pub(crate) fn signed_service_identity_headers_could_not_be_created(
@@ -44,16 +55,10 @@ pub(crate) fn owning_service_could_not_be_reached(
     error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
-    let trace_code = parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .map(|span| span.0.context().span().span_context().trace_id())
-        .filter(|id| *id != TraceId::INVALID)
-        .map(|id| id.to_string());
     error!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
-        trace_code = %trace_code.as_deref().unwrap_or("-"),
+        trace_code = %request_trace_code(parts),
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);
@@ -67,10 +72,10 @@ pub(crate) fn owning_service_rejected_request(
     parts: &Parts,
 ) -> rmcp::model::CallToolResult {
     if is_caller_fault(status) {
-        log_rejection!(Level::WARN, status, tool, body);
+        log_rejection!(Level::WARN, status, tool, body, request_trace_code(parts));
     } else {
         mark_request_span_failed(&parts.extensions);
-        log_rejection!(Level::ERROR, status, tool, body);
+        log_rejection!(Level::ERROR, status, tool, body, request_trace_code(parts));
     }
     create_failed_mcp_tool_call_result(rejected_request_message(status, body))
 }

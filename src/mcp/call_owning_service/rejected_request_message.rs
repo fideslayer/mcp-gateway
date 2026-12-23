@@ -5,13 +5,10 @@ pub(super) fn is_caller_fault(status: reqwest::StatusCode) -> bool {
     matches!(status.as_u16(), 400 | 403..=405 | 409 | 413 | 415 | 422)
 }
 
-/// Our faults hide the service text; caller faults name the downstream error text.
+/// Our faults get the unreachable-service reply; caller faults name the downstream error text.
 pub(super) fn rejected_request_message(status: reqwest::StatusCode, body: &Value) -> String {
     if !is_caller_fault(status) {
-        return format!(
-            "Service request failed (HTTP {}). The service failed, and the fault is on our side.",
-            status.as_u16()
-        );
+        return "Service unavailable".into();
     }
     match downstream_error_summary(body) {
         Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
