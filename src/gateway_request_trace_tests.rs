@@ -95,3 +95,6 @@ async fn exports_failed_owning_service_calls_with_error_status() {
     );
     assert_eq!(response_status_code(&span), Some(Value::I64(200)));
 }
+
+#[path = "request_trace_id_tests.rs"]
+mod request_trace_id_tests;

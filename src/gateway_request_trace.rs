@@ -10,6 +10,7 @@ use axum::{
 };
 use http::Extensions;
 use opentelemetry::global;
+use opentelemetry::trace::{TraceContextExt, TraceId};
 use opentelemetry_http::HeaderExtractor;
 use tower_http::trace::TraceLayer;
 use tracing::{Span, debug, field::Empty, info_span};
@@ -37,6 +38,12 @@ pub(crate) fn mark_request_span_failed(extensions: &Extensions) {
         span.record("otel.status_code", "ERROR");
         span.record("otel.status_description", "Owning service request failed");
     }
+}
+
+pub(crate) fn request_trace_id(extensions: &Extensions) -> Option<String> {
+    let GatewayRequestSpan(span) = extensions.get::<GatewayRequestSpan>()?;
+    let id = span.context().span().span_context().trace_id();
+    (id != TraceId::INVALID).then(|| id.to_string())
 }
 
 /// Builds an inbound server span whose parent is the W3C context sent by the caller.
