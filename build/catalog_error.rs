@@ -18,7 +18,7 @@ impl fmt::Display for Place {
 
 /// Every way the catalog build can fail.
 ///
-/// `Spec`, `Operation` and `DuplicateToolName` name the place of the failure.
+/// `InFile`, `Operation` and `DuplicateToolName` name the place of the failure.
 #[derive(Debug, Error)]
 pub enum CatalogError {
     #[error("{}: cannot read file: {source}; check that the file exists and is readable; for a spec file from a submodule, run `git submodule update --init --recursive`", path.display())]
@@ -59,16 +59,17 @@ pub enum CatalogError {
         first: Box<Place>,
         second: Box<Place>,
     },
-    #[error("OpenAPI document has no paths object; add a paths object")]
-    MissingPaths,
     #[error("path item must be an object: {path}; make the path item a JSON object")]
     PathItemNotObject { path: String },
-    #[error("operationId must be a non-empty string; add an operationId to the operation")]
-    MissingOperationId,
-    #[error(
-        "parameters must be an array; write the parameters of the operation or of its path item as a JSON array"
-    )]
-    ParametersNotArray,
+    #[error("{route}: path item key {key} is not supported; remove it, or use a method or x-*")]
+    UnsupportedPathKey { route: String, key: String },
+    #[error("{field} must be {expected}; fix {field} and rebuild")]
+    WrongShape {
+        field: String,
+        expected: &'static str,
+    },
+    #[error("{field} is required; add {field} and rebuild")]
+    MissingField { field: &'static str },
     #[error("parameter name is required: {location}; add a name to the parameter")]
     ParameterNameMissing { location: String },
     #[error("recursive schema reference: {name}; remove the reference cycle from the schema")]
@@ -78,7 +79,7 @@ pub enum CatalogError {
     )]
     UnknownSchema { name: String },
     #[error("{}: {source}", file.display())]
-    Spec {
+    InFile {
         file: PathBuf,
         #[source]
         source: Box<Self>,

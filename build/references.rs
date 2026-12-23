@@ -1,6 +1,6 @@
 use serde_json::{Map, Value};
 
-use super::CatalogError;
+use super::{CatalogError, input_shape};
 
 const PREFIX: &str = "#/components/schemas/";
 
@@ -16,29 +16,37 @@ fn walk(
 ) -> Result<(), CatalogError> {
     match value {
         Value::Object(object) => {
+            // A `$ref` that is not a string is a property name, so it is walked like any key.
             let reference = object
                 .get("$ref")
                 .and_then(Value::as_str)
-                .and_then(|reference| reference.strip_prefix(PREFIX))
                 .map(str::to_owned);
-            let Some(name) = reference else {
+            let Some(reference) = reference else {
                 return object
                     .values_mut()
                     .try_for_each(|child| walk(child, schemas, stack));
             };
+            let expected = "a string starting with `#/components/schemas/`";
+            let name = reference
+                .strip_prefix(PREFIX)
+                .ok_or_else(|| input_shape::wrong("$ref", expected))?
+                .to_owned();
             if stack.contains(&name) {
                 return Err(CatalogError::RecursiveSchema { name });
             }
-            let mut resolved = schemas
+            let target = schemas
                 .get(&name)
-                .cloned()
                 .ok_or_else(|| CatalogError::UnknownSchema { name: name.clone() })?;
+            let field = format!("components.schemas.{name}");
+            let mut resolved = Value::Object(input_shape::object(target, &field)?.clone());
             stack.push(name);
             walk(&mut resolved, schemas, stack)?;
             stack.pop();
             object.remove("$ref");
             let siblings = std::mem::take(object);
-            *object = resolved.as_object().cloned().unwrap_or_default();
+            if let Value::Object(resolved) = resolved {
+                object.extend(resolved);
+            }
             object.extend(siblings);
             Ok(())
         }

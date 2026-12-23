@@ -2,9 +2,9 @@
 mod operation_description;
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use super::{CatalogError, Service, component_schemas, schema};
+use super::{CatalogError, Service, component_schemas, input_shape, schema};
 
 #[derive(Serialize)]
 pub struct Tool {
@@ -21,50 +21,63 @@ pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, CatalogEr
     let paths = document
         .get("paths")
         .and_then(Value::as_object)
-        .ok_or(CatalogError::MissingPaths)?;
+        .ok_or(CatalogError::MissingField { field: "paths" })?;
+    input_shape::components(document)?;
     let schemas = component_schemas::from_openapi_document(document);
     let mut tools = Vec::new();
-    for (path, item) in paths {
-        let item = item
-            .as_object()
-            .ok_or_else(|| CatalogError::PathItemNotObject { path: path.clone() })?;
-        for (method_name, operation) in item {
-            let Some(operation) = operation.as_object() else {
+    for (route, value) in paths {
+        let item = input_shape::path_item(route, value)?;
+        // Checks the path-level parameters even when no operation uses them.
+        schema::input(item, &Map::new(), &schemas)?;
+        for (method_name, value) in item {
+            let Some(method) = input_shape::method(method_name) else {
                 continue;
             };
-            let Some(method) = method(method_name) else {
-                continue;
-            };
-            if operation.get("x-mcp-hide").and_then(Value::as_bool) == Some(true) {
-                continue;
-            }
             let built =
-                tool(service, path, item, operation, method, &schemas).map_err(|source| {
+                operation(service, route, item, value, method, &schemas).map_err(|source| {
                     CatalogError::Operation {
                         method: method.into(),
-                        route: path.clone(),
+                        route: route.clone(),
                         source: Box::new(source),
                     }
                 })?;
-            tools.push(built);
+            tools.extend(built);
         }
     }
     Ok(tools)
 }
 
+/// Builds the tool for one operation, or `None` when the operation is hidden from MCP.
+fn operation(
+    service: &Service,
+    route: &str,
+    item: &Map<String, Value>,
+    value: &Value,
+    method: &str,
+    schemas: &Map<String, Value>,
+) -> Result<Option<Tool>, CatalogError> {
+    let operation = input_shape::object(value, "operation")?;
+    if input_shape::optional_bool(operation, "x-mcp-hide")? == Some(true) {
+        return Ok(None);
+    }
+    tool(service, route, item, operation, method, schemas).map(Some)
+}
+
 fn tool(
     service: &Service,
-    path: &str,
-    item: &serde_json::Map<String, Value>,
-    operation: &serde_json::Map<String, Value>,
+    route: &str,
+    item: &Map<String, Value>,
+    operation: &Map<String, Value>,
     method: &str,
-    schemas: &serde_json::Map<String, Value>,
+    schemas: &Map<String, Value>,
 ) -> Result<Tool, CatalogError> {
     let local = operation
         .get("operationId")
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
-        .ok_or(CatalogError::MissingOperationId)?;
+        .ok_or_else(|| input_shape::wrong("operationId", "a non-empty string"))?;
+    input_shape::optional_string(operation, "summary")?;
+    input_shape::optional_string(operation, "description")?;
     let description = operation_description::for_operation(operation, local);
     Ok(Tool {
         name: format!("{}__{local}", service.id),
@@ -72,23 +85,10 @@ fn tool(
         description,
         input_schema: schema::input(item, operation, schemas)?,
         method: method.into(),
-        path: path.into(),
-        read_only: operation
-            .get("x-mcp-read-only")
-            .and_then(Value::as_bool)
+        path: route.into(),
+        read_only: input_shape::optional_bool(operation, "x-mcp-read-only")?
             .unwrap_or(method == "GET"),
     })
-}
-
-fn method(value: &str) -> Option<&'static str> {
-    match value {
-        "get" => Some("GET"),
-        "put" => Some("PUT"),
-        "post" => Some("POST"),
-        "delete" => Some("DELETE"),
-        "patch" => Some("PATCH"),
-        _ => None,
-    }
 }
 
 #[cfg(test)]
