@@ -4,25 +4,11 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use opentelemetry::global;
-use opentelemetry_sdk::propagation::TraceContextPropagator;
-
 use crate::auth::log_buffer_test_support::LogBuffer;
 use crate::oauth::discovery::discover_authorization_server::{DiscoveredEndpoints, discover};
 
 pub(super) const SERVER_ERROR: &str =
     "HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
-
-/// Sets the global trace-context propagator. It stays: all tests share it and run in parallel,
-/// so a reset here would cut the trace of another test.
-pub(super) struct PropagatorGuard;
-
-impl PropagatorGuard {
-    pub(super) fn install() -> Self {
-        global::set_text_map_propagator(TraceContextPropagator::new());
-        Self
-    }
-}
 
 /// Loopback server on a raw socket. It records the request head and writes `reply` verbatim.
 pub(super) fn raw_idp(reply: &'static str) -> (String, Arc<Mutex<String>>) {
