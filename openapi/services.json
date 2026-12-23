@@ -2,7 +2,11 @@
   "services": [
     {
       "id": "registry",
-      "spec_path": "contracts/registry/openapi.json"
+      "spec_path": "contracts/registry/openapi.json",
+      "hidden": {
+        "upload_run_artifact": "The Gateway request limit (4 MiB) is below the Registry file limit (5 MiB), so a large upload fails with an empty HTTP 413.",
+        "list_repository_systems": "The Registry accepts only the caller's own sign-in for this operation, and the Gateway does not send it."
+      }
     }
   ]
 }
