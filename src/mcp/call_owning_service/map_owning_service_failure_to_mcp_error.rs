@@ -65,7 +65,7 @@ pub(crate) fn owning_service_rejected_request(
 ) -> rmcp::model::CallToolResult {
     // The caller's request can cause these statuses; every other failed status is our fault.
     match status.as_u16() {
-        400 | 403 | 404 | 409 | 413 | 422 => log_rejection!(Level::WARN, status, tool, body),
+        400 | 403..=405 | 409 | 413 | 415 | 422 => log_rejection!(Level::WARN, status, tool, body),
         _ => {
             mark_request_span_failed(&parts.extensions);
             log_rejection!(Level::ERROR, status, tool, body)

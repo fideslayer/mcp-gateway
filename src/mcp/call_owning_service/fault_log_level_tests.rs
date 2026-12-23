@@ -69,6 +69,8 @@ fn owning_service_rejection_logs_at_the_level_of_its_fault() {
         (StatusCode::CONFLICT, Level::WARN),
         (StatusCode::PAYLOAD_TOO_LARGE, Level::WARN),
         (StatusCode::UNPROCESSABLE_ENTITY, Level::WARN),
+        (StatusCode::METHOD_NOT_ALLOWED, Level::WARN),
+        (StatusCode::UNSUPPORTED_MEDIA_TYPE, Level::WARN),
         (StatusCode::FOUND, Level::ERROR),
         (StatusCode::UNAUTHORIZED, Level::ERROR),
         (StatusCode::TOO_MANY_REQUESTS, Level::ERROR),

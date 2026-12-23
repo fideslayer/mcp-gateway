@@ -4,7 +4,7 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum ServiceManifestError {
     #[error(
-        "service {service} hides {operation}, which is not an exposed operation of this service; remove or rename it"
+        "service {service} hides {operation}, which is not an exposed operation of this service (unknown name, or already hidden in the spec); remove or rename it"
     )]
     UnknownOperation { service: String, operation: String },
     #[error(
