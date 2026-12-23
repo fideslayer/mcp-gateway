@@ -38,13 +38,11 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
         let document = read(&spec)?;
-        let mut parsed =
+        let parsed =
             operation::parse(&document, &service).map_err(|source| CatalogError::Spec {
                 file: spec.clone(),
                 source: Box::new(source),
             })?;
-        service_manifest::apply_hidden(&service, &mut parsed)
-            .map_err(|source| CatalogError::InvalidManifest(manifest.to_path_buf(), source))?;
         for tool in parsed {
             let place = Place {
                 file: spec.clone(),
@@ -61,6 +59,9 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
             owners.insert(tool.name.clone(), place);
             tools.push(tool);
         }
+        // After the loop, so a duplicated name fails as DuplicateToolName first.
+        service_manifest::apply_hidden(&service, &mut tools)
+            .map_err(|source| CatalogError::InvalidManifest(manifest.to_path_buf(), source))?;
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(Catalog { tools })

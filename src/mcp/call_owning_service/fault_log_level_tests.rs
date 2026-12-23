@@ -58,6 +58,17 @@ async fn unreachable_owning_service_logs_at_error() {
 }
 
 #[test]
+fn owning_service_401_logs_at_error() {
+    let tool = read_only_available_mcp_tool("http://127.0.0.1:0".into());
+    let logs = logs_of(|| {
+        owning_service_rejected_request(&tool, StatusCode::UNAUTHORIZED, &json!({}), &parts());
+    });
+
+    assert!(logs.contains(" ERROR "), "{logs}");
+    assert!(!logs.contains(" WARN "), "{logs}");
+}
+
+#[test]
 fn owning_service_5xx_logs_at_error_and_4xx_at_warn() {
     let tool = read_only_available_mcp_tool("http://127.0.0.1:0".into());
     let server_error = logs_of(|| {

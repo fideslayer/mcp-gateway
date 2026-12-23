@@ -94,6 +94,6 @@ fn hidden_operation_id_that_appears_twice_fails_the_build() {
     let error = build("duplicate", VALID, DUPLICATE_SPEC).expect_err("duplicate fails");
     let text = error.to_string();
 
-    assert!(text.contains("hides list, which the spec declares more than once"));
-    assert!(text.ends_with("; give each operation its own operationId in the spec"));
+    assert!(text.contains("duplicate generated MCP tool name: registry__list;"));
+    assert!(text.ends_with("; rename one operationId, or one service id if two services share it"));
 }

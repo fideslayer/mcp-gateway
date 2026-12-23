@@ -19,8 +19,8 @@ pub(super) struct Service {
     pub(super) hidden: BTreeMap<String, String>,
 }
 
-/// Removes the tool that the service's `hidden` list names.
-/// Fails when a hidden name matches no tool or more than one tool of the service, or when a reason is blank.
+/// Removes the tools that the service's `hidden` list names.
+/// Fails when a hidden name matches no tool, or when a reason is blank.
 pub(super) fn apply_hidden(
     service: &Service,
     tools: &mut Vec<Tool>,
@@ -33,20 +33,13 @@ pub(super) fn apply_hidden(
             });
         }
         let tool_name = format!("{}__{name}", service.id);
-        match tools.iter().filter(|tool| tool.name == tool_name).count() {
-            0 => {
-                return Err(ServiceManifestError::UnknownOperation {
-                    service: service.id.clone(),
-                    operation: name.clone(),
-                });
-            }
-            1 => tools.retain(|tool| tool.name != tool_name),
-            _ => {
-                return Err(ServiceManifestError::DuplicateOperation {
-                    service: service.id.clone(),
-                    operation: name.clone(),
-                });
-            }
+        let before = tools.len();
+        tools.retain(|tool| tool.name != tool_name);
+        if tools.len() == before {
+            return Err(ServiceManifestError::UnknownOperation {
+                service: service.id.clone(),
+                operation: name.clone(),
+            });
         }
     }
     Ok(())
