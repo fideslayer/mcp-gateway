@@ -11,4 +11,8 @@ pub enum ServiceManifestError {
         "service {service} hides {operation} with an empty reason; write the reason of the hidden operation"
     )]
     EmptyReason { service: String, operation: String },
+    #[error(
+        "service {service} hides {operation}, which the spec declares more than once; give each operation its own operationId in the spec"
+    )]
+    DuplicateOperation { service: String, operation: String },
 }

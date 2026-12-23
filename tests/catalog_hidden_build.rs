@@ -90,9 +90,10 @@ fn valid_hidden_name_removes_only_that_tool_from_the_catalog() {
 }
 
 #[test]
-fn hidden_operation_id_that_appears_twice_leaves_no_tool() {
-    let names =
-        build("duplicate", VALID, DUPLICATE_SPEC).expect("hidden duplicate operationId builds");
+fn hidden_operation_id_that_appears_twice_fails_the_build() {
+    let error = build("duplicate", VALID, DUPLICATE_SPEC).expect_err("duplicate fails");
+    let text = error.to_string();
 
-    assert!(names.is_empty(), "{names:?}");
+    assert!(text.contains("hides list, which the spec declares more than once"));
+    assert!(text.ends_with("; give each operation its own operationId in the spec"));
 }

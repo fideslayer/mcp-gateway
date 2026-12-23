@@ -6,7 +6,7 @@ use http::request::Parts;
 use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
-use tracing::warn;
+use tracing::{Level, error, event};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::mcp::{
@@ -16,11 +16,24 @@ use crate::mcp::{
 
 use super::create_service_identity_assertion::ServiceIdentityAssertionError;
 
+/// Logs a rejected call at a literal level; tracing needs the level constant.
+macro_rules! log_rejection {
+    ($level:path, $status:expr, $tool:expr, $body:expr) => {
+        event!(
+            $level,
+            status = %$status,
+            tool = %$tool.name,
+            downstream_error = ?downstream_error_summary($body),
+            "owning service rejected request"
+        )
+    };
+}
+
 pub(crate) fn signed_service_identity_headers_could_not_be_created(
     error: &ServiceIdentityAssertionError,
     parts: &Parts,
 ) -> McpError {
-    warn!(%error, "signed service identity headers could not be created");
+    error!(%error, "signed service identity headers could not be created");
     mark_request_span_failed(&parts.extensions);
     McpError::internal_error("Service unavailable", None)
 }
@@ -36,7 +49,7 @@ pub(crate) fn owning_service_could_not_be_reached(
         .map(|span| span.0.context().span().span_context().trace_id())
         .filter(|id| *id != TraceId::INVALID)
         .map(|id| id.to_string());
-    warn!(
+    error!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
         trace_code = %trace_code.as_deref().unwrap_or("-"),
@@ -54,13 +67,10 @@ pub(crate) fn owning_service_rejected_request(
 ) -> rmcp::model::CallToolResult {
     if status.is_server_error() {
         mark_request_span_failed(&parts.extensions);
+        log_rejection!(Level::ERROR, status, tool, body);
+    } else {
+        log_rejection!(Level::WARN, status, tool, body);
     }
-    warn!(
-        %status,
-        tool = %tool.name,
-        downstream_error = ?downstream_error_summary(body),
-        "owning service rejected request"
-    );
     create_failed_mcp_tool_call_result(rejected_request_message(status, body))
 }
 
@@ -82,6 +92,9 @@ fn downstream_error_summary(body: &Value) -> Option<String> {
     (!error.is_empty()).then(|| error.chars().take(240).collect())
 }
 
+#[cfg(test)]
+#[path = "fault_log_level_tests.rs"]
+mod fault_log_level_tests;
 #[cfg(test)]
 #[path = "transport_error_log_tests.rs"]
 mod transport_error_log_tests;

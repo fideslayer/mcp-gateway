@@ -149,7 +149,8 @@ of such service entries; paths are relative to the manifest, so each can point
 inside a different submodule. Do not copy contract files into this repository.
 An entry can also carry `hidden`, a map of operationId to reason, and those
 operations get no tool. The build fails on a name that matches no operation, on
-an empty reason and on an unknown key.
+a name that the spec declares more than once, on an empty reason and on an
+unknown key.
 Every supported operation that is not hidden is exposed under the stable
 namespaced tool name `<service-id>__<operation-id>`, preventing collisions between
 independent APIs.
