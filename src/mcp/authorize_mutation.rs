@@ -1,9 +1,7 @@
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    auth_service_request::auth_service_post, mcp::available_mcp_tool_catalog::AvailableMcpTool,
-};
+use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 
 #[derive(Debug, Serialize)]
 pub(super) struct AuthorizationRequest {
@@ -50,17 +48,14 @@ pub(super) async fn authorize(
     bearer_token: &http::HeaderValue,
     request: &AuthorizationRequest,
 ) -> Result<bool, ()> {
-    let response = auth_service_post(
-        client,
-        auth_service_url,
-        auth_service_api_key,
-        "/v1/authorize",
-    )
-    .header(http::header::AUTHORIZATION, bearer_token)
-    .json(request)
-    .send()
-    .await
-    .map_err(|_| ())?;
+    let url = format!("{}/v1/authorize", auth_service_url.trim_end_matches('/'));
+    let response = crate::trusted_http_client::request(client, Method::POST, url)
+        .header("x-auth-service-key", auth_service_api_key)
+        .header(http::header::AUTHORIZATION, bearer_token)
+        .json(request)
+        .send()
+        .await
+        .map_err(|_| ())?;
     if !response.status().is_success() {
         return Err(());
     }
@@ -76,5 +71,23 @@ fn action(method: &Method) -> &'static str {
         Method::DELETE => "delete",
         Method::PUT | Method::PATCH => "edit",
         _ => "write",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{authorization_request, authorize};
+    use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::mutating_available_mcp_tool;
+
+    #[tokio::test]
+    async fn the_authorize_call_carries_the_trace_of_the_current_span() {
+        let tool = mutating_available_mcp_tool("http://registry.test".into());
+        let request = authorization_request(&tool, "workspace_456");
+        let bearer = http::HeaderValue::from_static("Bearer caller-token");
+        let call = |url: String| async move {
+            authorize(&reqwest::Client::new(), &url, "key", &bearer, &request).await
+        };
+        let outcome = crate::trusted_http_client::trace_probe::run(call).await;
+        assert_eq!(outcome, (Ok(true), true));
     }
 }

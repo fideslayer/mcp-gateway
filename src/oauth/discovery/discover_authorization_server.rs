@@ -1,7 +1,5 @@
 use std::time::{Duration, Instant};
 
-use axum::http::HeaderMap;
-
 use super::fetch_logging::{issuer_host_for_log, transport_error_kind};
 use super::openid_configuration::{parse_openid_configuration, plain_http_remote_allowed};
 use crate::mcp::AppState;
@@ -50,26 +48,23 @@ pub(crate) async fn discover_for_revocation(state: &AppState) -> Option<Discover
 
 async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
     let issuer = state.config.authorization_server.trim_end_matches('/');
-    let mut trace_headers = HeaderMap::new();
-    crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
-    let response = match state
-        .client
-        .get(format!("{issuer}/.well-known/openid-configuration"))
-        .headers(trace_headers)
-        .timeout(DISCOVERY_TIMEOUT)
-        .send()
-        .await
-    {
-        Ok(response) => response,
-        Err(error) => {
-            tracing::warn!(
-                issuer_host = %issuer_host_for_log(issuer),
-                reason = %transport_error_kind(&error),
-                "OAuth discovery request failed"
-            );
-            return None;
-        }
-    };
+    let url = format!("{issuer}/.well-known/openid-configuration");
+    let response =
+        match crate::trusted_http_client::request(&state.client, reqwest::Method::GET, url)
+            .timeout(DISCOVERY_TIMEOUT)
+            .send()
+            .await
+        {
+            Ok(response) => response,
+            Err(error) => {
+                tracing::warn!(
+                    issuer_host = %issuer_host_for_log(issuer),
+                    reason = %transport_error_kind(&error),
+                    "OAuth discovery request failed"
+                );
+                return None;
+            }
+        };
     if !response.status().is_success() {
         tracing::warn!(
             issuer_host = %issuer_host_for_log(issuer),

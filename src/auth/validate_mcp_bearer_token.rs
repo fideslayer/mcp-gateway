@@ -1,6 +1,6 @@
 use reqwest::Client;
 
-use crate::{auth_service_request::auth_service_post, gateway_configuration::GatewayConfiguration};
+use crate::gateway_configuration::GatewayConfiguration;
 
 use super::{
     AuthenticatedMcpPrincipal,
@@ -49,18 +49,16 @@ impl McpBearerTokenValidator {
             .and_then(|value| value.to_str().ok())
             .filter(|value| value.starts_with("Bearer "))
             .ok_or("missing bearer token")?;
-        let response = auth_service_post(
-            &self.client,
-            &self.auth_service_url,
-            &self.auth_service_api_key,
-            "/v1/verify",
-        )
-        .header("authorization", authorization)
-        // Google Frontend answers 411 Length Required to a bodyless HTTP/1.1 POST.
-        .header(http::header::CONTENT_LENGTH, "0")
-        .send()
-        .await
-        .map_err(|_| "authentication service unavailable")?;
+        let url = format!("{}/v1/verify", self.auth_service_url.trim_end_matches('/'));
+        let response =
+            crate::trusted_http_client::request(&self.client, reqwest::Method::POST, url)
+                .header("x-auth-service-key", &self.auth_service_api_key)
+                .header("authorization", authorization)
+                // Google Frontend answers 411 Length Required to a bodyless HTTP/1.1 POST.
+                .header(http::header::CONTENT_LENGTH, "0")
+                .send()
+                .await
+                .map_err(|_| "authentication service unavailable")?;
         if !response.status().is_success() {
             log_rejected_verification(&response);
             return Err("token rejected");
