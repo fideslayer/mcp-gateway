@@ -1,16 +1,14 @@
 use crate::{
-    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
-    trusted_http_client::transport_error_kind,
+    gateway_request_trace::mark_request_span_failed, trusted_http_client::transport_error_kind,
 };
 use http::request::Parts;
-use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::{Level, error, event};
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use super::create_service_identity_assertion::ServiceIdentityAssertionError;
 use super::rejected_request_message::{downstream_error_summary, rejected_request_message};
+use super::trace_code::{service_unavailable, trace_code_of};
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
@@ -34,25 +32,14 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
     error: &ServiceIdentityAssertionError,
     parts: &Parts,
 ) -> McpError {
-    error!(%error, "signed service identity headers could not be created");
+    error!(
+        %error,
+        trace_code = %trace_code_of(parts).as_deref().unwrap_or("-"),
+        "signed service identity headers could not be created"
+    );
     mark_request_span_failed(&parts.extensions);
-    service_unavailable(parts)
-}
-
-/// The request trace id, or `None` when no trace span exists.
-fn trace_code_of(parts: &Parts) -> Option<String> {
-    let span = parts.extensions.get::<GatewayRequestSpan>()?;
-    let id = span.0.context().span().span_context().trace_id();
-    (id != TraceId::INVALID).then(|| id.to_string())
-}
-
-/// `Service unavailable`, with the trace code when a trace span exists.
-fn service_unavailable(parts: &Parts) -> McpError {
-    let text = match trace_code_of(parts) {
-        Some(id) => format!("Service unavailable. Trace code: {id}."),
-        None => "Service unavailable".to_owned(),
-    };
-    McpError::internal_error(text, None)
+    // The signing failure happens before the send, so no change can be applied yet.
+    service_unavailable(parts, false)
 }
 
 pub(crate) fn owning_service_could_not_be_reached(
@@ -67,7 +54,8 @@ pub(crate) fn owning_service_could_not_be_reached(
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);
-    service_unavailable(parts)
+    // Only a failure after the connect may have reached the service and applied a change.
+    service_unavailable(parts, !tool.read_only && !error.is_connect())
 }
 
 pub(crate) fn owning_service_rejected_request(

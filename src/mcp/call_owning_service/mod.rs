@@ -22,6 +22,9 @@ mod rejected_request_message;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
+mod trace_code;
+#[cfg(test)]
+mod trace_code_tests;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;

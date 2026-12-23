@@ -14,7 +14,7 @@ pub(super) fn rejected_request_message(
         let advice = if read_only {
             "Try again."
         } else {
-            "A change can be applied already: check before you try again."
+            write_advice()
         };
         return format!(
             "Service request failed (HTTP {code}). The service failed, and the fault is on our side. {advice}{trace}"
@@ -24,6 +24,11 @@ pub(super) fn rejected_request_message(
         Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
         None => format!("Service request failed (HTTP {})", status.as_u16()),
     }
+}
+
+/// Warns that a change may already be applied, so the caller checks before it retries.
+pub(super) fn write_advice() -> &'static str {
+    "A change can be applied already: check before you try again."
 }
 
 pub(super) fn downstream_error_summary(body: &Value) -> Option<String> {
