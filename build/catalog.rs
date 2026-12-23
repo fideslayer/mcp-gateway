@@ -8,6 +8,10 @@ mod operation;
 mod references;
 #[path = "schema.rs"]
 mod schema;
+#[path = "service_manifest.rs"]
+mod service_manifest;
+#[path = "service_manifest_error.rs"]
+mod service_manifest_error;
 
 pub use catalog_error::{CatalogError, Place};
 
@@ -17,17 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-
-#[derive(Deserialize)]
-struct Services {
-    services: Vec<Service>,
-}
-
-#[derive(Deserialize)]
-pub(super) struct Service {
-    pub id: String,
-    spec_path: String,
-}
+use service_manifest::{Service, Services};
 
 #[derive(Serialize)]
 pub struct Catalog {
@@ -65,6 +59,9 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
             owners.insert(tool.name.clone(), place);
             tools.push(tool);
         }
+        // After the loop, so a duplicated name fails as DuplicateToolName first.
+        service_manifest::apply_hidden(&service, &mut tools)
+            .map_err(|source| CatalogError::InvalidManifest(manifest.to_path_buf(), source))?;
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(Catalog { tools })
