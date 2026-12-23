@@ -2,7 +2,6 @@ use std::{env, fmt, io, path::PathBuf};
 
 use thiserror::Error;
 
-/// The file, method and route of one operation.
 #[derive(Clone, Debug)]
 pub struct Place {
     pub file: PathBuf,
@@ -16,9 +15,7 @@ impl fmt::Display for Place {
     }
 }
 
-/// Every way the catalog build can fail.
-///
-/// `InFile`, `Operation` and `DuplicateToolName` name the place of the failure.
+/// Every way the catalog build can fail; `InFile` and `Operation` name the place.
 #[derive(Debug, Error)]
 pub enum CatalogError {
     #[error("{}: cannot read file: {source}; check that the file exists and is readable; for a spec file from a submodule, run `git submodule update --init --recursive`", path.display())]
@@ -33,9 +30,7 @@ pub enum CatalogError {
         #[source]
         source: serde_json::Error,
     },
-    #[error(
-        "cannot read OUT_DIR: {source}; build through cargo with a target directory whose path is valid Unicode"
-    )]
+    #[error("cannot read OUT_DIR: {source}; build through cargo with a Unicode target path")]
     MissingOutDir {
         #[source]
         source: env::VarError,
@@ -61,7 +56,9 @@ pub enum CatalogError {
     },
     #[error("path item must be an object: {path}; make the path item a JSON object")]
     PathItemNotObject { path: String },
-    #[error("{route}: path item key {key} is not supported; remove it, or use a method or x-*")]
+    #[error(
+        "{route}: path item key {key} is not supported; remove it, or use get, put, post, delete, patch, parameters, summary, description, servers, or x-*"
+    )]
     UnsupportedPathKey { route: String, key: String },
     #[error("{field} must be {expected}; fix {field} and rebuild")]
     WrongShape {
@@ -72,6 +69,10 @@ pub enum CatalogError {
     MissingField { field: &'static str },
     #[error("parameter name is required: {location}; add a name to the parameter")]
     ParameterNameMissing { location: String },
+    #[error("duplicate parameter: {location} {name} is listed twice in one list; keep one")]
+    DuplicateParameter { location: String, name: String },
+    #[error("{route} path-level parameters: {source}")]
+    PathLevel { route: String, source: Box<Self> },
     #[error("recursive schema reference: {name}; remove the reference cycle from the schema")]
     RecursiveSchema { name: String },
     #[error(

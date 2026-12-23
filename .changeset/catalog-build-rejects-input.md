@@ -2,4 +2,4 @@
 "fideslayer-mcp-gateway": patch
 ---
 
-The catalog build now fails with a named error on any OpenAPI input shape it cannot use, and a service can hide operations from MCP with a `hidden` entry.
+The catalog build now fails on input of a wrong or unsupported shape. A service can hide operations with a `hidden` entry, and a hidden operation must still parse. Parameter descriptions are now part of the tool input schemas.

@@ -79,7 +79,12 @@ fn write_output(manifest: &Path, out_dir: Result<PathBuf, VarError>) -> Result<(
     let output = out_dir.join("tool_catalog.json");
     // Checked before the inputs, so a missing output directory is reported first.
     if !out_dir.is_dir() {
-        let source = io::Error::from(io::ErrorKind::NotFound);
+        let kind = if out_dir.exists() {
+            io::ErrorKind::NotADirectory
+        } else {
+            io::ErrorKind::NotFound
+        };
+        let source = io::Error::from(kind);
         return Err(CatalogError::WriteCatalog {
             path: output,
             source,

@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use serde_json::{Map, Value};
 
 use super::{CatalogError, input_shape};
@@ -15,6 +17,7 @@ pub fn group(
         let parameters = list
             .as_array()
             .ok_or_else(|| input_shape::wrong("parameters", "an array"))?;
+        let mut seen = HashSet::new();
         for parameter in parameters {
             let parameter = input_shape::object(parameter, "parameter")?;
             if parameter.contains_key("$ref") {
@@ -23,15 +26,15 @@ pub fn group(
             if place(parameter)? != location {
                 continue;
             }
-            let name = parameter
-                .get("name")
-                .and_then(Value::as_str)
-                .ok_or_else(|| CatalogError::ParameterNameMissing {
-                    location: location.into(),
-                })?;
-            fields.insert(name.into(), schema(parameter)?);
-            let is_required = input_shape::optional_bool(parameter, "required")?;
-            if is_required == Some(true) && !needed.contains(&name) {
+            let name = parameter_name(parameter, location)?;
+            if !seen.insert(name) {
+                let (location, name) = (location.into(), name.into());
+                return Err(CatalogError::DuplicateParameter { location, name });
+            }
+            fields.insert(name.into(), super::parameter_schema(parameter, name)?);
+            // A later list overrides an earlier parameter of the same name, so it decides `required`.
+            needed.retain(|known| *known != name);
+            if is_required(parameter, name)? {
                 needed.push(name);
             }
         }
@@ -63,15 +66,26 @@ fn place(parameter: &Map<String, Value>) -> Result<&str, CatalogError> {
     }
 }
 
-/// The parameter's schema, with its description copied in when the schema has none.
-fn schema(parameter: &Map<String, Value>) -> Result<Value, CatalogError> {
-    let schema = parameter.get("schema").ok_or(CatalogError::MissingField {
-        field: "parameter.schema",
-    })?;
-    let mut schema = input_shape::object(schema, "parameter.schema")?.clone();
-    if let Some(description) = input_shape::optional_string(parameter, "description")? {
-        let text = Value::String(description.into());
-        schema.entry("description").or_insert(text);
-    }
-    Ok(Value::Object(schema))
+fn parameter_name<'a>(
+    parameter: &'a Map<String, Value>,
+    location: &str,
+) -> Result<&'a str, CatalogError> {
+    let Some(name) = parameter.get("name") else {
+        return Err(CatalogError::ParameterNameMissing {
+            location: location.into(),
+        });
+    };
+    name.as_str()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| input_shape::wrong("parameter.name", "a non-empty string"))
+}
+
+/// Absent means optional; the field label names the parameter.
+fn is_required(parameter: &Map<String, Value>, name: &str) -> Result<bool, CatalogError> {
+    let Some(flag) = parameter.get("required") else {
+        return Ok(false);
+    };
+    let field = format!("parameter.required of {name}");
+    flag.as_bool()
+        .ok_or_else(|| input_shape::wrong(&field, "a boolean"))
 }

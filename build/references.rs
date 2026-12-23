@@ -3,6 +3,14 @@ use serde_json::{Map, Value};
 use super::{CatalogError, input_shape};
 
 const PREFIX: &str = "#/components/schemas/";
+const ANNOTATIONS: [&str; 6] = [
+    "description",
+    "title",
+    "default",
+    "example",
+    "examples",
+    "deprecated",
+];
 
 /// Inlines `#/components/schemas/*` references so every tool schema is self-contained.
 pub fn inline(value: &mut Value, schemas: &Map<String, Value>) -> Result<(), CatalogError> {
@@ -16,17 +24,18 @@ fn walk(
 ) -> Result<(), CatalogError> {
     match value {
         Value::Object(object) => {
-            // A `$ref` that is not a string is a property name, so it is walked like any key.
-            let reference = object
-                .get("$ref")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
+            let expected = "a string starting with `#/components/schemas/`";
+            // An object or boolean `$ref` is a property name, so it is walked like any key.
+            let reference = match object.get("$ref") {
+                None | Some(Value::Object(_) | Value::Bool(_)) => None,
+                Some(Value::String(reference)) => Some(reference.clone()),
+                Some(_) => return Err(input_shape::wrong("$ref", expected)),
+            };
             let Some(reference) = reference else {
                 return object
                     .values_mut()
                     .try_for_each(|child| walk(child, schemas, stack));
             };
-            let expected = "a string starting with `#/components/schemas/`";
             let name = reference
                 .strip_prefix(PREFIX)
                 .ok_or_else(|| input_shape::wrong("$ref", expected))?
@@ -43,8 +52,17 @@ fn walk(
             walk(&mut resolved, schemas, stack)?;
             stack.pop();
             object.remove("$ref");
-            let siblings = std::mem::take(object);
+            let mut siblings = std::mem::take(object);
+            siblings
+                .values_mut()
+                .try_for_each(|child| walk(child, schemas, stack))?;
             if let Value::Object(resolved) = resolved {
+                for key in siblings.keys() {
+                    if resolved.contains_key(key) && !ANNOTATIONS.contains(&key.as_str()) {
+                        let expected = "absent or an annotation beside $ref";
+                        return Err(input_shape::wrong(key, expected));
+                    }
+                }
                 object.extend(resolved);
             }
             object.extend(siblings);

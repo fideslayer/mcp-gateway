@@ -20,15 +20,18 @@ pub struct Tool {
 pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, CatalogError> {
     let paths = document
         .get("paths")
-        .and_then(Value::as_object)
         .ok_or(CatalogError::MissingField { field: "paths" })?;
+    let paths = input_shape::object(paths, "paths")?;
     input_shape::components(document)?;
     let schemas = component_schemas::from_openapi_document(document);
     let mut tools = Vec::new();
     for (route, value) in paths {
         let item = input_shape::path_item(route, value)?;
         // Checks the path-level parameters even when no operation uses them.
-        schema::input(item, &Map::new(), &schemas)?;
+        schema::input(item, &Map::new(), &schemas).map_err(|source| CatalogError::PathLevel {
+            route: route.clone(),
+            source: Box::new(source),
+        })?;
         for (method_name, value) in item {
             let Some(method) = input_shape::method(method_name) else {
                 continue;

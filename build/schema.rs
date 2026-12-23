@@ -43,10 +43,33 @@ fn body(operation: &Map<String, Value>) -> Result<Option<(Value, bool)>, Catalog
         let expected = "an object without $ref";
         return Err(input_shape::wrong("requestBody", expected));
     }
-    let needed = input_shape::optional_bool(request, "required")? == Some(true);
+    let needed = match request.get("required") {
+        None => false,
+        Some(flag) => flag
+            .as_bool()
+            .ok_or_else(|| input_shape::wrong("requestBody.required", "a boolean"))?,
+    };
     let schema = json_schema(request)?;
     let schema = input_shape::object(schema, "requestBody.content.application/json.schema")?;
     Ok(Some((Value::Object(schema.clone()), needed)))
+}
+
+/// The parameter's schema, with its description copied in when the schema has none.
+fn parameter_schema(parameter: &Map<String, Value>, name: &str) -> Result<Value, CatalogError> {
+    let schema = parameter.get("schema").ok_or(CatalogError::MissingField {
+        field: "parameter.schema",
+    })?;
+    let mut schema = input_shape::object(schema, "parameter.schema")?.clone();
+    if let Some(description) = parameter.get("description") {
+        let field = format!("parameter.description of {name}");
+        let text = description
+            .as_str()
+            .ok_or_else(|| input_shape::wrong(&field, "a string"))?;
+        schema
+            .entry("description")
+            .or_insert(Value::String(text.into()));
+    }
+    Ok(Value::Object(schema))
 }
 
 fn json_schema(request: &Map<String, Value>) -> Result<&Value, CatalogError> {
