@@ -11,29 +11,29 @@ async fn reject_with(
     status: Option<u16>,
     location: Option<&'static str>,
 ) -> (Result<(), &'static str>, String) {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    match status {
-        Some(status) => {
-            let app = Router::new().route(
-                "/v1/verify",
-                post(move || async move {
-                    let mut builder = Response::builder()
-                        .status(status)
-                        .header("server", "fake-edge")
-                        .header("via", "1.1 fake-hop");
-                    if let Some(location) = location {
-                        builder = builder.header("location", location);
-                    }
-                    builder.body(Body::from("secret-body")).unwrap()
-                }),
-            );
-            tokio::spawn(async move { axum::serve(listener, app).await });
-        }
-        None => drop(listener),
-    }
     let validator = McpBearerTokenValidator {
-        auth_service_url: format!("http://{address}"),
+        auth_service_url: match status {
+            Some(status) => {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let address = listener.local_addr().unwrap();
+                let app = Router::new().route(
+                    "/v1/verify",
+                    post(move || async move {
+                        let mut builder = Response::builder()
+                            .status(status)
+                            .header("server", "fake-edge")
+                            .header("via", "1.1 fake-hop");
+                        if let Some(location) = location {
+                            builder = builder.header("location", location);
+                        }
+                        builder.body(Body::from("secret-body")).unwrap()
+                    }),
+                );
+                tokio::spawn(async move { axum::serve(listener, app).await });
+                format!("http://{address}")
+            }
+            None => "http://127.0.0.1:0".to_string(),
+        },
         auth_service_api_key: "test-service-key".into(),
         required_scope: "fideslayer:read".into(),
         metadata_url: "https://mcp.example/.well-known".into(),

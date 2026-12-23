@@ -13,41 +13,13 @@ fn generated_catalog() -> AvailableMcpToolCatalog {
 }
 
 #[test]
-fn upload_run_artifact_is_offered_only_to_write_callers() {
+fn upload_run_artifact_is_hidden_from_every_caller() {
     let catalog = generated_catalog();
 
-    const UPLOAD: &str = "registry__upload_run_artifact";
-    let read_only_names: Vec<String> = catalog
-        .list_available_tools(false)
-        .into_iter()
-        .map(|tool| tool.name.into_owned())
-        .collect();
-    assert!(!read_only_names.iter().any(|n| n == UPLOAD));
-    assert!(catalog.find_available_tool(false, UPLOAD).is_none());
-    assert!(catalog.find_available_tool(true, UPLOAD).is_some());
-}
-
-#[test]
-fn upload_run_artifact_matches_submit_run_result_shape() {
-    let catalog = generated_catalog();
-    let upload = catalog
-        .find_available_tool(true, "registry__upload_run_artifact")
-        .unwrap();
-    let submit = catalog
-        .find_available_tool(true, "registry__submit_run_result")
-        .unwrap();
-
-    assert!(!upload.read_only);
-    assert!(upload.requires_workspace_selection);
-    assert_eq!(upload.method, submit.method);
-    assert_eq!(
-        upload.requires_workspace_selection,
-        submit.requires_workspace_selection
-    );
-    assert_eq!(
-        serde_json::to_value(upload.tool().annotations).unwrap(),
-        serde_json::to_value(submit.tool().annotations).unwrap()
-    );
+    for allow_writes in [false, true] {
+        let tool = catalog.find_available_tool(allow_writes, "registry__upload_run_artifact");
+        assert!(tool.is_none());
+    }
 }
 
 #[test]

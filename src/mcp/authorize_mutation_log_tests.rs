@@ -9,11 +9,11 @@ use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_supp
 
 /// A fake Auth Service that answers every call with `status`. `None` leaves the port closed.
 async fn start(status: Option<StatusCode>) -> String {
+    let Some(status) = status else {
+        return "http://127.0.0.1:0".to_string();
+    };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
-    let Some(status) = status else {
-        return format!("http://{address}");
-    };
     let app = Router::new().route(
         "/v1/authorize",
         post(move || async move { (status, "secret-body") }),

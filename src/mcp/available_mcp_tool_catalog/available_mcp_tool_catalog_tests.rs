@@ -61,7 +61,6 @@ fn exposes_every_registry_flow_execution_and_report_operation_with_correct_write
         "registry__update_flow".to_string(),
         "registry__update_report".to_string(),
         "registry__update_run".to_string(),
-        "registry__upload_run_artifact".to_string(),
     ]);
 
     assert!(expected_read_only.is_subset(&read_only_names));

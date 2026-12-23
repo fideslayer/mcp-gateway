@@ -10,7 +10,7 @@ macro_rules! log_rejection {
             server = %$server,
             via = %$via,
             auth_service_host = $response.url().host_str().unwrap_or("-"),
-            "auth service call failed"
+            "auth service rejected token verification"
         )
     };
 }
