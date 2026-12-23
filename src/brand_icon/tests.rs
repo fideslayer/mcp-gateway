@@ -26,3 +26,23 @@ async fn serves_the_icons_with_their_content_types() {
         assert_eq!(response.headers()[CONTENT_TYPE], content_type, "{path}");
     }
 }
+
+#[tokio::test]
+async fn a_wrong_method_says_what_happened() {
+    let request = Request::post("/favicon.ico").body(Body::empty()).unwrap();
+
+    let response = gateway_routes()
+        .with_state(test_state())
+        .oneshot(request)
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert!(response.headers().contains_key("allow"));
+    let body = axum::body::to_bytes(response.into_body(), 1024)
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(body["error"], "method_not_allowed");
+    assert_eq!(body["trace_code"], "-");
+}
