@@ -25,8 +25,7 @@ pub(crate) fn emit_tool_call_event(
 }
 
 async fn capture(client: &reqwest::Client, url: &str, payload: &Value) {
-    let result = client
-        .post(url)
+    let result = crate::gateway_observability::request(client, reqwest::Method::POST, url)
         .timeout(CAPTURE_TIMEOUT)
         .json(payload)
         .send()

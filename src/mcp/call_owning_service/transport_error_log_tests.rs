@@ -83,7 +83,7 @@ fn server_error_message_hides_downstream_text() {
             Some("abc123"),
             true,
         ),
-        "Service request failed (HTTP 500). Try again. Trace code: abc123."
+        "Service request failed (HTTP 500). The service failed, and the fault is on our side. Try again. Trace code: abc123."
     );
 }
 

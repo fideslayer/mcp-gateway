@@ -16,7 +16,9 @@ pub(super) fn rejected_request_message(
         } else {
             "A change can be applied already: check before you try again."
         };
-        return format!("Service request failed (HTTP {code}). {advice}{trace}");
+        return format!(
+            "Service request failed (HTTP {code}). The service failed, and the fault is on our side. {advice}{trace}"
+        );
     }
     match downstream_error_summary(body) {
         Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
