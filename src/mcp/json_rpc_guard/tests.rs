@@ -80,7 +80,7 @@ async fn unreadable_chunked_body_is_refused_as_unreadable() {
 
     assert!(reply.starts_with("HTTP/1.1 400"), "{reply}");
     assert!(reply.contains(r#""code":-32011"#), "{reply}");
-    assert!(reply.contains("the connection closed or failed before the whole request arrived"));
+    assert!(reply.contains("the request body could not be read to its end"));
 }
 
 #[tokio::test]
@@ -95,5 +95,6 @@ async fn refusal_under_a_valid_trace_carries_the_trace_code() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     let trace = body["error"]["data"]["trace_code"].as_str().unwrap();
     let message = body["error"]["message"].as_str().unwrap();
-    assert_eq!(message, format!("Parse error; trace code {trace}"));
+    let text = "Parse error: the request body is not valid JSON; send one JSON-RPC 2.0 message";
+    assert_eq!(message, format!("{text}; trace code {trace}"));
 }

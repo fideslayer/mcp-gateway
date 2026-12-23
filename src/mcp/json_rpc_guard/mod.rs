@@ -65,3 +65,14 @@ fn read_refusal(rejection: BytesRejection) -> RequestRefusal {
         other => RequestRefusal::BodyUnreadable(other),
     }
 }
+
+/// Adds the trace code to an error text and to `data`; without a trace both stay plain.
+pub(crate) fn with_trace_code(message: &str, trace: Option<String>) -> (String, Option<Value>) {
+    let Some(code) = trace else {
+        return (message.to_owned(), None);
+    };
+    (
+        format!("{message}; trace code {code}"),
+        Some(json!({ "trace_code": code })),
+    )
+}

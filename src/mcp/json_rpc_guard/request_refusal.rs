@@ -6,7 +6,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 
-use super::MAX_REQUEST_BODY_BYTES;
+use super::{MAX_REQUEST_BODY_BYTES, with_trace_code};
 
 /// Every refusal of the JSON-RPC guard. Each variant has one JSON-RPC code and one HTTP status.
 #[derive(Debug, thiserror::Error)]
@@ -18,10 +18,10 @@ pub(crate) enum RequestRefusal {
     )]
     BodyTooLarge,
     #[error(
-        "the connection closed or failed before the whole request arrived; send the request again"
+        "the request body could not be read to its end, for example because the connection closed; send the request again"
     )]
     BodyUnreadable(#[source] BytesRejection),
-    #[error("Parse error")]
+    #[error("Parse error: the request body is not valid JSON; send one JSON-RPC 2.0 message")]
     NotJson(#[source] serde_json::Error),
     #[error("Invalid Request: jsonrpc must be \"2.0\"")]
     NotJsonRpc2 { id: Value },
@@ -69,12 +69,32 @@ impl RequestRefusal {
             trace_code = %trace,
             "rejected mcp request"
         );
-        let mut error = json!({ "code": self.code(), "message": self.to_string() });
-        if let Some(code) = trace_code {
-            error["message"] = format!("{self}; trace code {code}").into();
-            error["data"] = json!({ "trace_code": code });
+        let (message, data) = with_trace_code(&self.to_string(), trace_code);
+        let mut error = json!({ "code": self.code(), "message": message });
+        if let Some(data) = data {
+            error["data"] = data;
         }
         let body = json!({ "jsonrpc": "2.0", "id": self.id(), "error": error });
         (self.status(), Json(body)).into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::auth::log_buffer_test_support::LogBuffer;
+
+    #[test]
+    fn not_json_refusal_logs_cause_and_trace_code() {
+        let logs = LogBuffer::default();
+        let sub = tracing_subscriber::fmt()
+            .with_writer(logs.clone())
+            .with_ansi(false)
+            .finish();
+        let _guard = tracing::subscriber::set_default(sub);
+        let error = serde_json::from_slice::<Value>(b"{").unwrap_err();
+        RequestRefusal::NotJson(error).into_response_for(Some("abc".into()));
+        assert!(logs.contents().contains("cause="));
+        assert!(logs.contents().contains("trace_code=abc"));
     }
 }

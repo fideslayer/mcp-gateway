@@ -4,12 +4,13 @@ use crate::{
 };
 use http::request::Parts;
 use rmcp::ErrorData as McpError;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tracing::warn;
 
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
+    json_rpc_guard::with_trace_code,
 };
 
 use super::create_service_identity_assertion::ServiceIdentityAssertionError;
@@ -18,9 +19,14 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
     error: &ServiceIdentityAssertionError,
     parts: &Parts,
 ) -> McpError {
-    warn!(%error, "signed service identity headers could not be created");
+    let trace = trace_code(&parts.extensions);
+    warn!(
+        %error,
+        trace_code = %trace.as_deref().unwrap_or("-"),
+        "signed service identity headers could not be created"
+    );
     mark_request_span_failed(&parts.extensions);
-    service_unavailable(trace_code(&parts.extensions))
+    service_unavailable(trace)
 }
 
 pub(crate) fn owning_service_could_not_be_reached(
@@ -39,15 +45,9 @@ pub(crate) fn owning_service_could_not_be_reached(
     service_unavailable(trace)
 }
 
-/// The text and `data` both carry the trace code when there is a valid trace.
 fn service_unavailable(trace: Option<String>) -> McpError {
-    match trace {
-        Some(code) => McpError::internal_error(
-            format!("Service unavailable; trace code {code}"),
-            Some(json!({ "trace_code": code })),
-        ),
-        None => McpError::internal_error("Service unavailable", None),
-    }
+    let (message, data) = with_trace_code("Service unavailable", trace);
+    McpError::internal_error(message, data)
 }
 
 pub(crate) fn owning_service_rejected_request(
@@ -89,3 +89,12 @@ fn downstream_error_summary(body: &Value) -> Option<String> {
 #[cfg(test)]
 #[path = "transport_error_log_tests.rs"]
 mod transport_error_log_tests;
+
+#[test]
+fn service_unavailable_carries_trace_code_only_when_present() {
+    let traced = service_unavailable(Some("abc".into()));
+    assert_eq!(traced.message, "Service unavailable; trace code abc");
+    assert_eq!(traced.data.unwrap()["trace_code"], "abc");
+    assert_eq!(service_unavailable(None).message, "Service unavailable");
+    assert!(service_unavailable(None).data.is_none());
+}
