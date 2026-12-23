@@ -1,15 +1,21 @@
 use serde_json::{Map, Value, json};
 
+use crate::catalog::CatalogError;
+
 pub fn group(
     properties: &mut Map<String, Value>,
     required: &mut Vec<Value>,
     location: &str,
     parameters: Option<&Value>,
-) -> Result<(), String> {
+) -> Result<(), CatalogError> {
     let Some(parameters) = parameters else {
         return Ok(());
     };
-    let parameters = parameters.as_array().ok_or("parameters must be an array")?;
+    let parameters = parameters
+        .as_array()
+        .ok_or_else(|| CatalogError::ParametersNotArray {
+            location: location.into(),
+        })?;
     let mut fields = Map::new();
     let mut needed = Vec::new();
     for parameter in parameters {
@@ -19,7 +25,9 @@ pub fn group(
         let name = parameter
             .get("name")
             .and_then(Value::as_str)
-            .ok_or("parameter name is required")?;
+            .ok_or_else(|| CatalogError::ParameterNameMissing {
+                location: location.into(),
+            })?;
         fields.insert(
             name.into(),
             parameter

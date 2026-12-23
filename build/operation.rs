@@ -4,7 +4,7 @@ mod operation_description;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Service, component_schemas, schema};
+use super::{CatalogError, Service, component_schemas, schema};
 
 #[derive(Serialize)]
 pub struct Tool {
@@ -17,15 +17,17 @@ pub struct Tool {
     read_only: bool,
 }
 
-pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, String> {
+pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, CatalogError> {
     let paths = document
         .get("paths")
         .and_then(Value::as_object)
-        .ok_or("OpenAPI document has no paths object")?;
+        .ok_or(CatalogError::MissingPaths)?;
     let schemas = component_schemas::from_openapi_document(document);
     let mut tools = Vec::new();
     for (path, item) in paths {
-        let item = item.as_object().ok_or("path item must be an object")?;
+        let item = item
+            .as_object()
+            .ok_or_else(|| CatalogError::PathItemNotObject { path: path.clone() })?;
         for (method_name, operation) in item {
             let Some(operation) = operation.as_object() else {
                 continue;
@@ -53,12 +55,15 @@ fn tool(
     operation: &serde_json::Map<String, Value>,
     method: &str,
     schemas: &serde_json::Map<String, Value>,
-) -> Result<Tool, String> {
+) -> Result<Tool, CatalogError> {
     let local = operation
         .get("operationId")
         .and_then(Value::as_str)
         .filter(|name| !name.is_empty())
-        .ok_or("operationId must be a non-empty string")?;
+        .ok_or_else(|| CatalogError::MissingOperationId {
+            path: path.into(),
+            method: method.into(),
+        })?;
     let description = operation_description::for_operation(operation, local);
     Ok(Tool {
         name: format!("{}__{local}", service.id),

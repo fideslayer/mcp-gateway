@@ -7,9 +7,46 @@ mod references;
 #[path = "schema.rs"]
 mod schema;
 
-use std::{fs, path::Path};
+use std::path::PathBuf;
+use std::{fs, io, path::Path};
 
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+/// Every way the catalog build can fail.
+#[derive(Debug, Error)]
+pub enum CatalogError {
+    #[error("{}: {source}", path.display())]
+    ReadFile {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{}: {source}", path.display())]
+    ParseJson {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+    #[error("manifest has no parent")]
+    ManifestWithoutParent,
+    #[error("duplicate generated MCP tool name: {name}")]
+    DuplicateToolName { name: String },
+    #[error("OpenAPI document has no paths object")]
+    MissingPaths,
+    #[error("path item must be an object: {path}")]
+    PathItemNotObject { path: String },
+    #[error("operationId must be a non-empty string: {method} {path}")]
+    MissingOperationId { path: String, method: String },
+    #[error("parameters must be an array: {location}")]
+    ParametersNotArray { location: String },
+    #[error("parameter name is required: {location}")]
+    ParameterNameMissing { location: String },
+    #[error("recursive schema reference: {name}")]
+    RecursiveSchema { name: String },
+    #[error("unknown schema reference: {name}")]
+    UnknownSchema { name: String },
+}
 
 #[derive(Deserialize)]
 struct Services {
@@ -30,9 +67,11 @@ pub struct Catalog {
     tools: Vec<operation::Tool>,
 }
 
-pub fn generate(manifest: &Path) -> Result<Catalog, String> {
+pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
     let services: Services = read(manifest)?;
-    let parent = manifest.parent().ok_or("manifest has no parent")?;
+    let parent = manifest
+        .parent()
+        .ok_or(CatalogError::ManifestWithoutParent)?;
     let mut tools = Vec::new();
     for service in services.services {
         let spec = parent.join(&service.spec_path);
@@ -41,13 +80,21 @@ pub fn generate(manifest: &Path) -> Result<Catalog, String> {
         tools.extend(operation::parse(&document, &service)?);
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
-    if tools.windows(2).any(|pair| pair[0].name == pair[1].name) {
-        return Err("duplicate generated MCP tool name".into());
+    if let Some(pair) = tools.windows(2).find(|pair| pair[0].name == pair[1].name) {
+        return Err(CatalogError::DuplicateToolName {
+            name: pair[0].name.clone(),
+        });
     }
     Ok(Catalog { tools })
 }
 
-fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
-    serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
-        .map_err(|error| format!("{}: {error}", path.display()))
+fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, CatalogError> {
+    let bytes = fs::read(path).map_err(|source| CatalogError::ReadFile {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    serde_json::from_slice(&bytes).map_err(|source| CatalogError::ParseJson {
+        path: path.to_path_buf(),
+        source,
+    })
 }
