@@ -73,7 +73,8 @@ fn trace_events(chunk: Bytes, trace_code: &str) -> Bytes {
 }
 
 /// The message with the trace code added, or `None` to leave it as it is: it is
-/// not an error, it has a code, or its `data` is not an object to add to.
+/// not an error, it has a code, or its `data` is not an object to add to (the
+/// last is still logged).
 fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     let mut message: Value = serde_json::from_slice(message).ok()?;
     let error = message.get_mut("error")?.as_object_mut()?;
@@ -82,16 +83,16 @@ fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     if data.is_null() {
         *data = Value::Object(Map::new());
     }
-    let data = data.as_object_mut()?;
-    if data.contains_key("trace_id") {
+    let data = data.as_object_mut();
+    if data.as_ref().is_some_and(|d| d.contains_key("trace_id")) {
         return None;
     }
-    data.insert("trace_id".into(), trace_code.into());
     let text = "mcp request answered with an error";
     if code == i64::from(ErrorCode::INTERNAL_ERROR.0) {
         tracing::error!(trace_code = %trace_code, code, "{text}");
     } else {
         tracing::warn!(trace_code = %trace_code, code, "{text}");
     }
+    data?.insert("trace_id".into(), trace_code.into());
     serde_json::to_vec(&message).ok()
 }

@@ -9,8 +9,8 @@ use futures_util::stream;
 use serde_json::Value;
 use tower::ServiceExt;
 
-use super::{MAX_REQUEST_BODY_BYTES, reject_malformed_json_rpc};
-use crate::error_reply::explain_refusals;
+use super::{MAX_REQUEST_BODY_BYTES, reject_malformed_json_rpc, trace_json_rpc_errors};
+use crate::{auth::log_buffer_test_support::LogBuffer, error_reply::explain_refusals};
 
 async fn send(body: Body) -> (StatusCode, Value) {
     let app = Router::new()
@@ -63,4 +63,32 @@ async fn a_body_over_the_limit_is_too_large() {
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     assert!(reply["error"].as_str().unwrap().contains("too large"));
     assert_eq!(reply["trace_id"].as_str().unwrap().len(), 32);
+}
+
+#[tokio::test]
+async fn an_error_with_data_that_is_no_object_is_logged_and_left_as_it_is() {
+    let logs = LogBuffer::default();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(logs.clone())
+        .with_ansi(false)
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+    let reply = r#"{"error":{"code":-32602,"data":"text"}}"#;
+    let app = Router::new()
+        .route(
+            "/mcp",
+            post(move || async move { ([("content-type", "application/json")], reply) }),
+        )
+        .layer(from_fn(trace_json_rpc_errors));
+
+    let request = Request::post("/mcp").body(Body::empty()).unwrap();
+    let response = app.oneshot(request).await.unwrap();
+
+    let body = to_bytes(response.into_body(), 4096).await.unwrap();
+    assert_eq!(body, reply.as_bytes());
+    assert!(
+        logs.contents().contains("trace_code="),
+        "{}",
+        logs.contents()
+    );
 }

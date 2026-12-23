@@ -13,6 +13,7 @@ use crate::mcp::{
     },
     call_owning_service::call_owning_service_test_support::config,
 };
+use crate::request_trace_code::ReplyTraceCode;
 
 #[tokio::test]
 async fn a_failed_call_never_logs_or_returns_the_request_query() {
@@ -39,6 +40,9 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
         effective_capabilities: vec!["read".into()],
     });
 
+    let reply_code = ReplyTraceCode("reply-code".into());
+    request.extensions_mut().insert(reply_code);
+
     // Port 1 refuses the connection, so the call fails in the transport.
     let error = gateway
         .call_owning_service(
@@ -52,7 +56,7 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
     let logs = logs.contents();
     assert!(logs.contains("reason=connect"), "{logs}");
     assert!(logs.contains("tool=test__read"), "{logs}");
-    assert!(logs.contains("trace_code="), "{logs}");
+    assert!(logs.contains("trace_code=reply-code"), "{logs}");
     assert!(!logs.contains("fake-signature"), "{logs}");
     assert!(!format!("{error:?}").contains("fake-signature"));
 }

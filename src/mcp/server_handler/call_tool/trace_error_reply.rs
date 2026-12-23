@@ -7,13 +7,23 @@ use rmcp::{
 use tracing::{error, warn};
 
 use crate::request_trace_code::{
-    append_trace_code_block, request_trace_code, trace_code_or_random, trace_error_fields,
+    ReplyTraceCode, append_trace_code_block, request_trace_code, trace_code_or_random,
+    trace_error_fields,
 };
 
-/// The request's trace code, or a random one when tracing export is off.
-pub(super) fn trace_code_of(context: &RequestContext<RoleServer>) -> String {
-    let parts = context.extensions.get::<Parts>();
-    trace_code_or_random(parts.and_then(|parts| request_trace_code(&parts.extensions)))
+/// The request's trace code, or a random one when tracing export is off. It stays
+/// on the request, so a cause log carries the same code as the reply.
+pub(super) fn trace_code_of(context: &mut RequestContext<RoleServer>) -> String {
+    let parts = context.extensions.get_mut::<Parts>();
+    let trace_code = parts
+        .as_ref()
+        .and_then(|parts| request_trace_code(&parts.extensions));
+    let trace_code = trace_code_or_random(trace_code);
+    if let Some(parts) = parts {
+        let kept = ReplyTraceCode(trace_code.clone());
+        parts.extensions.insert(kept);
+    }
+    trace_code
 }
 
 /// Puts the trace code into each error reply of a tool call and logs every error with it.
