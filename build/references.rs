@@ -33,15 +33,12 @@ fn walk(
                 .get(&name)
                 .cloned()
                 .ok_or_else(|| CatalogError::UnknownSchema { name: name.clone() })?;
-            stack.push(name.clone());
+            stack.push(name);
             walk(&mut resolved, schemas, stack)?;
             stack.pop();
-            let Value::Object(fields) = resolved else {
-                return Err(CatalogError::SchemaNotObject { name });
-            };
             object.remove("$ref");
             let siblings = std::mem::take(object);
-            *object = fields;
+            *object = resolved.as_object().cloned().unwrap_or_default();
             object.extend(siblings);
             Ok(())
         }

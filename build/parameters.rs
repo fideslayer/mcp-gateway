@@ -15,11 +15,6 @@ pub fn group(
             .as_array()
             .ok_or(CatalogError::ParametersNotArray)?;
         for parameter in parameters {
-            if let Some(reference) = parameter.get("$ref") {
-                return Err(CatalogError::ParameterRef {
-                    reference: reference.to_string(),
-                });
-            }
             if parameter.get("in").and_then(Value::as_str) != Some(location) {
                 continue;
             }

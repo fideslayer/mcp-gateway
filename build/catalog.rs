@@ -9,7 +9,7 @@ mod references;
 #[path = "schema.rs"]
 mod schema;
 
-pub use catalog_error::CatalogError;
+pub use catalog_error::{CatalogError, Place};
 
 use std::collections::HashMap;
 use std::env::VarError;
@@ -36,14 +36,10 @@ pub struct Catalog {
 
 pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
     let services: Services = read(manifest)?;
-    let parent = manifest
-        .parent()
-        .ok_or_else(|| CatalogError::ManifestWithoutParent {
-            manifest: manifest.to_path_buf(),
-        })?;
+    let parent = manifest.parent().unwrap_or(Path::new("."));
     let mut tools = Vec::new();
-    // Maps each tool name to "spec-path METHOD /route" of the operation that produced it.
-    let mut owners: HashMap<String, String> = HashMap::new();
+    // Maps each tool name to the place of the operation that produced it.
+    let mut owners: HashMap<String, Place> = HashMap::new();
     for service in services.services {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
@@ -54,12 +50,16 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
                 source: Box::new(source),
             })?;
         for tool in parsed {
-            let place = format!("{} {} {}", spec.display(), tool.method, tool.path);
+            let place = Place {
+                file: spec.clone(),
+                method: tool.method.clone(),
+                route: tool.path.clone(),
+            };
             if let Some(first) = owners.get(&tool.name) {
                 return Err(CatalogError::DuplicateToolName {
                     name: tool.name,
-                    first: first.clone(),
-                    second: place,
+                    first: Box::new(first.clone()),
+                    second: Box::new(place),
                 });
             }
             owners.insert(tool.name.clone(), place);

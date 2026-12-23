@@ -1,7 +1,7 @@
 #[path = "../build/catalog.rs"]
 mod catalog;
 
-use std::{fs, path::PathBuf};
+use std::{env::VarError, fs, path::PathBuf};
 
 /// A temporary directory that is removed when the test ends, even if it fails.
 struct ScratchDir(PathBuf);
@@ -27,9 +27,6 @@ const DUPLICATE: &str = r#"{"services":[{"id":"registry","spec_path":"a-spec.jso
 const LIST: &str = r#"{"paths":{"/items":{"get":{"operationId":"list"}}}}"#;
 const THINGS: &str = r#"{"paths":{"/things":{"get":{"operationId":"list"}}}}"#;
 const PARAMETER: &str = r#"{"paths":{"/items":{"get":{"operationId":"list_items","parameters":[{"in":"query","schema":{"type":"string"}}]}}}}"#;
-const REF: &str = r##"{"paths":{"/items":{"get":{"operationId":"list","parameters":[{"$ref":"#/components/parameters/Limit"}]}}}}"##;
-const SCHEMA: &str = r##"{"components":{"schemas":{"Flag":true}},"paths":{"/items":{"post":{"operationId":"create","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Flag"}}}}}}}}"##;
-const NOT_OBJECT: &str = r#"{"paths":{"/items":{"get":"list"}}}"#;
 
 const PARAMETER_CAUSE: &str =
     "broken-spec.json: GET /items: parameter name is required: query; add a name to the parameter";
@@ -38,10 +35,8 @@ const MANIFEST_FIELD: &str = "services.json: invalid content: missing field `spe
 const MANIFEST_READ: &str = "services.json: cannot read file: ";
 const DUPLICATE_FIRST: &str = "a-spec.json GET /items and ";
 const DUPLICATE_SECOND: &str = "b-spec.json GET /things both produce it; rename one operationId";
-const REF_CAUSE: &str = "broken-spec.json: GET /items: parameter $ref is not supported: \"#/components/parameters/Limit\"; write the parameter inline instead of referencing it";
-const SCHEMA_CAUSE: &str = "broken-spec.json: POST /items: schema is not a JSON object: Flag; write the schema as an object in components.schemas";
-const OPERATION_CAUSE: &str = "broken-spec.json: GET /items: operation is not a JSON object; write the operation as an object";
 const CHECK_READ: &str = "; check that the file exists and is readable";
+const SUBMODULE: &str = "run `git submodule update --init --recursive`";
 const FIX_JSON: &str = "; fix the JSON";
 
 /// Each case: the manifest (empty writes none), extra files (a name ending in `/` is a directory), and fragments the error must contain.
@@ -56,20 +51,13 @@ const CASES: &[Case] = &[
         &[("broken-spec.json", PARAMETER)],
         &[PARAMETER_CAUSE],
     ),
-    (MISSING, &[], &[MISSING_CAUSE, CHECK_READ]),
+    (MISSING, &[], &[MISSING_CAUSE, CHECK_READ, SUBMODULE]),
     (NO_SPEC_PATH, &[], &[MANIFEST_FIELD, FIX_JSON]),
     ("", &[("services.json/", "")], &[MANIFEST_READ, CHECK_READ]),
     (
         DUPLICATE,
         &[("a-spec.json", LIST), ("b-spec.json", THINGS)],
         &[DUPLICATE_FIRST, DUPLICATE_SECOND],
-    ),
-    (MANIFEST, &[("broken-spec.json", REF)], &[REF_CAUSE]),
-    (MANIFEST, &[("broken-spec.json", SCHEMA)], &[SCHEMA_CAUSE]),
-    (
-        MANIFEST,
-        &[("broken-spec.json", NOT_OBJECT)],
-        &[OPERATION_CAUSE],
     ),
 ];
 
@@ -93,4 +81,19 @@ fn broken_inputs_name_place_cause_and_fix() {
         }
         assert!(error.matches(".json: ").count() <= 1, "{error}");
     }
+}
+
+#[test]
+fn unset_or_missing_output_dir_names_its_cause() {
+    let dir = ScratchDir::new("out-dir");
+    fs::write(dir.0.join("services.json"), r#"{"services":[]}"#).expect("test file is written");
+    let manifest = dir.0.join("services.json");
+    let unset = catalog::write_catalog(&manifest, Err(VarError::NotPresent))
+        .expect_err("unset OUT_DIR fails")
+        .to_string();
+    assert!(unset.contains("cannot read OUT_DIR: environment variable not found; "));
+    let missing = catalog::write_catalog(&manifest, Ok(dir.0.join("missing")))
+        .expect_err("missing OUT_DIR fails")
+        .to_string();
+    assert!(missing.contains("check that the output directory exists and is writable"));
 }

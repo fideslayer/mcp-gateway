@@ -1,14 +1,27 @@
-use std::{env, io, path::PathBuf};
+use std::{env, fmt, io, path::PathBuf};
 
 use thiserror::Error;
 
+/// The file, method and route of one operation.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub file: PathBuf,
+    pub method: String,
+    pub route: String,
+}
+
+impl fmt::Display for Place {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{} {} {}", self.file.display(), self.method, self.route)
+    }
+}
+
 /// Every way the catalog build can fail.
 ///
-/// `Spec` and `Operation` add the place. Their `Display` prints `source`, so the
-/// final message names the file, then the method and route, then the cause.
+/// `Spec`, `Operation` and `DuplicateToolName` name the place of the failure.
 #[derive(Debug, Error)]
 pub enum CatalogError {
-    #[error("{}: cannot read file: {source}; check that the file exists and is readable", path.display())]
+    #[error("{}: cannot read file: {source}; check that the file exists and is readable; for a spec file from a submodule, run `git submodule update --init --recursive`", path.display())]
     ReadFile {
         path: PathBuf,
         #[source]
@@ -21,7 +34,7 @@ pub enum CatalogError {
         source: serde_json::Error,
     },
     #[error(
-        "OUT_DIR is not set: {source}; build through cargo, which sets OUT_DIR for build scripts"
+        "cannot read OUT_DIR: {source}; build through cargo, which sets OUT_DIR for build scripts"
     )]
     MissingOutDir {
         #[source]
@@ -40,22 +53,18 @@ pub enum CatalogError {
         #[source]
         source: serde_json::Error,
     },
-    #[error("{}: manifest has no parent directory; put the manifest inside a directory", manifest.display())]
-    ManifestWithoutParent { manifest: PathBuf },
     #[error(
         "duplicate generated MCP tool name: {name}; {first} and {second} both produce it; rename one operationId, or one service id if two services share it"
     )]
     DuplicateToolName {
         name: String,
-        first: String,
-        second: String,
+        first: Box<Place>,
+        second: Box<Place>,
     },
     #[error("OpenAPI document has no paths object; add a paths object")]
     MissingPaths,
     #[error("path item must be an object: {path}; make the path item a JSON object")]
     PathItemNotObject { path: String },
-    #[error("{method} {route}: operation is not a JSON object; write the operation as an object")]
-    OperationNotObject { method: String, route: String },
     #[error("operationId must be a non-empty string; add an operationId to the operation")]
     MissingOperationId,
     #[error(
@@ -64,20 +73,12 @@ pub enum CatalogError {
     ParametersNotArray,
     #[error("parameter name is required: {location}; add a name to the parameter")]
     ParameterNameMissing { location: String },
-    #[error(
-        "parameter $ref is not supported: {reference}; write the parameter inline instead of referencing it"
-    )]
-    ParameterRef { reference: String },
     #[error("recursive schema reference: {name}; remove the reference cycle from the schema")]
     RecursiveSchema { name: String },
     #[error(
-        "unknown schema reference: {name}; add the schema to components.schemas or fix the $ref"
+        "schema reference is unknown or unsupported: {name}; reference a whole schema in components.schemas, and add it there if missing"
     )]
     UnknownSchema { name: String },
-    #[error(
-        "schema is not a JSON object: {name}; write the schema as an object in components.schemas"
-    )]
-    SchemaNotObject { name: String },
     #[error("{}: {source}", file.display())]
     Spec {
         file: PathBuf,

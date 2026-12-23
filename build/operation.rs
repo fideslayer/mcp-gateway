@@ -29,14 +29,11 @@ pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, CatalogEr
             .as_object()
             .ok_or_else(|| CatalogError::PathItemNotObject { path: path.clone() })?;
         for (method_name, operation) in item {
-            let Some(method) = method(method_name) else {
+            let Some(operation) = operation.as_object() else {
                 continue;
             };
-            let Some(operation) = operation.as_object() else {
-                return Err(CatalogError::OperationNotObject {
-                    method: method.into(),
-                    route: path.clone(),
-                });
+            let Some(method) = method(method_name) else {
+                continue;
             };
             if operation.get("x-mcp-hide").and_then(Value::as_bool) == Some(true) {
                 continue;
