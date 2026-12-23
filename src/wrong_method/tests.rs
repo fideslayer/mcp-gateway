@@ -58,7 +58,10 @@ async fn a_browser_gets_a_page_that_writes_to_the_console() {
     let (status, _, body) = send("GET", "/register", "text/html").await;
 
     assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
-    assert!(body.contains("This address does not take GET requests."));
+    assert!(
+        body.contains("This page cannot be opened directly."),
+        "{body}"
+    );
     assert!(body.contains("console.error("));
     assert!(!body.contains("{trace_id}"));
 }

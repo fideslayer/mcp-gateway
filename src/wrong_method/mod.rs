@@ -6,75 +6,53 @@
 use axum::{
     Json, Router,
     extract::Request,
-    http::{Method, StatusCode, header},
+    http::{StatusCode, header},
     middleware::{Next, from_fn},
     response::{Html, IntoResponse, Response},
 };
 use opentelemetry::trace::TraceId;
-use tracing::{debug, warn};
+use tracing::{info, warn};
 
 use crate::gateway_request_trace::GatewayRequestSpan;
 
+mod reply;
 #[cfg(test)]
 mod tests;
 mod trace_code;
 
-// `ErrorResponse`, generated from the pinned Registry contract.
-include!(concat!(env!("OUT_DIR"), "/error_response.rs"));
-
-impl ErrorResponse {
-    fn new(method: &str, span: Option<&GatewayRequestSpan>) -> Self {
-        let error = format!(
-            "This address does not take {method} requests. \
-             Check the request method and send it again."
-        );
-        // A random code when there is no trace, so the log line can still be found.
-        let trace_id = span
-            .and_then(GatewayRequestSpan::trace_code)
-            .unwrap_or_else(|| TraceId::from(rand::random::<u128>()).to_string());
-        Self { error, trace_id }
-    }
-
-    fn page(&self) -> String {
-        include_str!("page.html")
-            .replace("{error}", &self.error)
-            .replace("{trace_id}", &self.trace_id)
-    }
-}
+use reply::{ErrorResponse, WrongMethod, known_name};
 
 async fn explain_wrong_method(request: Request, next: Next) -> Response {
     let span = request.extensions().get::<GatewayRequestSpan>().cloned();
-    // Only the standard names reach the page: an extension method is free text.
-    let method = [
-        Method::GET,
-        Method::HEAD,
-        Method::POST,
-        Method::PUT,
-        Method::PATCH,
-        Method::DELETE,
-        Method::OPTIONS,
-    ]
-    .into_iter()
-    .find(|known| known == request.method());
-    let method = method.as_ref().map_or("such", Method::as_str).to_owned();
+    let method = known_name(request.method());
     let wants_page = request
         .headers()
         .get(header::ACCEPT)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|accept| accept.contains("text/html"));
     let response = next.run(request).await;
-    if response.status() != StatusCode::METHOD_NOT_ALLOWED {
+    // A JSON 405 is an upstream reply that a proxy route passes on: keep it.
+    let relayed = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|value| value == "application/json");
+    if response.status() != StatusCode::METHOD_NOT_ALLOWED || relayed {
         return response;
     }
-    let reply = ErrorResponse::new(&method, span.as_ref());
-    // Clients probe with GET for a stream that a stateless server does not have.
+    let trace_id = span
+        .as_ref()
+        .and_then(GatewayRequestSpan::trace_code)
+        .unwrap_or_else(|| TraceId::from(rand::random::<u128>()).to_string());
+    let wrong = WrongMethod { method, trace_id };
+    let reply = ErrorResponse::from(&wrong);
+    // Info for GET: clients probe with it for a stream a stateless server lacks.
     if method == "GET" {
-        debug!(trace_code = %reply.trace_id, "method not allowed");
+        info!(trace_code = %reply.trace_id, method, "method not allowed");
     } else {
-        warn!(trace_code = %reply.trace_id, %method, "method not allowed");
+        warn!(trace_code = %reply.trace_id, method, "method not allowed");
     }
     let mut explained = if wants_page {
-        Html(reply.page()).into_response()
+        Html(include_str!("page.html").replace("{trace_id}", &reply.trace_id)).into_response()
     } else {
         Json(reply).into_response()
     };
