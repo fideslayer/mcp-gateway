@@ -32,8 +32,8 @@ fn path_values_encode_as_one_segment() {
         "https://registry.example/items/a%2Fb"
     );
     assert_eq!(
-        item_endpoint("../secret").unwrap(),
-        "https://registry.example/items/..%2Fsecret"
+        item_endpoint("../x").unwrap(),
+        "https://registry.example/items/..%2Fx"
     );
     assert_eq!(
         item_endpoint("a?b#c").unwrap(),
