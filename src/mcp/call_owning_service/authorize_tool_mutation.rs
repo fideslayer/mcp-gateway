@@ -1,10 +1,9 @@
 use http::request::Parts;
 use rmcp::model::CallToolResult;
-use tracing::{Instrument, Span};
 
 use crate::{
     gateway_configuration::GatewayConfiguration,
-    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
+    gateway_request_trace::mark_request_span_failed,
     mcp::{
         authorize_mutation::{authorization_request, authorize},
         available_mcp_tool_catalog::AvailableMcpTool,
@@ -33,11 +32,6 @@ pub(super) async fn authorize_tool_mutation(
             "Authentication context missing",
         )));
     };
-    // rmcp runs tool calls on spawned tasks: name the request span, or the trace is cut here.
-    let request_span = parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .map_or_else(Span::current, |span| span.0.clone());
     let allowed = authorize(
         client,
         &config.auth_service_url,
@@ -45,7 +39,6 @@ pub(super) async fn authorize_tool_mutation(
         bearer_token,
         &authorization_request(tool, workspace_id),
     )
-    .instrument(request_span)
     .await;
     // Err covers an unreachable Auth Service and any non-success reply from it.
     if allowed.is_err() {

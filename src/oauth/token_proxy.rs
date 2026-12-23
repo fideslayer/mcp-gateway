@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Form, State},
-    http::{StatusCode, header::CONTENT_TYPE},
+    http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
 
@@ -27,9 +27,12 @@ pub async fn token(
     let callback = gateway_callback_uri(&state.config.resource_uri);
     let form = token_form_fields(fields, client_id, &callback);
     let endpoints = resolve(&state).await;
+    let mut trace_headers = HeaderMap::new();
+    crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
     let Ok(response) = state
         .client
         .post(endpoints.token)
+        .headers(trace_headers)
         .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(encode_form(&form))
         .send()
