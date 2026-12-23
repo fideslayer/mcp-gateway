@@ -18,7 +18,7 @@ mod tests;
 
 use request_refusal::RequestRefusal;
 
-// Matches rmcp's DEFAULT_MAX_REQUEST_BODY_BYTES (rmcp 3.1.4, streamable_http_server/tower.rs).
+// Matches rmcp's DEFAULT_MAX_REQUEST_BODY_BYTES (rmcp, streamable_http_server/tower.rs).
 const MAX_REQUEST_BODY_BYTES: usize = 4 * 1024 * 1024;
 
 /// Answers malformed POST bodies with a JSON-RPC error, because rmcp returns plain text.

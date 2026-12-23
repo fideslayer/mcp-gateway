@@ -23,7 +23,7 @@ pub(crate) enum RequestRefusal {
     BodyUnreadable(#[source] BytesRejection),
     #[error("Parse error: the request body is not valid JSON; send one JSON-RPC 2.0 message")]
     NotJson(#[source] serde_json::Error),
-    #[error("Invalid Request: jsonrpc must be \"2.0\"")]
+    #[error("Invalid Request: jsonrpc must be \"2.0\"; send one JSON-RPC 2.0 message")]
     NotJsonRpc2 { id: Value },
 }
 
