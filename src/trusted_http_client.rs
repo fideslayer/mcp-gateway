@@ -54,17 +54,19 @@ pub(crate) mod trace_probe {
     use tracing_subscriber::layer::SubscriberExt;
 
     /// Runs `call` in a span with a caller context, against a local server that allows all.
-    /// Returns the output, and whether the server got that trace id and no `tracestate`.
-    pub(crate) async fn run<F: Future>(call: impl FnOnce(String) -> F) -> (F::Output, bool) {
+    /// Returns the output, the `traceparent` the server got, and whether it got `tracestate`.
+    pub(crate) async fn run<F: Future>(
+        call: impl FnOnce(String) -> F,
+    ) -> (F::Output, (String, bool)) {
         opentelemetry::global::set_text_map_propagator(TraceContextPropagator::new());
         let provider = SdkTracerProvider::builder().build();
         let layer = tracing_opentelemetry::layer().with_tracer(provider.tracer("test"));
         let _guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(layer));
-        let seen = Arc::new(Mutex::new(None));
+        let seen = Arc::new(Mutex::new((String::new(), false)));
         let captured = seen.clone();
         let app = Router::new().fallback(move |headers: HeaderMap| async move {
-            let parent = headers.get("traceparent").cloned();
-            *captured.lock().unwrap() = parent.filter(|_| !headers.contains_key("tracestate"));
+            let traceparent = headers["traceparent"].to_str().unwrap().to_owned();
+            *captured.lock().unwrap() = (traceparent, headers.contains_key("tracestate"));
             r#"{"allow":true}"#
         });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -78,21 +80,20 @@ pub(crate) mod trace_probe {
         let context = TraceContextPropagator::new().extract(&HeaderExtractor(&incoming));
         span.set_parent(context).unwrap();
         let output = call(base_url).instrument(span).await;
-        let prefix = &parent[..36];
-        let header = seen.lock().unwrap().take();
-        let carried = header.is_some_and(|value| value.as_bytes().starts_with(prefix.as_bytes()));
-        (output, carried)
+        (output, seen.lock().unwrap().clone())
     }
 
     #[tokio::test]
     async fn an_outgoing_call_carries_the_trace_of_the_current_span() {
-        let (_, carried) = run(|url| async move {
+        let (_, (traceparent, has_tracestate)) = run(|url| async move {
             super::request(&reqwest::Client::new(), reqwest::Method::GET, url)
                 .send()
                 .await
                 .unwrap()
         })
         .await;
-        assert!(carried);
+        let trace_id = "4bf92f3577b34da6a3ce929d0e0e4736";
+        assert!(traceparent.contains(trace_id), "trace");
+        assert!(!has_tracestate, "tracestate was forwarded");
     }
 }

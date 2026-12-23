@@ -87,7 +87,11 @@ mod tests {
         let call = |url: String| async move {
             authorize(&reqwest::Client::new(), &url, "key", &bearer, &request).await
         };
-        let outcome = crate::trusted_http_client::trace_probe::run(call).await;
-        assert_eq!(outcome, (Ok(true), true));
+        let (result, (traceparent, has_tracestate)) =
+            crate::trusted_http_client::trace_probe::run(call).await;
+        let trace_id = "4bf92f3577b34da6a3ce929d0e0e4736";
+        assert_eq!(result, Ok(true));
+        assert!(traceparent.contains(trace_id), "trace id not sent");
+        assert!(!has_tracestate, "tracestate was forwarded");
     }
 }
