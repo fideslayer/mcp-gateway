@@ -12,11 +12,13 @@ pub fn remove(
     for name in service.hidden.keys() {
         let tool_name = format!("{}__{name}", service.id);
         let Some(index) = tools.iter().position(|tool| tool.name == tool_name) else {
-            return Err(CatalogError::UnknownHiddenOperation(format!(
-                "{}: service {} hides {name}, which is not an exposed operation of this service; remove or rename it",
-                manifest.display(),
-                service.id
-            )));
+            return Err(CatalogError::Spec {
+                file: manifest.to_path_buf(),
+                source: Box::new(CatalogError::UnknownHiddenOperation(
+                    service.id.clone(),
+                    name.clone(),
+                )),
+            });
         };
         tools.remove(index);
     }
