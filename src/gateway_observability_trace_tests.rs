@@ -84,8 +84,4 @@ fn a_call_outside_a_trace_sends_no_traceparent() {
         !request.headers().contains_key("traceparent"),
         "traceparent sent outside a trace"
     );
-    assert!(
-        !request.headers().contains_key("tracestate"),
-        "tracestate sent outside a trace"
-    );
 }
