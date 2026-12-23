@@ -22,9 +22,6 @@ mod rejected_request_message;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
-mod trace_code;
-#[cfg(test)]
-mod trace_code_tests;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
@@ -40,8 +37,6 @@ mod create_service_identity_assertion_tests;
 mod list_runs_query_tests;
 #[cfg(test)]
 mod mutation_scope_tests;
-#[cfg(test)]
-mod rejected_request_message_tests;
 #[cfg(test)]
 mod response_order_tests;
 #[cfg(test)]

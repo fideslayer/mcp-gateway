@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use http::{StatusCode, request::Request};
+use http::request::Request;
 use serde_json::json;
 
 use super::{downstream_error_summary, rejected_request_message};
@@ -63,28 +63,24 @@ fn names_status_and_downstream_error_in_rejection_message() {
         rejected_request_message(
             reqwest::StatusCode::BAD_REQUEST,
             &serde_json::json!({ "error": "only a ready local_agent Run accepts a submitted result" }),
-            None,
-            true,
         ),
         "Service request failed (HTTP 400): only a ready local_agent Run accepts a submitted result"
     );
     assert_eq!(
-        rejected_request_message(StatusCode::UNAUTHORIZED, &json!({}), None, true),
-        "Service request failed (HTTP 401)"
+        rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({})),
+        "Service request failed (HTTP 401). The service failed, and the fault is on our side."
     );
 }
 
 #[test]
-fn server_error_message_hides_downstream_text() {
-    assert_eq!(
-        rejected_request_message(
-            reqwest::StatusCode::INTERNAL_SERVER_ERROR,
-            &serde_json::json!({ "error": "db password leaked" }),
-            Some("abc123"),
-            true,
-        ),
-        "Service request failed (HTTP 500). The service failed, and the fault is on our side. Try again. Trace code: abc123."
-    );
+fn hides_service_text_of_our_faults_but_not_of_caller_faults() {
+    let body = serde_json::json!({ "error": "internal detail" });
+    let server = rejected_request_message(reqwest::StatusCode::INTERNAL_SERVER_ERROR, &body);
+    assert!(!server.contains("internal detail"), "{server}");
+    let unauthorized = rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &body);
+    assert!(!unauthorized.contains("internal detail"), "{unauthorized}");
+    let caller = rejected_request_message(reqwest::StatusCode::BAD_REQUEST, &body);
+    assert!(caller.contains("internal detail"), "{caller}");
 }
 
 #[test]

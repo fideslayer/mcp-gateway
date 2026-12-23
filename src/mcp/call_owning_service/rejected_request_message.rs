@@ -1,34 +1,22 @@
 use serde_json::Value;
 
-/// Server errors hide the service text; the trace code links the caller to the log.
-/// Client errors name the downstream error text so agents can act on it.
-pub(super) fn rejected_request_message(
-    status: reqwest::StatusCode,
-    body: &Value,
-    trace_code: Option<&str>,
-    read_only: bool,
-) -> String {
-    if status.is_server_error() {
-        let trace = trace_code.map_or_else(String::new, |c| format!(" Trace code: {c}."));
-        let code = status.as_u16();
-        let advice = if read_only {
-            "Try again."
-        } else {
-            write_advice()
-        };
+/// The caller's request can cause these statuses; every other failed status is our fault.
+pub(super) fn is_caller_fault(status: reqwest::StatusCode) -> bool {
+    matches!(status.as_u16(), 400 | 403..=405 | 409 | 413 | 415 | 422)
+}
+
+/// Our faults hide the service text; caller faults name the downstream error text.
+pub(super) fn rejected_request_message(status: reqwest::StatusCode, body: &Value) -> String {
+    if !is_caller_fault(status) {
         return format!(
-            "Service request failed (HTTP {code}). The service failed, and the fault is on our side. {advice}{trace}"
+            "Service request failed (HTTP {}). The service failed, and the fault is on our side.",
+            status.as_u16()
         );
     }
     match downstream_error_summary(body) {
         Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
         None => format!("Service request failed (HTTP {})", status.as_u16()),
     }
-}
-
-/// Warns that a change may already be applied, so the caller checks before it retries.
-pub(super) fn write_advice() -> &'static str {
-    "A change can be applied already: check before you try again."
 }
 
 pub(super) fn downstream_error_summary(body: &Value) -> Option<String> {
