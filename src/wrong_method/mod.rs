@@ -11,7 +11,6 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 use opentelemetry::trace::TraceId;
-use serde::Serialize;
 use tracing::{debug, warn};
 
 use crate::gateway_request_trace::GatewayRequestSpan;
@@ -20,14 +19,10 @@ use crate::gateway_request_trace::GatewayRequestSpan;
 mod tests;
 mod trace_code;
 
-/// The Registry's error body shape. axum adds `Allow` after this layer.
-#[derive(Serialize)]
-struct WrongMethod {
-    error: String,
-    trace_id: String,
-}
+// `ErrorResponse`, generated from the pinned Registry contract.
+include!(concat!(env!("OUT_DIR"), "/error_response.rs"));
 
-impl WrongMethod {
+impl ErrorResponse {
     fn new(method: &str, span: Option<&GatewayRequestSpan>) -> Self {
         let error = format!(
             "This address does not take {method} requests. \
@@ -71,7 +66,7 @@ async fn explain_wrong_method(request: Request, next: Next) -> Response {
     if response.status() != StatusCode::METHOD_NOT_ALLOWED {
         return response;
     }
-    let reply = WrongMethod::new(&method, span.as_ref());
+    let reply = ErrorResponse::new(&method, span.as_ref());
     // Clients probe with GET for a stream that a stateless server does not have.
     if method == "GET" {
         debug!(trace_code = %reply.trace_id, "method not allowed");
