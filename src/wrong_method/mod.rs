@@ -15,10 +15,16 @@ use tracing::{info, warn};
 
 use crate::gateway_request_trace::GatewayRequestSpan;
 
+#[cfg(test)]
+mod relayed_tests;
 mod reply;
 #[cfg(test)]
 mod tests;
 mod trace_code;
+
+/// Marks a reply that a proxy route passes on from an upstream service.
+#[derive(Clone, Copy)]
+pub(crate) struct Relayed;
 
 use reply::{ErrorResponse, PAGE_MESSAGE, WrongMethod, known_name};
 
@@ -31,12 +37,10 @@ async fn explain_wrong_method(request: Request, next: Next) -> Response {
         .and_then(|value| value.to_str().ok())
         .is_some_and(|accept| accept.contains("text/html"));
     let response = next.run(request).await;
-    // A JSON 405 is an upstream reply that a proxy route passes on: keep it.
-    let relayed = response
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .is_some_and(|value| value == "application/json");
-    if response.status() != StatusCode::METHOD_NOT_ALLOWED || relayed {
+    // A relayed upstream reply is not ours to rewrite.
+    if response.status() != StatusCode::METHOD_NOT_ALLOWED
+        || response.extensions().get::<Relayed>().is_some()
+    {
         return response;
     }
     let trace_id = span

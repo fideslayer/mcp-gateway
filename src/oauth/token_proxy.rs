@@ -11,7 +11,7 @@ use super::{
     gateway_callback_uri::gateway_callback_uri, oauth_error::oauth_error,
     token_form_fields::token_form_fields,
 };
-use crate::mcp::AppState;
+use crate::{mcp::AppState, wrong_method::Relayed};
 
 /// Forwards the token request to the token endpoint and returns its status and body unchanged.
 pub async fn token(
@@ -43,5 +43,7 @@ pub async fn token(
     let Ok(body) = response.bytes().await else {
         return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
     };
-    (status, [(CONTENT_TYPE, "application/json")], body).into_response()
+    let mut answer = (status, [(CONTENT_TYPE, "application/json")], body).into_response();
+    answer.extensions_mut().insert(Relayed);
+    answer
 }

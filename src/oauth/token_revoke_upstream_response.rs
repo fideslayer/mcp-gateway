@@ -4,6 +4,7 @@ use axum::{
 };
 
 use super::oauth_error::oauth_error;
+use crate::wrong_method::Relayed;
 
 /// Turns Auth0's revoke answer into the gateway answer.
 /// `invalid_grant` and `invalid_token` mean the token is unknown, expired or already revoked:
@@ -30,6 +31,7 @@ pub(super) async fn gateway_answer(response: reqwest::Response) -> Response {
         tracing::warn!(upstream_status = %status, upstream_error = %upstream_error, "token revocation rejected upstream");
     }
     let mut answer = (status, body).into_response();
+    answer.extensions_mut().insert(Relayed);
     if let Some(value) = content_type {
         answer.headers_mut().insert(CONTENT_TYPE, value);
     }
