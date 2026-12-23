@@ -2,4 +2,4 @@
 "fideslayer-mcp-gateway": patch
 ---
 
-A request with the wrong method now gets a message and a trace code instead of an empty 405.
+A wrong request method on the brand page or icons now gets a message instead of an empty 405.

@@ -44,5 +44,27 @@ async fn a_wrong_method_says_what_happened() {
         .unwrap();
     let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(body["error"], "method_not_allowed");
-    assert_eq!(body["trace_code"], "-");
+    assert_eq!(
+        body["message"],
+        "This address accepts only GET and HEAD requests."
+    );
+    assert!(body.get("trace_code").is_none());
+}
+
+#[tokio::test]
+async fn sign_in_routes_still_answer_a_preflight_request() {
+    let request = Request::options("/register")
+        .header("origin", "https://client.example")
+        .header("access-control-request-method", "POST")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = gateway_routes()
+        .with_state(test_state())
+        .oneshot(request)
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()["access-control-allow-origin"], "*");
 }
