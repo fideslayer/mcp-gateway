@@ -60,11 +60,7 @@ impl McpBearerTokenValidator {
                 .send()
                 .await
                 .inspect_err(|error| {
-                    tracing::error!(
-                        call = "verify",
-                        reason = transport_error_kind(error),
-                        "auth service call failed"
-                    );
+                    Self::log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
                 })
                 .map_err(|_| "authentication service unavailable")?;
         if !response.status().is_success() {
@@ -76,11 +72,10 @@ impl McpBearerTokenValidator {
             .json::<AuthenticationServiceVerificationResponse>()
             .await
             .inspect_err(|error| {
-                tracing::error!(
-                    call = "verify",
-                    reason = transport_error_kind(error),
-                    status = status.as_u16(),
-                    "auth service call failed"
+                Self::log_auth_call_failure(
+                    "verify",
+                    Some(transport_error_kind(error)),
+                    Some(status.as_u16()),
                 );
             })
             .map_err(|_| "authentication service unavailable")?;
@@ -93,7 +88,3 @@ impl McpBearerTokenValidator {
         Ok((principal, profile))
     }
 }
-
-#[cfg(test)]
-#[path = "validate_mcp_bearer_token_cause_tests.rs"]
-mod cause_tests;

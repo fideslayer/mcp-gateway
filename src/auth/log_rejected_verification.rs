@@ -1,3 +1,5 @@
+use super::McpBearerTokenValidator;
+
 /// One field list for both levels: `$level` is `error` or `warn`.
 macro_rules! log_rejection {
     ($level:ident, $response:ident, $location:ident, $server:ident, $via:ident) => {
@@ -12,8 +14,28 @@ macro_rules! log_rejection {
     };
 }
 
+/// Level rule for Auth Service calls: 401 and 403 are refusals (warnings); other failures are errors.
+fn is_refusal(status: u16) -> bool {
+    matches!(status, 401 | 403)
+}
+
+impl McpBearerTokenValidator {
+    /// Logs a failed Auth Service call. Never logs the token, the key, the URL query or the body.
+    pub(crate) fn log_auth_call_failure(
+        call: &'static str,
+        reason: Option<&str>,
+        status: Option<u16>,
+    ) {
+        if status.is_some_and(is_refusal) {
+            tracing::warn!(call, reason, status, "auth service call failed");
+        } else {
+            tracing::error!(call, reason, status, "auth service call failed");
+        }
+    }
+}
+
 /// Logs which hop answered a rejected verify call. Never logs the token, the key or the body.
-/// A 5xx is an error; other refusals are warnings.
+/// Uses the same refusal rule as `log_auth_call_failure`.
 pub(super) fn log_rejected_verification(response: &reqwest::Response) {
     let header = |name: &str| {
         response
@@ -40,9 +62,9 @@ pub(super) fn log_rejected_verification(response: &reqwest::Response) {
         .unwrap_or_else(|| "-".to_owned());
     let server = header("server");
     let via = header("via");
-    if response.status().is_server_error() {
-        log_rejection!(error, response, location, server, via);
-    } else {
+    if is_refusal(response.status().as_u16()) {
         log_rejection!(warn, response, location, server, via);
+    } else {
+        log_rejection!(error, response, location, server, via);
     }
 }

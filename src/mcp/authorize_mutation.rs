@@ -56,28 +56,35 @@ pub(super) async fn authorize(
         .json(request)
         .send()
         .await
-        .inspect_err(|error| log_failure(Some(transport_error_kind(error)), None))
+        .inspect_err(|error| {
+            crate::auth::McpBearerTokenValidator::log_auth_call_failure(
+                "authorize",
+                Some(transport_error_kind(error)),
+                None,
+            )
+        })
         .map_err(|_| ())?;
     let status = response.status();
     if !status.is_success() {
-        log_failure(None, Some(status.as_u16()));
+        crate::auth::McpBearerTokenValidator::log_auth_call_failure(
+            "authorize",
+            None,
+            Some(status.as_u16()),
+        );
         return Err(());
     }
     response
         .json::<AuthorizationDecision>()
         .await
-        .inspect_err(|error| log_failure(Some(transport_error_kind(error)), Some(status.as_u16())))
+        .inspect_err(|error| {
+            crate::auth::McpBearerTokenValidator::log_auth_call_failure(
+                "authorize",
+                Some(transport_error_kind(error)),
+                Some(status.as_u16()),
+            )
+        })
         .map(|decision| decision.allow)
         .map_err(|_| ())
-}
-
-/// Logs a failed call without the token, the key or the body. 401 and 403 are warnings.
-fn log_failure(reason: Option<&str>, status: Option<u16>) {
-    if matches!(status, Some(401 | 403)) {
-        tracing::warn!(call = "authorize", reason, status, "authorize call failed");
-    } else {
-        tracing::error!(call = "authorize", reason, status, "authorize call failed");
-    }
 }
 
 fn action(method: &Method) -> &'static str {
