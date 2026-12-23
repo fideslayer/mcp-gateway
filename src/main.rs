@@ -1,4 +1,5 @@
 mod auth;
+mod brand_icon;
 mod gateway_configuration;
 mod gateway_observability;
 mod gateway_request_trace;
@@ -7,6 +8,7 @@ mod gateway_telemetry_logs;
 mod mcp;
 mod oauth;
 mod product_analytics;
+mod request_trace_code;
 mod trusted_http_client;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::middleware;

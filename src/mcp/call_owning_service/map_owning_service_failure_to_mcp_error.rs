@@ -1,5 +1,6 @@
 use crate::{
-    gateway_request_trace::mark_request_span_failed, trusted_http_client::transport_error_kind,
+    gateway_request_trace::mark_request_span_failed, request_trace_code::request_trace_code,
+    trusted_http_client::transport_error_kind,
 };
 use http::request::Parts;
 use rmcp::ErrorData as McpError;
@@ -8,7 +9,7 @@ use tracing::{Level, error, event};
 
 use super::{
     create_service_identity_assertion::ServiceIdentityAssertionError,
-    request_trace_code::request_trace_code, unreachable_error_message::unreachable_error_message,
+    unreachable_error_message::unreachable_error_message,
 };
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
@@ -41,7 +42,7 @@ pub(crate) fn owning_service_could_not_be_reached(
     error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
-    let trace_code = request_trace_code(parts);
+    let trace_code = request_trace_code(&parts.extensions);
     error!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
