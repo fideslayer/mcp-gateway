@@ -5,12 +5,12 @@ use axum::{
 };
 use tower::ServiceExt;
 
-use super::explain_wrong_methods;
+use super::explain_refusals;
 use crate::{gateway_routes::gateway_routes, main_tests::test_state, mcp::mcp_routes};
 
-fn app() -> Router {
+pub(super) fn app() -> Router {
     let state = test_state();
-    explain_wrong_methods(
+    explain_refusals(
         gateway_routes()
             .merge(mcp_routes(state.clone(), vec!["localhost".into()], vec![]))
             .with_state(state),
@@ -54,6 +54,21 @@ async fn every_wrong_method_gets_a_message_and_a_trace_code() {
 }
 
 #[tokio::test]
+async fn an_unknown_address_gets_a_message_and_a_trace_code() {
+    let (status, _, body) = send("GET", "/nowhere", "application/json").await;
+
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert!(
+        body["error"]
+            .as_str()
+            .unwrap()
+            .contains("Nothing is at this address")
+    );
+    assert_eq!(body["trace_id"].as_str().unwrap().len(), 32);
+}
+
+#[tokio::test]
 async fn a_browser_gets_a_page_that_writes_to_the_console() {
     let (status, _, body) = send("GET", "/register", "text/html").await;
 
@@ -64,31 +79,4 @@ async fn a_browser_gets_a_page_that_writes_to_the_console() {
     );
     assert!(body.contains("console.error("));
     assert!(!body.contains("{trace_id}"));
-}
-
-#[tokio::test]
-async fn sign_in_routes_still_answer_a_preflight_request() {
-    let request = Request::options("/register")
-        .header(header::ORIGIN, "https://client.example")
-        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
-        .body(Body::empty())
-        .unwrap();
-
-    let response = app().oneshot(request).await.unwrap();
-
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
-}
-
-#[tokio::test]
-async fn a_browser_client_can_still_read_the_reply() {
-    let request = Request::get("/register")
-        .header(header::ORIGIN, "https://client.example")
-        .body(Body::empty())
-        .unwrap();
-
-    let response = app().oneshot(request).await.unwrap();
-
-    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-    assert_eq!(response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
 }

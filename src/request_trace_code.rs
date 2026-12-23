@@ -16,6 +16,21 @@ pub(crate) fn request_trace_code(extensions: &http::Extensions) -> Option<String
         .map(|id| id.to_string())
 }
 
+/// The given trace code, or a random one so the log line can still be found.
+pub(crate) fn trace_code_or_random(trace_code: Option<String>) -> String {
+    trace_code.unwrap_or_else(|| TraceId::from(rand::random::<u128>()).to_string())
+}
+
+/// The trace code of the request being handled, for code with no access to it.
+pub(crate) fn current_trace_code() -> String {
+    let id = tracing::Span::current()
+        .context()
+        .span()
+        .span_context()
+        .trace_id();
+    trace_code_or_random((id != TraceId::INVALID).then(|| id.to_string()))
+}
+
 /// The message and data of an error with a trace code: the text ends in "; trace code X"
 /// and `data.trace_id` holds the code. Other keys of `data` are kept.
 /// A `data` value that is not an object is replaced.

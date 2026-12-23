@@ -26,12 +26,14 @@ h1 { margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; letter-spac
 </head>
 <body>
 <main>
-<header class="masthead"><span>FidesLayer</span><span>Approve agent access</span></header>
+<header class="masthead"><span>FidesLayer</span><span>{{section}}</span></header>
 <div class="rule" role="presentation"></div>
 <p class="status">{{status}}</p>
 <h1>{{title}}</h1>
 <p class="body">{{body}}</p>
+<p class="body">🐝 Buzz! Nothing was lost: you can start again. Trace code: <code>{{trace_code}}</code></p>
 {{action}}
 </main>
+<script>console.error("{{title}}. {{body}} Trace code: {{trace_code}}");</script>
 </body>
 </html>

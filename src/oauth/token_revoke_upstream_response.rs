@@ -4,7 +4,7 @@ use axum::{
 };
 
 use super::oauth_error::oauth_error;
-use crate::wrong_method::Relayed;
+use crate::error_reply::Relayed;
 
 /// Turns Auth0's revoke answer into the gateway answer.
 /// `invalid_grant` and `invalid_token` mean the token is unknown, expired or already revoked:

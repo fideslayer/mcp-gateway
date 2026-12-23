@@ -6,6 +6,7 @@ mod authorize_query;
 mod authorize_redirect;
 mod binding_cookie;
 mod browser_error_page;
+pub(crate) use browser_error_page::ErrorPage;
 mod callback_redirect;
 mod client_redirect_uri;
 mod discovery;

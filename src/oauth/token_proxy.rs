@@ -11,7 +11,7 @@ use super::{
     gateway_callback_uri::gateway_callback_uri, oauth_error::oauth_error,
     token_form_fields::token_form_fields,
 };
-use crate::{mcp::AppState, wrong_method::Relayed};
+use crate::{error_reply::Relayed, mcp::AppState};
 
 /// Forwards the token request to the token endpoint and returns its status and body unchanged.
 pub async fn token(

@@ -7,7 +7,7 @@ use axum::{
 };
 use tower::ServiceExt;
 
-use super::{Relayed, explain_wrong_methods};
+use super::{Relayed, explain_refusals};
 
 #[tokio::test]
 async fn a_relayed_reply_is_passed_on_unchanged() {
@@ -16,7 +16,7 @@ async fn a_relayed_reply_is_passed_on_unchanged() {
         reply.extensions_mut().insert(Relayed);
         reply
     };
-    let app = explain_wrong_methods(Router::new().route("/relay", post(relayed)));
+    let app = explain_refusals(Router::new().route("/relay", post(relayed)));
 
     let response = app
         .oneshot(Request::post("/relay").body(Body::empty()).unwrap())
