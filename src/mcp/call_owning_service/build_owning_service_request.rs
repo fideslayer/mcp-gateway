@@ -1,12 +1,12 @@
 use serde_json::{Map, Value};
 
+use super::path_parameter_error::PathParameterError;
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
-use rmcp::ErrorData as McpError;
 
 pub(super) fn endpoint(
     tool: &AvailableMcpTool,
     arguments: &Map<String, Value>,
-) -> Result<String, McpError> {
+) -> Result<String, PathParameterError> {
     let values = object(arguments, "path");
     let mut path = String::new();
     let mut rest = tool.path.as_str();
@@ -14,9 +14,9 @@ pub(super) fn endpoint(
         let Some((name, tail)) = after.split_once('}') else {
             break;
         };
-        let value = values.and_then(|values| values.get(name)).ok_or_else(|| {
-            McpError::invalid_params(format!("Required path parameter missing: {name}"), None)
-        })?;
+        let value = values
+            .and_then(|values| values.get(name))
+            .ok_or_else(|| PathParameterError::Missing(name.to_owned()))?;
         path.push_str(literal);
         path.push_str(&path_segment(name, &scalar(value))?);
         rest = tail;
@@ -41,18 +41,27 @@ fn scalar(value: &Value) -> String {
     value.as_str().map_or_else(|| value.to_string(), Into::into)
 }
 
-fn path_segment(name: &str, value: &str) -> Result<String, McpError> {
-    // `push` drops `.`, `..` and tab/CR/LF silently, so refuse them first.
-    if value.is_empty() || matches!(value, "." | "..") || value.contains(['\t', '\r', '\n']) {
-        return Err(McpError::invalid_params(
-            format!("Invalid path parameter: {name}"),
-            None,
-        ));
+fn path_segment(name: &str, value: &str) -> Result<String, PathParameterError> {
+    if value.is_empty() {
+        return Err(PathParameterError::Empty(name.to_owned()));
     }
-    let mut url = url::Url::parse("http://localhost/")
-        .map_err(|error| McpError::internal_error(error.to_string(), None))?;
-    url.path_segments_mut()
-        .map_err(|()| McpError::internal_error("base URL has no path segments", None))?
-        .push(value);
-    Ok(url.path().trim_start_matches('/').to_owned())
+    if matches!(value, "." | "..") {
+        return Err(PathParameterError::DotSegment(name.to_owned()));
+    }
+    if value.contains(['\t', '\r', '\n']) {
+        return Err(PathParameterError::LineBreakOrTab(name.to_owned()));
+    }
+    Ok(encode_segment(value))
+}
+
+/// Percent-encodes each byte that could end or split a path segment.
+fn encode_segment(value: &str) -> String {
+    value.bytes().fold(String::new(), |mut encoded, byte| {
+        if byte.is_ascii_graphic() && !b"\"#<>?`{}/%\\".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+        encoded
+    })
 }

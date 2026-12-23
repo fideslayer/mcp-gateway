@@ -1,15 +1,15 @@
 use crate::{
-    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
-    trusted_http_client::transport_error_kind,
+    gateway_request_trace::mark_request_span_failed, trusted_http_client::transport_error_kind,
 };
 use http::request::Parts;
-use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::{Level, error, event};
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use super::create_service_identity_assertion::ServiceIdentityAssertionError;
+use super::{
+    create_service_identity_assertion::ServiceIdentityAssertionError,
+    path_parameter_error::trace_code,
+};
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
@@ -41,16 +41,11 @@ pub(crate) fn owning_service_could_not_be_reached(
     error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
-    let trace_code = parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .map(|span| span.0.context().span().span_context().trace_id())
-        .filter(|id| *id != TraceId::INVALID)
-        .map(|id| id.to_string());
+    let code = trace_code(parts);
     error!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
-        trace_code = %trace_code.as_deref().unwrap_or("-"),
+        trace_code = %code.as_deref().unwrap_or("-"),
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);

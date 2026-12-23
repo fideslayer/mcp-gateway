@@ -65,7 +65,7 @@ impl McpGateway {
         {
             return Ok(*result);
         }
-        let url = endpoint(tool, &arguments)?;
+        let url = endpoint(tool, &arguments).map_err(|error| error.to_mcp_error(tool, parts))?;
         let request =
             crate::gateway_observability::request(&self.state.client, tool.method.clone(), url)
                 .header("x-mcp-api-key", &self.state.config.downstream_api_key)
