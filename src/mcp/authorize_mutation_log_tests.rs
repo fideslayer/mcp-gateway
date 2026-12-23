@@ -78,11 +78,11 @@ async fn server_error_status_logs_error_with_status() {
 }
 
 #[tokio::test]
-async fn unauthorized_status_is_a_refusal_and_logs_warning() {
+async fn unauthorized_status_logs_error_with_status() {
     let (result, logs) = authorize_against(Some(StatusCode::UNAUTHORIZED)).await;
-    assert_eq!(result, Ok(false));
-    assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
-    assert_eq!(logs.matches("ERROR").count(), 0, "{logs}");
+    assert_eq!(result, Err(()));
+    assert_eq!(logs.matches("ERROR").count(), 1, "{logs}");
+    assert_eq!(logs.matches("WARN").count(), 0, "{logs}");
     assert!(logs.contains("status=401"), "{logs}");
     assert_no_secrets(&logs);
 }

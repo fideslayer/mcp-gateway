@@ -58,7 +58,7 @@ pub(super) async fn authorize(
         .send()
         .await
         .inspect_err(|error| {
-            crate::auth::McpBearerTokenValidator::log_auth_call_failure(
+            McpBearerTokenValidator::log_auth_call_failure(
                 "authorize",
                 Some(transport_error_kind(error)),
                 None,
@@ -68,14 +68,13 @@ pub(super) async fn authorize(
     let status = response.status();
     if !status.is_success() {
         McpBearerTokenValidator::log_auth_call_failure("authorize", None, Some(status.as_u16()));
-        let refused = McpBearerTokenValidator::is_refusal(status.as_u16());
-        return if refused { Ok(false) } else { Err(()) };
+        return Err(());
     }
     response
         .json::<AuthorizationDecision>()
         .await
         .inspect_err(|error| {
-            crate::auth::McpBearerTokenValidator::log_auth_call_failure(
+            McpBearerTokenValidator::log_auth_call_failure(
                 "authorize",
                 Some(transport_error_kind(error)),
                 Some(status.as_u16()),
