@@ -7,27 +7,22 @@ pub(super) fn endpoint(
     tool: &AvailableMcpTool,
     arguments: &Map<String, Value>,
 ) -> Result<String, McpError> {
-    let mut path = tool.path.clone();
-    if let Some(values) = object(arguments, "path") {
-        for (name, value) in values {
-            let segment = path_segment(name, &scalar(value))?;
-            path = path.replace(&format!("{{{name}}}"), &segment);
-        }
+    let values = object(arguments, "path");
+    let mut path = String::new();
+    let mut rest = tool.path.as_str();
+    while let Some((literal, after)) = rest.split_once('{') {
+        let Some((name, tail)) = after.split_once('}') else {
+            break;
+        };
+        let value = values.and_then(|values| values.get(name)).ok_or_else(|| {
+            McpError::invalid_params(format!("Required path parameter missing: {name}"), None)
+        })?;
+        path.push_str(literal);
+        path.push_str(&path_segment(name, &scalar(value))?);
+        rest = tail;
     }
-    if let Some(parameter) = missing_path_parameter(&path) {
-        return Err(McpError::invalid_params(
-            format!("Required path parameter missing: {parameter}"),
-            None,
-        ));
-    }
+    path.push_str(rest);
     Ok(format!("{}{}", tool.base_url, path))
-}
-
-pub(super) fn missing_path_parameter(path: &str) -> Option<&str> {
-    path.strip_prefix(path.split('{').next()?)?
-        .strip_prefix('{')?
-        .split_once('}')
-        .map(|(parameter, _)| parameter)
 }
 
 pub(super) fn query(arguments: &Map<String, Value>) -> Vec<(String, String)> {
