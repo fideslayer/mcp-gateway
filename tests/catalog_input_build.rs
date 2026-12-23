@@ -39,6 +39,8 @@ hidden_reason_empty | {"services":[{"id":"registry","spec_path":"spec.json","hid
 services_empty | {"services":[]} | {"paths":{}} | services.json: ;; services must be a list with at least one service
 service_id_empty | {"services":[{"id":"","spec_path":"spec.json"}]} | {"paths":{}} | services.json: ;; id must be a non-empty string
 manifest_unknown_field | {"services":[{"id":"registry","spec_path":"spec.json","extra":1}]} | {"paths":{}} | services.json: ;; unknown field `extra`
+path_item_key_x_mcp | D | {"paths":{"/items":{"x-mcp-hide":true,"get":{"operationId":"list"}}}} | spec.json: ;; /items: path item key x-mcp-hide is not supported
+hidden_duplicate_operation_id | {"services":[{"id":"registry","spec_path":"spec.json","hidden":{"list":"internal"}}]} | {"paths":{"/a":{"get":{"operationId":"list"}},"/b":{"get":{"operationId":"list"}}}} | duplicate generated MCP tool name: registry__list
 "##;
 
 /// Builds the catalog for one manifest and spec in a scratch directory; returns the catalog or the error text.
@@ -74,7 +76,7 @@ fn broken_inputs_name_file_place_field_and_fix() {
 const VALID_MANIFEST: &str = r#"{"services":[{"id":"registry","spec_path":"spec.json","hidden":{"remove":"internal only"}}]}"#;
 const VALID_SPEC: &str = r#"{"paths":{"/items":{
   "parameters":[{"in":"query","name":"page","required":true,"description":"Page number","schema":{"type":"integer"}}],
-  "get":{"operationId":"list","parameters":[{"in":"query","name":"page","required":false,"description":"Page number","schema":{"type":"integer"}}]},
+  "get":{"operationId":"list","parameters":[{"in":"query","name":"page","required":false,"description":"Page number","schema":{"type":"integer","description":"Schema text"}}]},
   "post":{"operationId":"create","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"$ref":{"type":"string"}}}}}}},
   "delete":{"operationId":"remove"}}}}"#;
 

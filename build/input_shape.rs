@@ -84,7 +84,8 @@ pub fn method(key: &str) -> Option<&'static str> {
 const SHARED_KEYS: [&str; 4] = ["parameters", "summary", "description", "servers"];
 
 fn allowed_path_key(key: &str) -> bool {
-    key.starts_with("x-") || method(key).is_some() || SHARED_KEYS.contains(&key)
+    let extension = key.starts_with("x-") && !key.starts_with("x-mcp-");
+    extension || method(key).is_some() || SHARED_KEYS.contains(&key)
 }
 
 /// Checks `components` and, when present, `components.schemas`.

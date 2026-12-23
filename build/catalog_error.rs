@@ -57,7 +57,7 @@ pub enum CatalogError {
     #[error("path item must be an object: {path}; make the path item a JSON object")]
     PathItemNotObject { path: String },
     #[error(
-        "{route}: path item key {key} is not supported; remove it, or use get, put, post, delete, patch, parameters, summary, description, servers, or x-*"
+        "{route}: path item key {key} is not supported; remove it, or use get, put, post, delete, patch, parameters, summary, description, servers, or x-* other than x-mcp-*, which go on an operation"
     )]
     UnsupportedPathKey { route: String, key: String },
     #[error("{field} must be {expected}; fix {field} and rebuild")]

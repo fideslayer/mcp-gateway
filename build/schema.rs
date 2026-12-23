@@ -54,7 +54,7 @@ fn body(operation: &Map<String, Value>) -> Result<Option<(Value, bool)>, Catalog
     Ok(Some((Value::Object(schema.clone()), needed)))
 }
 
-/// The parameter's schema, with its description copied in when the schema has none.
+/// The parameter's schema, with its description set over any description the schema has.
 fn parameter_schema(parameter: &Map<String, Value>, name: &str) -> Result<Value, CatalogError> {
     let schema = parameter.get("schema").ok_or(CatalogError::MissingField {
         field: "parameter.schema",
@@ -65,9 +65,7 @@ fn parameter_schema(parameter: &Map<String, Value>, name: &str) -> Result<Value,
         let text = description
             .as_str()
             .ok_or_else(|| input_shape::wrong(&field, "a string"))?;
-        schema
-            .entry("description")
-            .or_insert(Value::String(text.into()));
+        schema.insert("description".into(), Value::String(text.into()));
     }
     Ok(Value::Object(schema))
 }

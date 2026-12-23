@@ -47,7 +47,7 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
                 file: spec.clone(),
                 source: Box::new(source),
             })?;
-        for tool in entry.visible(parsed, manifest)? {
+        for tool in &parsed {
             let place = Place {
                 file: spec.clone(),
                 method: tool.method.clone(),
@@ -55,14 +55,14 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
             };
             if let Some(first) = owners.get(&tool.name) {
                 return Err(CatalogError::DuplicateToolName {
-                    name: tool.name,
+                    name: tool.name.clone(),
                     first: Box::new(first.clone()),
                     second: Box::new(place),
                 });
             }
             owners.insert(tool.name.clone(), place);
-            tools.push(tool);
         }
+        tools.extend(entry.visible(parsed, manifest)?);
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(Catalog { tools })
