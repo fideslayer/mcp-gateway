@@ -147,6 +147,9 @@ under `openapi/contracts/`, then add one `{ "id", "spec_path" }` entry for its
 real OpenAPI path to `openapi/services.json`. The manifest accepts any number
 of such service entries; paths are relative to the manifest, so each can point
 inside a different submodule. Do not copy contract files into this repository.
+An entry can also carry `hidden`, a map of operationId to reason, and those
+operations get no tool. The build fails on a name that matches no operation, on
+an empty reason and on an unknown key.
 Every supported operation is exposed under the stable namespaced tool name
 `<service-id>__<operation-id>`, preventing collisions between independent APIs.
 The generated input uses separate `path`, `query`, and `body` objects, which

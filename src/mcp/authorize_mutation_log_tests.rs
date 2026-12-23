@@ -60,6 +60,7 @@ async fn transport_failure_logs_error_with_reason() {
     assert_eq!(result, Err(()));
     assert_eq!(logs.matches("ERROR").count(), 1, "{logs}");
     assert!(logs.contains("call=\"authorize\""), "{logs}");
+    assert!(logs.contains("tool=\"test__write\""), "{logs}");
     assert!(logs.contains("reason=\"connect\""), "{logs}");
     assert_no_secrets(&logs);
 }

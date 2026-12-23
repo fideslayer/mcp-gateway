@@ -1,8 +1,8 @@
 use thiserror::Error;
 
-/// A `hidden` entry of a service in openapi/services.json that the catalog build rejects.
+/// A service entry in openapi/services.json, or its `hidden` list, that the catalog build rejects.
 #[derive(Debug, Error)]
-pub enum HiddenError {
+pub enum ServiceManifestError {
     #[error(
         "service {service} hides {operation}, which is not an exposed operation of this service; remove or rename it"
     )]

@@ -56,25 +56,28 @@ pub(super) async fn authorize(
         .json(request)
         .send()
         .await
-        .inspect_err(|error| log_failure(transport_error_kind(error), None))
+        .inspect_err(|error| log_failure(request, transport_error_kind(error), None))
         .map_err(|_| ())?;
     let status = response.status();
     if !status.is_success() {
-        log_failure("status", Some(status.as_u16()));
+        log_failure(request, "status", Some(status.as_u16()));
         return Err(());
     }
     response
         .json::<AuthorizationDecision>()
         .await
-        .inspect_err(|error| log_failure(transport_error_kind(error), Some(status.as_u16())))
+        .inspect_err(|error| {
+            log_failure(request, transport_error_kind(error), Some(status.as_u16()))
+        })
         .map(|decision| decision.allow)
         .map_err(|_| ())
 }
 
-/// Logs why the authorization call failed. Logs no token, key or body.
-fn log_failure(reason: &str, status: Option<u16>) {
+/// Logs why the authorization call failed and which tool it guarded. Logs no token, key or body.
+fn log_failure(request: &AuthorizationRequest, reason: &str, status: Option<u16>) {
     tracing::error!(
         call = "authorize",
+        tool = request.resource.resource_id.as_str(),
         reason,
         status,
         "auth service call failed"

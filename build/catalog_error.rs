@@ -1,6 +1,6 @@
 use std::{env, fmt, io, path::PathBuf};
 
-use super::hidden_operations_error::HiddenError;
+use super::service_manifest_error::ServiceManifestError;
 use thiserror::Error;
 
 /// The file, method and route of one operation.
@@ -77,7 +77,7 @@ pub enum CatalogError {
     )]
     UnknownSchema { name: String },
     #[error("{}: {}", .0.display(), .1)]
-    InvalidManifest(PathBuf, #[source] HiddenError),
+    InvalidManifest(PathBuf, #[source] ServiceManifestError),
     #[error("{}: {source}", file.display())]
     Spec {
         file: PathBuf,

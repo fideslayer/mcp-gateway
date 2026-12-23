@@ -14,29 +14,39 @@ impl Drop for ScratchDir {
 
 const SPEC: &str =
     r#"{"paths":{"/items":{"get":{"operationId":"list"},"post":{"operationId":"create"}}}}"#;
+const DUPLICATE_SPEC: &str = r#"{"paths":{"/items":{"get":{"operationId":"list"}},"/other":{"get":{"operationId":"list"}}}}"#;
 const UNKNOWN: &str =
     r#"{"services":[{"id":"registry","spec_path":"spec.json","hidden":{"gone":"reason"}}]}"#;
 const BLANK: &str =
     r#"{"services":[{"id":"registry","spec_path":"spec.json","hidden":{"list":"  "}}]}"#;
+const MISSPELLED: &str =
+    r#"{"services":[{"id":"registry","spec_path":"spec.json","hiden":{"list":"internal only"}}]}"#;
 const VALID: &str =
     r#"{"services":[{"id":"registry","spec_path":"spec.json","hidden":{"list":"internal only"}}]}"#;
 
-/// Runs the catalog build on `manifest` and the fixture spec in a scratch directory named `name`.
-fn build(name: &str, manifest: &str) -> (ScratchDir, Result<(), catalog::CatalogError>) {
+/// Runs the catalog build on `manifest` and `spec` in a scratch directory named `name`.
+/// Returns the tool names of the written catalog, or the build error.
+fn build(name: &str, manifest: &str, spec: &str) -> Result<Vec<String>, catalog::CatalogError> {
     let dir = ScratchDir(
         std::env::temp_dir().join(format!("catalog-hidden-{name}-{}", std::process::id())),
     );
     fs::create_dir_all(&dir.0).expect("temporary directory is created");
     fs::write(dir.0.join("services.json"), manifest).expect("test file is written");
-    fs::write(dir.0.join("spec.json"), SPEC).expect("test file is written");
-    let result = catalog::write_catalog(&dir.0.join("services.json"), Ok(dir.0.clone()));
-    (dir, result)
+    fs::write(dir.0.join("spec.json"), spec).expect("test file is written");
+    catalog::write_catalog(&dir.0.join("services.json"), Ok(dir.0.clone()))?;
+    let bytes = fs::read(dir.0.join("tool_catalog.json")).expect("catalog is written");
+    let json: serde_json::Value = serde_json::from_slice(&bytes).expect("catalog is JSON");
+    Ok(json["tools"]
+        .as_array()
+        .expect("tools is an array")
+        .iter()
+        .map(|tool| tool["name"].as_str().expect("name is a string").to_owned())
+        .collect())
 }
 
 #[test]
 fn unknown_hidden_name_names_file_service_name_and_fix() {
-    let (_dir, result) = build("unknown", UNKNOWN);
-    let error = result
+    let error = build("unknown", UNKNOWN, SPEC)
         .expect_err("unknown hidden name fails the build")
         .to_string();
 
@@ -51,8 +61,7 @@ fn unknown_hidden_name_names_file_service_name_and_fix() {
 
 #[test]
 fn blank_hidden_reason_fails_the_build_and_names_the_fix() {
-    let (_dir, result) = build("blank", BLANK);
-    let error = result
+    let error = build("blank", BLANK, SPEC)
         .expect_err("blank hidden reason fails the build")
         .to_string();
 
@@ -67,17 +76,23 @@ fn blank_hidden_reason_fails_the_build_and_names_the_fix() {
 }
 
 #[test]
+fn misspelled_manifest_key_fails_the_build() {
+    let error = build("misspelled", MISSPELLED, SPEC).expect_err("misspelled key fails");
+
+    assert!(format!("{error}").contains("unknown field `hiden`"));
+}
+
+#[test]
 fn valid_hidden_name_removes_only_that_tool_from_the_catalog() {
-    let (dir, result) = build("valid", VALID);
-    result.expect("valid hidden name builds");
-    let bytes = fs::read(dir.0.join("tool_catalog.json")).expect("catalog is written");
-    let catalog: serde_json::Value = serde_json::from_slice(&bytes).expect("catalog is JSON");
-    let names: Vec<&str> = catalog["tools"]
-        .as_array()
-        .expect("tools is an array")
-        .iter()
-        .map(|tool| tool["name"].as_str().expect("name is a string"))
-        .collect();
+    let names = build("valid", VALID, SPEC).expect("valid hidden name builds");
 
     assert_eq!(names, ["registry__create"]);
+}
+
+#[test]
+fn hidden_operation_id_that_appears_twice_leaves_no_tool() {
+    let names =
+        build("duplicate", VALID, DUPLICATE_SPEC).expect("hidden duplicate operationId builds");
+
+    assert!(names.is_empty(), "{names:?}");
 }
