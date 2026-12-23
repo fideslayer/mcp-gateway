@@ -96,10 +96,17 @@ def checked(label, actual, expected):
 
 
 def signed(subject, workspace, age=0):
+    # Mirrors the Gateway's v2 context assertion (create_signed_service_identity_headers.rs).
     stamp, nonce = str(int(time.time()) - age), uuid.uuid4().hex
-    signature = hmac.new(b'e2e-context-secret', f'v1\n{subject}\n{workspace}\n{stamp}\n{nonce}'.encode(), hashlib.sha256).hexdigest()
-    return {'x-mcp-api-key': 'e2e-gateway-key', **{'x-fideslayer-context-' + k: v for k, v in
-        [('version', 'v1'), ('sub', subject), ('workspace-id', workspace), ('issued-at', stamp), ('nonce', nonce), ('signature', signature)]}}
+    return signed_v2_headers(b'e2e-context-secret', subject, workspace, stamp, nonce)
+
+
+def signed_v2_headers(secret, subject, workspace, stamp, nonce):
+    payload = f'v2\n{subject}\n{workspace}\n{stamp}\n{nonce}\nmcp\nmcp_oauth\n-'
+    signature = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+    fields = [('version', 'v2'), ('sub', subject), ('workspace-id', workspace), ('issued-at', stamp), ('nonce', nonce),
+              ('channel', 'mcp'), ('credential-type', 'mcp_oauth'), ('client', '-'), ('signature', signature)]
+    return {'x-mcp-api-key': 'e2e-gateway-key', **{'x-fideslayer-context-' + k: v for k, v in fields}}
 
 
 async def exercise(auth_url, registry_url, gateway_url, token, red):
