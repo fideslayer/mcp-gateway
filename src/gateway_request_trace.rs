@@ -10,22 +10,14 @@ use axum::{
 };
 use http::Extensions;
 use opentelemetry::global;
-use opentelemetry::trace::{TraceContextExt, TraceId};
 use opentelemetry_http::HeaderExtractor;
 use tower_http::trace::TraceLayer;
 use tracing::{Span, debug, field::Empty, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-/// The inbound request span, for MCP handlers on spawned tasks. Its trace id is the trace code.
+/// The inbound request span, reachable from MCP handlers that rmcp runs on spawned tasks.
 #[derive(Clone)]
 pub(crate) struct GatewayRequestSpan(pub(crate) Span);
-
-impl GatewayRequestSpan {
-    pub(crate) fn trace_code(&self) -> Option<String> {
-        let trace_id = self.0.context().span().span_context().trace_id();
-        (trace_id != TraceId::INVALID).then(|| trace_id.to_string())
-    }
-}
 
 /// Wraps every route in a request span that records the response status code and
 /// exports 5xx responses with OpenTelemetry status Error; 4xx stay Unset.
