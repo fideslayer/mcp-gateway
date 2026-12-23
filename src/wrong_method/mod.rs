@@ -10,23 +10,15 @@ use axum::{
     middleware::{Next, from_fn},
     response::{Html, IntoResponse, Response},
 };
-use opentelemetry::trace::{TraceContextExt, TraceId};
+use opentelemetry::trace::TraceId;
 use serde::Serialize;
-use tracing::warn;
-use tracing_opentelemetry::OpenTelemetrySpanExt;
+use tracing::{debug, warn};
 
 use crate::gateway_request_trace::GatewayRequestSpan;
 
 #[cfg(test)]
 mod tests;
-
-impl GatewayRequestSpan {
-    /// The trace id of this request, when telemetry gives it one.
-    pub(crate) fn trace_code(&self) -> Option<String> {
-        let trace_id = self.0.context().span().span_context().trace_id();
-        (trace_id != TraceId::INVALID).then(|| trace_id.to_string())
-    }
-}
+mod trace_code;
 
 /// The Registry's error body shape. axum adds `Allow` after this layer.
 #[derive(Serialize)]
@@ -39,7 +31,7 @@ impl WrongMethod {
     fn new(method: &str, span: Option<&GatewayRequestSpan>) -> Self {
         let error = format!(
             "This address does not take {method} requests. \
-             Send it again with a method from the Allow header."
+             Check the request method and send it again."
         );
         // A random code when there is no trace, so the log line can still be found.
         let trace_id = span
@@ -79,17 +71,24 @@ async fn explain_wrong_method(request: Request, next: Next) -> Response {
     if response.status() != StatusCode::METHOD_NOT_ALLOWED {
         return response;
     }
-    let allow = response.headers().get(header::ALLOW).cloned();
     let reply = WrongMethod::new(&method, span.as_ref());
-    warn!(trace_code = %reply.trace_id, "method not allowed");
+    // Clients probe with GET for a stream that a stateless server does not have.
+    if method == "GET" {
+        debug!(trace_code = %reply.trace_id, "method not allowed");
+    } else {
+        warn!(trace_code = %reply.trace_id, %method, "method not allowed");
+    }
     let mut explained = if wants_page {
         Html(reply.page()).into_response()
     } else {
         Json(reply).into_response()
     };
     *explained.status_mut() = StatusCode::METHOD_NOT_ALLOWED;
-    if let Some(allow) = allow {
-        explained.headers_mut().insert(header::ALLOW, allow);
+    // Keep the route's own headers, such as CORS, so a browser client can read the reply.
+    for (name, value) in response.headers() {
+        if name != header::CONTENT_TYPE && name != header::CONTENT_LENGTH {
+            explained.headers_mut().append(name, value.clone());
+        }
     }
     explained
 }
