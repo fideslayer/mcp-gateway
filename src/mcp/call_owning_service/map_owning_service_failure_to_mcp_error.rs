@@ -1,5 +1,5 @@
 use crate::{
-    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
+    gateway_request_trace::mark_request_span_failed, request_trace_code::request_trace_code,
     trusted_http_client::transport_error_kind,
 };
 use http::request::Parts;
@@ -39,10 +39,7 @@ pub(crate) fn owning_service_could_not_be_reached(
     error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
-    let trace_code = parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .and_then(GatewayRequestSpan::trace_code);
+    let trace_code = request_trace_code(&parts.extensions);
     error!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
