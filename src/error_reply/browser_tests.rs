@@ -9,14 +9,14 @@ use tower::ServiceExt;
 use super::{explain_refusals, tests::app};
 use crate::auth::log_buffer_test_support::LogBuffer;
 
-async fn page_of(app: Router, request: http::request::Builder) -> String {
+pub(super) async fn page_of(app: Router, request: http::request::Builder) -> String {
     let request = request.header(header::ACCEPT, "text/html");
     let response = app.oneshot(request.body(Body::empty()).unwrap()).await;
     let body = to_bytes(response.unwrap().into_body(), 8192).await.unwrap();
     String::from_utf8(body.into()).unwrap()
 }
 
-fn library_app(text: &'static str) -> Router {
+pub(super) fn library_app(text: &'static str) -> Router {
     let reply = move || async move { (StatusCode::BAD_REQUEST, text) };
     explain_refusals(Router::new().route("/mcp", get(reply)))
 }

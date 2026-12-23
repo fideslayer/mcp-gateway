@@ -9,14 +9,16 @@ use axum::{
 use super::{
     discovery::oauth_endpoints::resolve_revocation,
     encode_form::encode_form,
-    oauth_error::{form_error, oauth_error},
+    oauth_error::{form_refused, oauth_error, oauth_error_with_code},
     token_revoke_upstream_response::gateway_answer,
 };
 use crate::error_reply::OAuthError;
 use crate::mcp::AppState;
+use crate::request_trace_code::current_trace_code;
 
 /// RFC 7009 revocation. Forwards only `token` and a known `token_type_hint` to Auth0,
-/// with the configured public client. A malformed form answers 400 `invalid_request`.
+/// with the configured public client. A malformed form answers 400 `invalid_request`,
+/// an oversize one 413.
 /// An access_token hint also returns 200, although Auth0 revokes refresh tokens only.
 pub async fn revoke(
     State(state): State<Arc<AppState>>,
@@ -24,7 +26,7 @@ pub async fn revoke(
 ) -> Response {
     let Form(fields) = match form {
         Ok(form) => form,
-        Err(rejection) => return oauth_error(StatusCode::BAD_REQUEST, form_error(&rejection)),
+        Err(rejection) => return form_refused(&rejection),
     };
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);
@@ -67,8 +69,10 @@ pub async fn revoke(
             .send()
             .await
     else {
-        tracing::warn!(reason = "unreachable", "token revocation upstream failed");
-        return oauth_error(StatusCode::BAD_GATEWAY, OAuthError::TemporarilyUnavailable);
+        let trace_code = current_trace_code();
+        tracing::warn!(trace_code = %trace_code, reason = "unreachable", "token revocation upstream failed");
+        let error = OAuthError::TemporarilyUnavailable;
+        return oauth_error_with_code(StatusCode::BAD_GATEWAY, error, trace_code);
     };
     gateway_answer(response).await
 }

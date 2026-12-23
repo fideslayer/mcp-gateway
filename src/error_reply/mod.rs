@@ -13,6 +13,8 @@ mod gateway_error;
 #[cfg(test)]
 mod oauth_tests;
 #[cfg(test)]
+mod page_words_tests;
+#[cfg(test)]
 mod relayed_tests;
 #[cfg(test)]
 mod status_tests;

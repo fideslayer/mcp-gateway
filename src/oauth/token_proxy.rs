@@ -10,7 +10,7 @@ use super::{
     discovery::oauth_endpoints::resolve,
     encode_form::encode_form,
     gateway_callback_uri::gateway_callback_uri,
-    oauth_error::{form_error, oauth_error},
+    oauth_error::{form_refused, oauth_error},
     token_form_fields::token_form_fields,
 };
 use crate::error_reply::OAuthError;
@@ -23,14 +23,7 @@ pub async fn token(
 ) -> Response {
     let Form(fields) = match form {
         Ok(form) => form,
-        Err(rejection) => {
-            // RFC 6749 §5.2 answers a bad token request with 400. An oversize one stays 413.
-            let status = match rejection.status() {
-                StatusCode::PAYLOAD_TOO_LARGE => StatusCode::PAYLOAD_TOO_LARGE,
-                _ => StatusCode::BAD_REQUEST,
-            };
-            return oauth_error(status, form_error(&rejection));
-        }
+        Err(rejection) => return form_refused(&rejection),
     };
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
         return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);

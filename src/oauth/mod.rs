@@ -87,6 +87,8 @@ mod token_revoke_test_support;
 #[cfg(test)]
 mod token_revoke_tests;
 #[cfg(test)]
+mod token_revoke_trace_tests;
+#[cfg(test)]
 mod token_revoke_upstream_tests;
 
 pub(crate) use discovery::discover_authorization_server::DiscoveredEndpoints;

@@ -60,15 +60,17 @@ pub(super) async fn explain_refusal(request: Request, next: Next) -> Response {
     let cause = library_cause(&text);
     // An unlisted text can hold request data, so the log only says there was one.
     let unlisted = (!text.is_empty()).then_some("unlisted library cause");
-    let known = reason.map(RefusalReason::label).or(cause);
+    let known = reason
+        .map(RefusalReason::label)
+        .or(cause.map(|cause| cause.api));
     let label = known.or(unlisted).unwrap_or("-");
     log_refusal(status, &trace_id, label, refused.is_routine());
     let explained = if wants_page {
-        // A library cause asks for a header or body change a browser user cannot make.
-        let page = page(status, "MCP gateway", refused.page_message());
+        let words = cause.map_or_else(|| refused.page_message(), |cause| cause.page);
+        let page = page(status, "MCP gateway", words);
         page.html(&trace_id).into_response()
     } else {
-        let error = cause.map_or_else(|| refused.message(), str::to_owned);
+        let error = cause.map_or_else(|| refused.message(), |cause| cause.api.to_owned());
         Json(ErrorResponse { error, trace_id }).into_response()
     };
     replace_body(&parts, explained)

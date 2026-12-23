@@ -5,9 +5,12 @@ mod library_cause;
 mod message;
 mod oauth_error_code;
 mod page;
+mod page_message;
 mod refusal_reason;
 
 pub(crate) use json_rpc_refusal::JsonRpcRefusal;
+#[cfg(test)]
+pub(super) use library_cause::CAUSES;
 pub(super) use library_cause::library_cause;
 pub(crate) use oauth_error_code::OAuthError;
 pub(super) use page::page;

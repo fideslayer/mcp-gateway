@@ -40,21 +40,4 @@ impl GatewayError {
         };
         text.to_owned()
     }
-
-    /// What a browser user reads: they cannot change a method or a body.
-    pub(in crate::error_reply) fn page_message(self) -> &'static str {
-        match self {
-            Self::UnknownAddress => "Nothing is at this address. Go to the home page.",
-            Self::WrongMethod(_) => {
-                "This page cannot be opened directly. Your MCP app uses this address for you."
-            }
-            Self::TooLarge => "This request was too large. Go back and send less.",
-            Self::NotSignedIn(failure) => sign_in_message(failure),
-            Self::ServerFault => {
-                "Something broke on our side. Try again in a moment. \
-                 If it repeats, send us the trace code."
-            }
-            _ => "Your MCP app uses this address for you. Connect again from the app.",
-        }
-    }
 }

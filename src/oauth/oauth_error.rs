@@ -12,10 +12,16 @@ use crate::request_trace_code::current_trace_code;
 /// An OAuth error reply with its `error` code, what to do next and a trace code.
 /// The refusal layer logs it once and shows a browser the error page instead.
 pub(super) fn oauth_error(status: StatusCode, error: OAuthError) -> Response {
-    let refusal = OAuthRefusal {
-        error,
-        trace_id: current_trace_code(),
-    };
+    oauth_error_with_code(status, error, current_trace_code())
+}
+
+/// `oauth_error` with the code that a cause log already carries.
+pub(super) fn oauth_error_with_code(
+    status: StatusCode,
+    error: OAuthError,
+    trace_id: String,
+) -> Response {
+    let refusal = OAuthRefusal { error, trace_id };
     let body = json!({
         "error": error.code(),
         "error_description": error.description(),
@@ -26,11 +32,14 @@ pub(super) fn oauth_error(status: StatusCode, error: OAuthError) -> Response {
     response
 }
 
-/// The OAuth error for a form that could not be read.
-pub(super) fn form_error(rejection: &FormRejection) -> OAuthError {
-    match rejection {
-        FormRejection::InvalidFormContentType(_) => OAuthError::NotAForm,
-        _ if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => OAuthError::TooLarge,
-        _ => OAuthError::InvalidRequest,
-    }
+/// The reply to a form that could not be read. RFC 6749 §5.2 answers a bad
+/// token request with 400. An oversize one stays 413.
+pub(super) fn form_refused(rejection: &FormRejection) -> Response {
+    let too_large = rejection.status() == StatusCode::PAYLOAD_TOO_LARGE;
+    let (status, error) = match rejection {
+        _ if too_large => (StatusCode::PAYLOAD_TOO_LARGE, OAuthError::TooLarge),
+        FormRejection::InvalidFormContentType(_) => (StatusCode::BAD_REQUEST, OAuthError::NotAForm),
+        _ => (StatusCode::BAD_REQUEST, OAuthError::InvalidRequest),
+    };
+    oauth_error(status, error)
 }
