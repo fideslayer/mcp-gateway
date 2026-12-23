@@ -50,11 +50,29 @@ fn percent_encoded_dot_value_stays_one_segment() {
 }
 
 #[test]
-fn refuses_unusable_values_as_missing() {
+fn refuses_unusable_values_by_name() {
     for value in [".", "..", "", "a\tb", "a\rb", "a\nb"] {
         assert_eq!(
             item_endpoint(value).unwrap_err().message,
-            "Required path parameter missing: id"
+            "Path parameter value cannot be used: id"
         );
     }
+}
+
+#[test]
+fn unusable_value_message_does_not_contain_the_value() {
+    let message = item_endpoint("a\tb").unwrap_err().message;
+
+    assert_eq!(message, "Path parameter value cannot be used: id");
+    assert!(!message.contains("a\tb"), "{message}");
+}
+
+#[test]
+fn missing_value_is_refused_by_name() {
+    let mut tool = read_only_available_mcp_tool("https://registry.example".into());
+    tool.path = "/items/{id}".into();
+    let arguments = serde_json::Map::new();
+    let error = super::build_owning_service_request::endpoint(&tool, &arguments).unwrap_err();
+
+    assert_eq!(error.message, "Required path parameter missing: id");
 }

@@ -22,17 +22,17 @@ fn rejection_logs(body: &serde_json::Value) -> String {
 }
 
 #[test]
-fn rejection_logs_the_service_trace_id_not_its_error_text() {
+fn rejection_logs_the_service_error_text_and_trace_id() {
     let logs = rejection_logs(&json!({ "error": "service text", "trace_id": "abc123" }));
 
+    assert!(logs.contains("service text"), "{logs}");
     assert!(logs.contains("trace_id=abc123"), "{logs}");
-    assert!(!logs.contains("service text"), "{logs}");
 }
 
 #[test]
 fn rejection_without_trace_id_logs_it_as_missing() {
     let logs = rejection_logs(&json!({ "error": "service text" }));
 
+    assert!(logs.contains("service text"), "{logs}");
     assert!(logs.contains("trace_id=missing"), "{logs}");
-    assert!(!logs.contains("service text"), "{logs}");
 }

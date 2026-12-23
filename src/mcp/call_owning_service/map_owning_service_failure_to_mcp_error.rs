@@ -19,6 +19,7 @@ macro_rules! log_rejection {
             $level,
             status = %$status,
             tool = %$tool.name,
+            downstream_error = ?downstream_error_summary($body),
             trace_id = %$body.get("trace_id").and_then(serde_json::Value::as_str).unwrap_or("missing"),
             "owning service rejected request"
         )

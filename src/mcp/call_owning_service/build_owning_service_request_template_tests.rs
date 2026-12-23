@@ -20,6 +20,16 @@ fn brace_in_path_name_does_not_change_path_shape() {
 }
 
 #[test]
+fn unusable_value_is_refused_by_name() {
+    assert_eq!(
+        endpoint_with("/{a}/x/{b}", serde_json::json!({ "a": ".", "b": "2" }))
+            .unwrap_err()
+            .message,
+        "Path parameter value cannot be used: a"
+    );
+}
+
+#[test]
 fn every_placeholder_is_filled_in_template_order() {
     assert_eq!(
         endpoint_with("/{a}/x/{b}", serde_json::json!({ "b": "2", "a": "1" })).unwrap(),

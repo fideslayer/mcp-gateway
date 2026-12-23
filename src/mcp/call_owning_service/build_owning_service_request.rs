@@ -14,11 +14,11 @@ pub(super) fn endpoint(
         let Some((name, tail)) = after.split_once('}') else {
             break;
         };
-        let segment = values
+        let value = values
             .and_then(|values| values.get(name))
             .map(scalar)
-            .and_then(|value| path_segment(&value))
             .ok_or_else(|| missing_path_value(name))?;
+        let segment = path_segment(&value).ok_or_else(|| unusable_path_value(name))?;
         path.push_str(literal);
         path.push_str(&segment);
         rest = tail;
@@ -56,4 +56,8 @@ fn path_segment(value: &str) -> Option<String> {
 
 fn missing_path_value(name: &str) -> McpError {
     McpError::invalid_params(format!("Required path parameter missing: {name}"), None)
+}
+
+fn unusable_path_value(name: &str) -> McpError {
+    McpError::invalid_params(format!("Path parameter value cannot be used: {name}"), None)
 }
