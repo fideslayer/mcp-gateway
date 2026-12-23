@@ -2,6 +2,7 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
+use crate::trusted_http_client::transport_error_kind;
 
 #[derive(Debug, Serialize)]
 pub(super) struct AuthorizationRequest {
@@ -55,15 +56,29 @@ pub(super) async fn authorize(
         .json(request)
         .send()
         .await
+        .inspect_err(|error| log_failure(transport_error_kind(error), None))
         .map_err(|_| ())?;
-    if !response.status().is_success() {
+    let status = response.status();
+    if !status.is_success() {
+        log_failure("status", Some(status.as_u16()));
         return Err(());
     }
     response
         .json::<AuthorizationDecision>()
         .await
+        .inspect_err(|error| log_failure(transport_error_kind(error), Some(status.as_u16())))
         .map(|decision| decision.allow)
         .map_err(|_| ())
+}
+
+/// Logs why the authorization call failed. Logs no token, key or body.
+fn log_failure(reason: &str, status: Option<u16>) {
+    tracing::error!(
+        call = "authorize",
+        reason,
+        status,
+        "auth service call failed"
+    );
 }
 
 fn action(method: &Method) -> &'static str {
@@ -75,21 +90,5 @@ fn action(method: &Method) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{authorization_request, authorize};
-    use crate::gateway_observability::trace_tests::{assert_callers_trace, run};
-    use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::mutating_available_mcp_tool;
-
-    #[tokio::test]
-    async fn the_authorize_call_carries_the_trace_of_the_current_span() {
-        let tool = mutating_available_mcp_tool("http://registry.test".into());
-        let request = authorization_request(&tool, "workspace_456");
-        let bearer = http::HeaderValue::from_static("Bearer caller-token");
-        let call = |url: String| async move {
-            authorize(&reqwest::Client::new(), &url, "key", &bearer, &request).await
-        };
-        let (result, (traceparent, has_tracestate)) = run(call).await;
-        assert_eq!(result, Ok(true));
-        assert_callers_trace(&traceparent, has_tracestate);
-    }
-}
+#[path = "authorize_mutation_log_tests.rs"]
+mod log_tests;

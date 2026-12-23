@@ -2,21 +2,25 @@
 mod catalog_error;
 #[path = "component_schemas.rs"]
 mod component_schemas;
+#[path = "hidden_operations.rs"]
+mod hidden_operations;
+#[path = "hidden_operations_error.rs"]
+mod hidden_operations_error;
 #[path = "operation.rs"]
 mod operation;
+#[path = "output.rs"]
+mod output;
 #[path = "references.rs"]
 mod references;
 #[path = "schema.rs"]
 mod schema;
 
 pub use catalog_error::{CatalogError, Place};
-
-use std::collections::HashMap;
-use std::env::VarError;
-use std::fs;
-use std::path::{Path, PathBuf};
-
+pub use output::write_catalog;
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap};
+use std::fs;
+use std::path::Path;
 
 #[derive(Deserialize)]
 struct Services {
@@ -27,6 +31,8 @@ struct Services {
 pub(super) struct Service {
     pub id: String,
     spec_path: String,
+    #[serde(default)]
+    hidden: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -44,11 +50,13 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
         let document = read(&spec)?;
-        let parsed =
+        let mut parsed =
             operation::parse(&document, &service).map_err(|source| CatalogError::Spec {
                 file: spec.clone(),
                 source: Box::new(source),
             })?;
+        hidden_operations::remove(&service, &mut parsed)
+            .map_err(|source| CatalogError::InvalidManifest(manifest.to_path_buf(), source))?;
         for tool in parsed {
             let place = Place {
                 file: spec.clone(),
@@ -68,24 +76,6 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(Catalog { tools })
-}
-
-pub fn write_catalog(manifest: &Path, out: Result<PathBuf, VarError>) -> Result<(), CatalogError> {
-    write_output(manifest, out).map_err(|source| CatalogError::Build {
-        source: source.into(),
-    })
-}
-
-fn write_output(manifest: &Path, out_dir: Result<PathBuf, VarError>) -> Result<(), CatalogError> {
-    let out_dir = out_dir.map_err(|source| CatalogError::MissingOutDir { source })?;
-    let catalog = generate(manifest)?;
-    let output = out_dir.join("tool_catalog.json");
-    let bytes =
-        serde_json::to_vec(&catalog).map_err(|source| CatalogError::Serialize { source })?;
-    fs::write(&output, bytes).map_err(|source| CatalogError::WriteCatalog {
-        path: output,
-        source,
-    })
 }
 
 fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, CatalogError> {
