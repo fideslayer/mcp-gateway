@@ -56,6 +56,16 @@ fn missing_value_is_refused_by_name() {
 }
 
 #[test]
+fn non_object_path_is_refused_as_a_whole() {
+    assert_eq!(
+        endpoint_with("/{a}", serde_json::json!("a=1"))
+            .unwrap_err()
+            .message,
+        "path must be an object"
+    );
+}
+
+#[test]
 fn names_outside_the_template_are_ignored() {
     assert_eq!(
         endpoint_with(

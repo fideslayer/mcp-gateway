@@ -7,6 +7,9 @@ pub(super) fn endpoint(
     tool: &AvailableMcpTool,
     arguments: &Map<String, Value>,
 ) -> Result<String, McpError> {
+    if arguments.get("path").is_some_and(|path| !path.is_object()) {
+        return Err(McpError::invalid_params("path must be an object", None));
+    }
     let values = object(arguments, "path");
     let mut path = String::new();
     let mut rest = tool.path.as_str();
