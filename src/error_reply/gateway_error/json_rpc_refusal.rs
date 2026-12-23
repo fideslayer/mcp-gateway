@@ -1,3 +1,5 @@
+use rmcp::model::ErrorCode;
+
 /// A POST body the gateway answers with its own JSON-RPC error.
 #[derive(Clone, Copy)]
 pub(crate) enum JsonRpcRefusal {
@@ -8,10 +10,10 @@ pub(crate) enum JsonRpcRefusal {
 
 impl JsonRpcRefusal {
     /// JSON-RPC parse error or invalid request.
-    pub(crate) const fn code(self) -> i64 {
+    pub(crate) const fn code(self) -> i32 {
         match self {
-            Self::BodyUnreadable | Self::NotJson => -32700,
-            Self::WrongVersion => -32600,
+            Self::BodyUnreadable | Self::NotJson => ErrorCode::PARSE_ERROR.0,
+            Self::WrongVersion => ErrorCode::INVALID_REQUEST.0,
         }
     }
 

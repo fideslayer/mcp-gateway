@@ -14,6 +14,8 @@ use crate::error_reply::{JsonRpcRefusal, RefusalReason};
 
 mod json_rpc_error;
 #[cfg(test)]
+mod library_cause_tests;
+#[cfg(test)]
 mod library_reply_tests;
 #[cfg(test)]
 mod tests;

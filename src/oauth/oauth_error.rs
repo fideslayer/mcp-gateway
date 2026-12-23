@@ -30,6 +30,7 @@ pub(super) fn oauth_error(status: StatusCode, error: OAuthError) -> Response {
 pub(super) fn form_error(rejection: &FormRejection) -> OAuthError {
     match rejection {
         FormRejection::InvalidFormContentType(_) => OAuthError::NotAForm,
+        _ if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => OAuthError::TooLarge,
         _ => OAuthError::InvalidRequest,
     }
 }

@@ -66,3 +66,20 @@ async fn a_token_request_that_is_not_a_form_gets_invalid_request() {
     );
     assert!(body["trace_id"].is_string());
 }
+
+#[tokio::test]
+async fn an_oversize_token_form_is_reported_as_too_large() {
+    let request = Request::post("/oauth/token")
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(Body::from(vec![b'a'; 3 * 1024 * 1024]))
+        .unwrap();
+
+    let response = app().oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    let body = to_bytes(response.into_body(), 8192).await.unwrap();
+    let body: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(body["error"], "invalid_request");
+    let description = body["error_description"].as_str().unwrap();
+    assert!(description.contains("too large"), "{description}");
+}

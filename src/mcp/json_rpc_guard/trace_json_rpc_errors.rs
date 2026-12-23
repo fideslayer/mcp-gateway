@@ -9,6 +9,7 @@ use axum::{
     response::Response,
 };
 use futures_util::StreamExt;
+use rmcp::model::ErrorCode;
 use serde_json::{Map, Value};
 
 use crate::request_trace_code::{request_trace_code, trace_code_or_random};
@@ -86,6 +87,11 @@ fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
         return None;
     }
     data.insert("trace_id".into(), trace_code.into());
-    tracing::warn!(trace_code = %trace_code, code, "mcp request answered with an error");
+    let text = "mcp request answered with an error";
+    if code == i64::from(ErrorCode::INTERNAL_ERROR.0) {
+        tracing::error!(trace_code = %trace_code, code, "{text}");
+    } else {
+        tracing::warn!(trace_code = %trace_code, code, "{text}");
+    }
     serde_json::to_vec(&message).ok()
 }

@@ -5,6 +5,8 @@ pub(crate) enum OAuthError {
     InvalidRequest,
     /// RFC 6749 `invalid_request` for a body that is not a form.
     NotAForm,
+    /// RFC 6749 `invalid_request` for a body over the size limit.
+    TooLarge,
     InvalidClientMetadata,
     InvalidRedirectUri,
     ServerError,
@@ -15,7 +17,7 @@ impl OAuthError {
     pub(crate) const fn code(self) -> &'static str {
         match self {
             Self::NotConfigured => "oauth_not_configured",
-            Self::InvalidRequest | Self::NotAForm => "invalid_request",
+            Self::InvalidRequest | Self::NotAForm | Self::TooLarge => "invalid_request",
             Self::InvalidClientMetadata => "invalid_client_metadata",
             Self::InvalidRedirectUri => "invalid_redirect_uri",
             Self::ServerError => "server_error",
@@ -35,6 +37,7 @@ impl OAuthError {
             Self::NotAForm => {
                 "The body is not a form. Set Content-Type to application/x-www-form-urlencoded."
             }
+            Self::TooLarge => "This request is too large. Send a smaller one.",
             Self::InvalidClientMetadata => {
                 "The app registration could not be read. Send JSON with a redirect_uris list."
             }

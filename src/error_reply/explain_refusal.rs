@@ -50,9 +50,14 @@ pub(super) async fn explain_refusal(request: Request, next: Next) -> Response {
     };
     let (parts, body) = response.into_parts();
     // Library texts are short. An unreadable or long one keeps the status message.
-    let body = to_bytes(body, MAX_LIBRARY_TEXT_BYTES).await;
-    let cause = body.ok().and_then(|body| library_cause(&body));
     let trace_id = trace_code_or_random(trace_code);
+    let cause = match to_bytes(body, MAX_LIBRARY_TEXT_BYTES).await {
+        Ok(body) => library_cause(&body),
+        Err(error) => {
+            warn!(trace_code = %trace_id, %error, "refusal cause not read");
+            None
+        }
+    };
     let label = reason.map_or("-", RefusalReason::label);
     log_refusal(status, &trace_id, label, refused.is_routine());
     let explained = if wants_page {
