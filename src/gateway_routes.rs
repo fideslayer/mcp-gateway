@@ -3,6 +3,7 @@ use std::sync::Arc;
 use axum::{Router, routing::get};
 
 use crate::{
+    brand_icon::brand_icon_routes,
     mcp::{AppState, health, protected_resource_metadata},
     oauth,
 };
@@ -23,4 +24,5 @@ pub(crate) fn gateway_routes() -> Router<Arc<AppState>> {
             get(protected_resource_metadata),
         )
         .merge(oauth::oauth_routes())
+        .merge(brand_icon_routes())
 }
