@@ -1,4 +1,4 @@
 ---
 "fideslayer-mcp-gateway": patch
 ---
-Each error reply of a tool call carries the trace code of the request.
+Each error reply that the Gateway's tool handler returns carries the trace code of the request.
