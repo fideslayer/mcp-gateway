@@ -20,7 +20,7 @@ mod reply;
 mod tests;
 mod trace_code;
 
-use reply::{ErrorResponse, WrongMethod, known_name};
+use reply::{ErrorResponse, PAGE_MESSAGE, WrongMethod, known_name};
 
 async fn explain_wrong_method(request: Request, next: Next) -> Response {
     let span = request.extensions().get::<GatewayRequestSpan>().cloned();
@@ -52,7 +52,10 @@ async fn explain_wrong_method(request: Request, next: Next) -> Response {
         warn!(trace_code = %reply.trace_id, method, "method not allowed");
     }
     let mut explained = if wants_page {
-        Html(include_str!("page.html").replace("{trace_id}", &reply.trace_id)).into_response()
+        let page = include_str!("page.html")
+            .replace("{message}", PAGE_MESSAGE)
+            .replace("{trace_id}", &reply.trace_id);
+        Html(page).into_response()
     } else {
         Json(reply).into_response()
     };

@@ -17,7 +17,6 @@ main { display: flex; flex-direction: column; gap: 16px; min-height: 100vh; padd
 .masthead span:last-child { flex: 1; text-align: center; color: var(--muted); }
 .masthead span:first-child { white-space: nowrap; }
 .rule { height: 4px; background: var(--ink); }
-.status { color: var(--nogo); font-size: 13px; font-weight: 500; letter-spacing: 0.78px; text-transform: uppercase; margin: 24px 0 0; }
 h1 { margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -0.8px; }
 .body { margin: 0; max-width: 560px; color: var(--muted); font-size: 18px; line-height: 1.4; }
 .action { margin: 0; font-size: 13px; font-weight: 500; letter-spacing: 0.78px; text-transform: uppercase; }
@@ -30,10 +29,10 @@ h1 { margin: 0; font-size: 40px; line-height: 1.1; font-weight: 700; letter-spac
 <header class="masthead"><span>FidesLayer</span><span>MCP gateway</span></header>
 <div class="rule" role="presentation"></div>
 <h1>🐝 Buzz! Wrong door.</h1>
-<p class="body">This page cannot be opened directly. Your MCP app uses this address for you.</p>
+<p class="body">{message}</p>
 <p class="body">Trace code: <code>{trace_id}</code></p>
 <p class="action"><a href="/">Go to the FidesLayer MCP home page</a></p>
 </main>
-<script>console.error("This page cannot be opened directly. Trace code: {trace_id}");</script>
+<script>console.error("{message} Trace code: {trace_id}");</script>
 </body>
 </html>
