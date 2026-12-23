@@ -1,4 +1,5 @@
 mod auth;
+mod brand_icon;
 mod gateway_configuration;
 mod gateway_observability;
 mod gateway_request_trace;
