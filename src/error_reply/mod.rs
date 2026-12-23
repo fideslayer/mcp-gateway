@@ -37,9 +37,15 @@ async fn explain_refusal(request: Request, next: Next) -> Response {
         .and_then(|value| value.to_str().ok())
         .is_some_and(|accept| accept.contains("text/html"));
     let response = next.run(request).await;
-    // A relayed upstream reply is not ours to rewrite.
+    // A reply with a JSON body already says what failed (an MCP JSON-RPC error),
+    // and a relayed upstream reply is not ours to rewrite.
+    let has_json = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.starts_with("application/json"));
     let refused = GatewayError::of(response.status(), &method)
-        .filter(|_| response.extensions().get::<Relayed>().is_none());
+        .filter(|_| !has_json && response.extensions().get::<Relayed>().is_none());
     let Some(refused) = refused else {
         return response;
     };
