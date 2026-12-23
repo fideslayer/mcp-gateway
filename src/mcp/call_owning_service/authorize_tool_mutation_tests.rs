@@ -41,19 +41,27 @@ async fn check_mutation_against(auth_service_url: String) -> (String, String) {
 }
 
 #[tokio::test]
-async fn an_auth_service_outage_is_not_reported_as_a_denial() {
-    let app = Router::new().route(
-        "/v1/authorize",
-        post(|| async { StatusCode::SERVICE_UNAVAILABLE }),
-    );
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let server = tokio::spawn(axum::serve(listener, app).into_future());
-    let (text, _) = check_mutation_against(format!("http://{address}")).await;
-    server.abort();
+async fn an_auth_service_outage_is_not_reported_as_a_denial_and_logs_one_error() {
+    let cases = [
+        (StatusCode::SERVICE_UNAVAILABLE, "status=503"),
+        (StatusCode::OK, "reason=\"decode\" status=200"),
+    ];
+    for (status, cause) in cases {
+        let answer = move || async move { (status, "secret-body") };
+        let app = Router::new().route("/v1/authorize", post(answer));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(axum::serve(listener, app).into_future());
+        let (text, logs) = check_mutation_against(format!("http://{address}")).await;
+        server.abort();
 
-    assert!(text.contains("Authorization service unavailable"), "{text}");
-    assert!(!text.contains("denied"), "{text}");
+        assert!(text.contains("Authorization service unavailable"), "{text}");
+        assert!(!text.contains("denied"), "{text}");
+        assert_eq!(logs.matches("ERROR").count(), 1, "{logs}");
+        assert!(logs.contains(cause), "{logs}");
+        assert!(!logs.contains("secret-body"), "{logs}");
+        assert!(!logs.contains("test-token"), "{logs}");
+    }
 }
 
 #[tokio::test]
@@ -61,8 +69,9 @@ async fn logs_the_authorization_failure_cause_once_with_the_trace_code() {
     // Port 1 refuses the connection, so the authorize call fails in the transport.
     let (_, logs) = check_mutation_against("http://127.0.0.1:1".into()).await;
 
-    assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
+    assert_eq!(logs.matches("ERROR").count(), 1, "{logs}");
     assert!(logs.contains("call=\"authorize\""), "{logs}");
+    assert!(logs.contains("reason=\"connect\""), "{logs}");
     assert!(logs.contains("cause=Transport(\"connect\")"), "{logs}");
     assert!(!logs.contains("trace_code"), "{logs}");
     assert!(!logs.contains("127.0.0.1"), "{logs}");

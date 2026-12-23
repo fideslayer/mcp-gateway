@@ -1,3 +1,5 @@
+#[path = "catalog_error.rs"]
+mod catalog_error;
 #[path = "component_schemas.rs"]
 mod component_schemas;
 #[path = "operation.rs"]
@@ -6,45 +8,90 @@ mod operation;
 mod references;
 #[path = "schema.rs"]
 mod schema;
+#[path = "service_manifest.rs"]
+mod service_manifest;
+#[path = "service_manifest_error.rs"]
+mod service_manifest_error;
 
-use std::{fs, path::Path};
+pub use catalog_error::{CatalogError, Place};
+
+use std::collections::HashMap;
+use std::env::VarError;
+use std::fs;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-
-#[derive(Deserialize)]
-struct Services {
-    services: Vec<Service>,
-}
-
-#[derive(Deserialize)]
-pub(super) struct Service {
-    pub id: String,
-    spec_path: String,
-}
+use service_manifest::{Service, Services};
 
 #[derive(Serialize)]
 pub struct Catalog {
     tools: Vec<operation::Tool>,
 }
 
-pub fn generate(manifest: &Path) -> Result<Catalog, String> {
+pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
     let services: Services = read(manifest)?;
-    let parent = manifest.parent().ok_or("manifest has no parent")?;
+    let parent = manifest.parent().unwrap_or(Path::new("."));
     let mut tools = Vec::new();
+    // Maps each tool name to the place of the operation that produced it.
+    let mut owners: HashMap<String, Place> = HashMap::new();
     for service in services.services {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
         let document = read(&spec)?;
-        tools.extend(operation::parse(&document, &service)?);
+        let parsed =
+            operation::parse(&document, &service).map_err(|source| CatalogError::Spec {
+                file: spec.clone(),
+                source: Box::new(source),
+            })?;
+        for tool in parsed {
+            let place = Place {
+                file: spec.clone(),
+                method: tool.method.clone(),
+                route: tool.path.clone(),
+            };
+            if let Some(first) = owners.get(&tool.name) {
+                return Err(CatalogError::DuplicateToolName {
+                    name: tool.name,
+                    first: Box::new(first.clone()),
+                    second: Box::new(place),
+                });
+            }
+            owners.insert(tool.name.clone(), place);
+            tools.push(tool);
+        }
+        // After the loop, so a duplicated name fails as DuplicateToolName first.
+        service_manifest::apply_hidden(&service, &mut tools)
+            .map_err(|source| CatalogError::InvalidManifest(manifest.to_path_buf(), source))?;
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
-    if tools.windows(2).any(|pair| pair[0].name == pair[1].name) {
-        return Err("duplicate generated MCP tool name".into());
-    }
     Ok(Catalog { tools })
 }
 
-fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
-    serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
-        .map_err(|error| format!("{}: {error}", path.display()))
+pub fn write_catalog(manifest: &Path, out: Result<PathBuf, VarError>) -> Result<(), CatalogError> {
+    write_output(manifest, out).map_err(|source| CatalogError::Build {
+        source: source.into(),
+    })
+}
+
+fn write_output(manifest: &Path, out_dir: Result<PathBuf, VarError>) -> Result<(), CatalogError> {
+    let out_dir = out_dir.map_err(|source| CatalogError::MissingOutDir { source })?;
+    let catalog = generate(manifest)?;
+    let output = out_dir.join("tool_catalog.json");
+    let bytes =
+        serde_json::to_vec(&catalog).map_err(|source| CatalogError::Serialize { source })?;
+    fs::write(&output, bytes).map_err(|source| CatalogError::WriteCatalog {
+        path: output,
+        source,
+    })
+}
+
+fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, CatalogError> {
+    let bytes = fs::read(path).map_err(|source| CatalogError::ReadFile {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    serde_json::from_slice(&bytes).map_err(|source| CatalogError::ParseJson {
+        path: path.to_path_buf(),
+        source,
+    })
 }

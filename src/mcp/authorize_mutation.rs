@@ -54,11 +54,8 @@ pub(super) async fn authorize(
     bearer_token: &http::HeaderValue,
     request: &AuthorizationRequest,
 ) -> Result<bool, AuthServiceOutage> {
-    let response = client
-        .post(format!(
-            "{}/v1/authorize",
-            auth_service_url.trim_end_matches('/')
-        ))
+    let url = format!("{}/v1/authorize", auth_service_url.trim_end_matches('/'));
+    let response = crate::gateway_observability::request(client, Method::POST, url)
         .timeout(AUTH_SERVICE_TIMEOUT)
         .header("x-auth-service-key", auth_service_api_key)
         .header(http::header::AUTHORIZATION, bearer_token)
@@ -68,6 +65,12 @@ pub(super) async fn authorize(
         .map_err(|error| AuthServiceOutage::Transport(transport_error_kind(&error)))?;
     let status = response.status();
     if status == StatusCode::UNAUTHORIZED {
+        // A denial for the caller, but an error for us: 401 can also mean a refused Gateway key.
+        tracing::error!(
+            call = "authorize",
+            status = status.as_u16(),
+            "auth service call failed"
+        );
         return Ok(false);
     }
     if status != StatusCode::OK {
@@ -87,3 +90,7 @@ fn action(method: &Method) -> &'static str {
         _ => "write",
     }
 }
+
+#[cfg(test)]
+#[path = "authorize_mutation_log_tests.rs"]
+mod log_tests;

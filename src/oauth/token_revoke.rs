@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Form, State, rejection::FormRejection},
-    http::{HeaderMap, StatusCode},
+    http::StatusCode,
     response::Response,
 };
 
@@ -53,19 +53,15 @@ pub async fn revoke(
     }
     form.push(("client_id".into(), client_id.into()));
     let upstream = resolve_revocation(&state).await;
-    let mut trace_headers = HeaderMap::new();
-    crate::gateway_observability::inject_current_trace_context_headers(&mut trace_headers);
-    let Ok(response) = state
-        .client
-        .post(upstream)
-        .headers(trace_headers)
-        .header(
-            axum::http::header::CONTENT_TYPE,
-            "application/x-www-form-urlencoded",
-        )
-        .body(encode_form(&form))
-        .send()
-        .await
+    let Ok(response) =
+        crate::gateway_observability::request(&state.client, reqwest::Method::POST, upstream)
+            .header(
+                axum::http::header::CONTENT_TYPE,
+                "application/x-www-form-urlencoded",
+            )
+            .body(encode_form(&form))
+            .send()
+            .await
     else {
         tracing::warn!(reason = "unreachable", "token revocation upstream failed");
         return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");

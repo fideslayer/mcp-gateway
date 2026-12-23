@@ -79,7 +79,7 @@ async fn an_undocumented_authorize_status_is_our_fault_and_allows_nothing() {
             text.contains("Authorization service unavailable"),
             "{status}: {text}"
         );
-        assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
+        assert_eq!(logs.matches("ERROR").count(), 1, "{logs}");
         assert!(logs.contains(&format!("Status({status})")), "{logs}");
         assert!(logs.contains(&format!("trace_code={trace_id}")), "{logs}");
         assert_eq!(

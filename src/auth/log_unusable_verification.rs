@@ -1,7 +1,7 @@
 use crate::auth_service_outage::{AuthServiceOutage, trace_code};
 
 /// Logs which hop answered a verify call that gave no principal: one line, for a refusal or an
-/// outage. Never logs the token, the key or the body.
+/// outage. Warns on a refusal and errors on an outage. Never logs the token, the key or the body.
 pub(super) fn log_unusable_verification(response: &reqwest::Response, refused: bool) {
     let header = |name: &str| {
         response
@@ -32,6 +32,7 @@ pub(super) fn log_unusable_verification(response: &reqwest::Response, refused: b
     let host = response.url().host_str().unwrap_or("-");
     if refused {
         tracing::warn!(
+            call = "verify",
             status,
             location = %location,
             server = %server,
@@ -41,7 +42,7 @@ pub(super) fn log_unusable_verification(response: &reqwest::Response, refused: b
         );
     } else {
         let trace_code = trace_code(&tracing::Span::current()).map(tracing::field::display);
-        tracing::warn!(
+        tracing::error!(
             call = "verify",
             cause = ?AuthServiceOutage::Status(status),
             status,

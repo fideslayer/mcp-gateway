@@ -5,7 +5,7 @@ use opentelemetry::trace::{TraceContextExt, TraceId};
 use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-/// Upper bound for one Auth Service call. The shared HTTP client sets no timeout of its own.
+/// Upper bound for one Auth Service call. Shorter than the timeout of the shared HTTP client.
 pub(crate) const AUTH_SERVICE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Why an Auth Service call gave no usable answer. Holds kinds and codes, never the URL.
@@ -17,6 +17,17 @@ pub(crate) enum AuthServiceOutage {
     Status(u16),
     /// Auth Service answered, but the reply could not be read as expected.
     Unreadable(&'static str),
+}
+
+impl AuthServiceOutage {
+    /// The `reason` and `status` log fields. Only a 200 reply is ever read as a body.
+    fn reason_and_status(self) -> (Option<&'static str>, Option<u16>) {
+        match self {
+            Self::Transport(kind) => (Some(kind), None),
+            Self::Status(status) => (None, Some(status)),
+            Self::Unreadable(kind) => (Some(kind), Some(200)),
+        }
+    }
 }
 
 /// Sent to the client when Auth Service gave no usable Retry-After.
@@ -44,5 +55,6 @@ pub(crate) fn trace_code(span: &Span) -> Option<String> {
 /// Logs the outage cause and the trace id. Call it once, where the outage is handled.
 pub(crate) fn log_auth_service_outage(call: &'static str, outage: AuthServiceOutage, span: &Span) {
     let trace_code = trace_code(span).map(tracing::field::display);
-    tracing::warn!(call, cause = ?outage, trace_code, "auth service unavailable");
+    let (reason, status) = outage.reason_and_status();
+    tracing::error!(call, cause = ?outage, reason, status, trace_code, "auth service unavailable");
 }
