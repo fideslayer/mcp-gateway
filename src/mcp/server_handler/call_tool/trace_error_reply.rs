@@ -66,3 +66,7 @@ fn error_with_trace_code(error: McpError, code: &str) -> McpError {
 #[cfg(test)]
 #[path = "trace_error_reply_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "trace_error_reply_data_tests.rs"]
+mod data_tests;

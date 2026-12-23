@@ -3,6 +3,7 @@
 use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::model::{CallToolResult, ContentBlock};
 use serde_json::{Map, Value};
+use tracing::warn;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::gateway_request_trace::GatewayRequestSpan;
@@ -18,7 +19,7 @@ pub(crate) fn request_trace_code(extensions: &http::Extensions) -> Option<String
 
 /// The message and data of an error with a trace code: the text ends in "; trace code X"
 /// and `data.trace_id` holds the code. Other keys of `data` are kept.
-/// A `data` value that is not an object is replaced.
+/// A `data` value that is not an object is replaced, and the replacement is logged.
 pub(crate) fn trace_error_fields(
     message: &str,
     data: Option<Value>,
@@ -26,7 +27,14 @@ pub(crate) fn trace_error_fields(
 ) -> (String, Value) {
     let mut data = match data {
         Some(Value::Object(data)) => data,
-        _ => Map::new(),
+        Some(Value::Null) | None => Map::new(),
+        Some(_) => {
+            warn!(
+                trace_code = %code,
+                "error data was not an object and was replaced by the trace code"
+            );
+            Map::new()
+        }
     };
     data.insert("trace_id".into(), code.into());
     (format!("{message}; trace code {code}"), Value::Object(data))
