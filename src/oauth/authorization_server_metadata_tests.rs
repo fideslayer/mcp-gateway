@@ -37,6 +37,7 @@ async fn advertises_gateway_endpoints_and_pkce_contract() {
             "token_endpoint_auth_methods_supported": ["none"],
             "revocation_endpoint": "https://mcp.example/oauth/revoke",
             "revocation_endpoint_auth_methods_supported": ["none"],
+            "client_id_metadata_document_supported": true,
         })
     );
 }

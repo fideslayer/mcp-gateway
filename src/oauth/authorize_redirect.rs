@@ -12,6 +12,7 @@ use super::{
     approval_token::{ApprovalRequest, approval_key, now_secs, random_string, seal},
     binding_cookie::{APPROVAL_TTL_SECS, binding_cookie},
     browser_error_page::invalid_request_page,
+    client_metadata::is_known_client,
     client_redirect_uri::is_allowed_client_redirect_uri,
     error_redirect::error_redirect,
     found_redirect::found_redirect,
@@ -38,7 +39,7 @@ pub async fn authorize(
         return invalid_request_page();
     };
     // RFC 6749 4.1.2.1: an unknown client_id must not redirect the browser.
-    if query.client_id.as_deref() != Some(client_id) {
+    if !is_known_client(query.client_id.as_deref(), client_id, &client_redirect_uri).await {
         return invalid_request_page();
     }
     let client_state = query.state.as_deref();
