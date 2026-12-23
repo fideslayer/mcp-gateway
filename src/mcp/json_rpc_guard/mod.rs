@@ -69,23 +69,17 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
 }
 
 fn payload_too_large(trace_code: Option<&str>) -> Response {
-    match trace_code {
-        Some(code) => {
-            let text = with_trace_code("", Some(code));
-            (StatusCode::PAYLOAD_TOO_LARGE, text).into_response()
-        }
-        None => StatusCode::PAYLOAD_TOO_LARGE.into_response(),
-    }
+    let text = with_trace_code("Request body too large or unreadable", trace_code);
+    (StatusCode::PAYLOAD_TOO_LARGE, text).into_response()
 }
 
 fn json_rpc_error(code: i64, id: &Value, message: &str, trace_code: Option<&str>) -> Response {
-    let error = match trace_code {
-        Some(trace_code) => {
-            let (text, data) = trace_error_fields(message, None, trace_code);
-            json!({ "code": code, "message": text, "data": data })
-        }
-        None => json!({ "code": code, "message": message }),
-    };
+    let mut error = json!({ "code": code, "message": message });
+    if let Some(trace_code) = trace_code {
+        let (text, data) = trace_error_fields(message, None, trace_code);
+        error["message"] = text.into();
+        error["data"] = data;
+    }
     let body = json!({ "jsonrpc": "2.0", "id": id, "error": error });
     (StatusCode::BAD_REQUEST, Json(body)).into_response()
 }

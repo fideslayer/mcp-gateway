@@ -4,7 +4,7 @@ use axum::{extract::Request, http::HeaderValue, middleware::Next, response::Resp
 use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::model::{CallToolResult, ContentBlock};
 use serde_json::{Map, Value};
-use tracing::warn;
+use tracing::{error, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::gateway_request_trace::GatewayRequestSpan;
@@ -32,6 +32,7 @@ pub(crate) fn with_trace_code(text: &str, code: Option<&str>) -> String {
 
 /// The message and data of an error with a trace code: the text ends in "; trace code X"
 /// and `data.trace_id` holds the code. Other keys of `data` are kept.
+/// A `data` value that is not an object is replaced.
 pub(crate) fn trace_error_fields(
     message: &str,
     data: Option<Value>,
@@ -64,11 +65,17 @@ pub(crate) async fn add_trace_code_header(request: Request, next: Next) -> Respo
     let trace_code = request_trace_code(request.extensions());
     let mut response = next.run(request).await;
     let status = response.status();
-    if status.is_client_error() || status.is_server_error() {
+    if status.is_server_error() {
+        error!(
+            trace_code = %trace_code.as_deref().unwrap_or("-"),
+            status = status.as_u16(),
+            "request answered with a server error status"
+        );
+    } else if status.is_client_error() {
         warn!(
             trace_code = %trace_code.as_deref().unwrap_or("-"),
             status = status.as_u16(),
-            "request answered with an error status"
+            "request answered with a client error status"
         );
     }
     if let Some(value) = trace_code.and_then(|code| HeaderValue::from_str(&code).ok()) {

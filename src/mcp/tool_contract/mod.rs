@@ -53,7 +53,7 @@ pub(crate) fn export() -> Result<Value, Box<dyn std::error::Error>> {
         "source": provenance::source(root, upstream_hash)?,
         "profiles": {"read_only": read_only, "read_write": read_write},
         "contracts": contracts, "contract_gaps": gaps,
-        "encoding": {"success": "JSON.stringify(payload) in content[0].text; no structuredContent", "service_error": "text content with isError=true", "protocol_error": "MCP ErrorData", "non_json_success": "null"}
+        "encoding": {"success": "JSON.stringify(payload) in content[0].text; no structuredContent", "service_error": "text content with isError=true, then a text block 'trace code X' when traced","protocol_error": "MCP ErrorData", "non_json_success": "null"}
     }))
 }
 
@@ -71,7 +71,7 @@ fn wire_examples() -> Result<Value, Box<dyn std::error::Error>> {
         "null_success": create_successful_mcp_tool_call_result(&Value::Null),
         "service_error": append_trace_code_block(
             create_failed_mcp_tool_call_result("Service request failed"),
-            None,
+            Some("4bf92f3577b34da6a3ce929d0e0e4736"),
         )
     }))
 }
