@@ -6,6 +6,7 @@ use super::operation::Tool;
 use super::service_manifest_error::ServiceManifestError;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct Services {
     pub(super) services: Vec<Service>,
 }

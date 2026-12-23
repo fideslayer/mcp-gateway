@@ -1,6 +1,7 @@
 use http::request::{Parts, Request};
 use reqwest::StatusCode;
 use serde_json::json;
+use tracing::Level;
 
 use super::{
     owning_service_could_not_be_reached, owning_service_rejected_request,
@@ -58,28 +59,26 @@ async fn unreachable_owning_service_logs_at_error() {
 }
 
 #[test]
-fn owning_service_401_logs_at_error() {
+fn owning_service_rejection_logs_at_the_level_of_its_fault() {
     let tool = read_only_available_mcp_tool("http://127.0.0.1:0".into());
-    let logs = logs_of(|| {
-        owning_service_rejected_request(&tool, StatusCode::UNAUTHORIZED, &json!({}), &parts());
-    });
+    let cases = [
+        (StatusCode::BAD_REQUEST, Level::WARN),
+        (StatusCode::FORBIDDEN, Level::WARN),
+        (StatusCode::NOT_FOUND, Level::WARN),
+        (StatusCode::CONFLICT, Level::WARN),
+        (StatusCode::PAYLOAD_TOO_LARGE, Level::WARN),
+        (StatusCode::UNPROCESSABLE_ENTITY, Level::WARN),
+        (StatusCode::FOUND, Level::ERROR),
+        (StatusCode::UNAUTHORIZED, Level::ERROR),
+        (StatusCode::TOO_MANY_REQUESTS, Level::ERROR),
+        (StatusCode::INTERNAL_SERVER_ERROR, Level::ERROR),
+        (StatusCode::BAD_GATEWAY, Level::ERROR),
+    ];
+    for (status, level) in cases {
+        let logs = logs_of(|| {
+            owning_service_rejected_request(&tool, status, &json!({}), &parts());
+        });
 
-    assert!(logs.contains(" ERROR "), "{logs}");
-    assert!(!logs.contains(" WARN "), "{logs}");
-}
-
-#[test]
-fn owning_service_5xx_logs_at_error_and_4xx_at_warn() {
-    let tool = read_only_available_mcp_tool("http://127.0.0.1:0".into());
-    let server_error = logs_of(|| {
-        owning_service_rejected_request(&tool, StatusCode::BAD_GATEWAY, &json!({}), &parts());
-    });
-    let client_error = logs_of(|| {
-        owning_service_rejected_request(&tool, StatusCode::BAD_REQUEST, &json!({}), &parts());
-    });
-
-    assert!(server_error.contains(" ERROR "), "{server_error}");
-    assert!(!server_error.contains(" WARN "), "{server_error}");
-    assert!(client_error.contains(" WARN "), "{client_error}");
-    assert!(!client_error.contains(" ERROR "), "{client_error}");
+        assert!(logs.contains(&format!(" {level} ")), "{status}: {logs}");
+    }
 }

@@ -77,9 +77,10 @@ fn blank_hidden_reason_fails_the_build_and_names_the_fix() {
 
 #[test]
 fn misspelled_manifest_key_fails_the_build() {
-    let error = build("misspelled", MISSPELLED, SPEC).expect_err("misspelled key fails");
-
-    assert!(format!("{error}").contains("unknown field `hiden`"));
+    for (manifest, key) in [(MISSPELLED, "hiden"), (r#"{"services":[],"x":1}"#, "x")] {
+        let error = build("misspelled", manifest, SPEC).expect_err("unknown key fails");
+        assert!(format!("{error}").contains(&format!("unknown field `{key}`")));
+    }
 }
 
 #[test]

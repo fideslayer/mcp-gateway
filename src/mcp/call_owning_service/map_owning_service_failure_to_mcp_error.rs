@@ -2,7 +2,7 @@ use crate::{
     gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
     trusted_http_client::transport_error_kind,
 };
-use http::{StatusCode, request::Parts};
+use http::request::Parts;
 use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::ErrorData as McpError;
 use serde_json::Value;
@@ -63,13 +63,13 @@ pub(crate) fn owning_service_rejected_request(
     body: &Value,
     parts: &Parts,
 ) -> rmcp::model::CallToolResult {
-    if status.is_server_error() {
+    if !status.is_client_error() {
         mark_request_span_failed(&parts.extensions);
-        log_rejection!(Level::ERROR, status, tool, body);
-    } else if status == StatusCode::UNAUTHORIZED {
-        log_rejection!(Level::ERROR, status, tool, body);
-    } else {
-        log_rejection!(Level::WARN, status, tool, body);
+    }
+    // The caller's request can cause these statuses; every other failed status is our fault.
+    match status.as_u16() {
+        400 | 403 | 404 | 409 | 413 | 422 => log_rejection!(Level::WARN, status, tool, body),
+        _ => log_rejection!(Level::ERROR, status, tool, body),
     }
     create_failed_mcp_tool_call_result(rejected_request_message(status, body))
 }
