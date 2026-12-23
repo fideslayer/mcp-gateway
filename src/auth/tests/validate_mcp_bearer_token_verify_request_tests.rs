@@ -1,4 +1,4 @@
-use super::McpBearerTokenValidator;
+use crate::auth::McpBearerTokenValidator;
 
 #[tokio::test]
 async fn verify_post_declares_zero_content_length_for_the_edge() {

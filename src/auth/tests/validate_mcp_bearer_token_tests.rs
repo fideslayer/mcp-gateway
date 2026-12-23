@@ -1,6 +1,5 @@
-use super::{
-    McpBearerTokenValidator,
-    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+use crate::auth::{
+    McpBearerTokenValidator, verification::AuthenticationServiceVerificationResponse,
 };
 
 fn verified_authentication_service_response() -> AuthenticationServiceVerificationResponse {

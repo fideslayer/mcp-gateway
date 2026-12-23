@@ -1,6 +1,7 @@
 use axum::{Router, body::Body, response::Response, routing::post};
 
-use super::{McpBearerTokenValidator, log_buffer_test_support::LogBuffer};
+use super::log_buffer_test_support::LogBuffer;
+use crate::auth::McpBearerTokenValidator;
 
 const UNAVAILABLE: &str = "authentication service unavailable";
 const REDIRECT: &str = "https://hop.example/login?code=abc123";
