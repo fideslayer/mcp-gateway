@@ -11,8 +11,13 @@ fn main() {
     let output =
         PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set")).join("tool_catalog.json");
     fs::write(
-        output,
+        &output,
         serde_json::to_vec(&catalog).expect("catalog serializes"),
     )
-    .expect("generated catalog writes");
+    .unwrap_or_else(|error| {
+        panic!(
+            "cannot write generated catalog to {}: {error}; check that the build output directory exists and is writable",
+            output.display()
+        )
+    });
 }

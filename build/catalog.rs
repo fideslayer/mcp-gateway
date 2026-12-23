@@ -55,6 +55,8 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
         return Err(CatalogError::DuplicateToolName {
             manifest: manifest.to_path_buf(),
             name: pair[0].name.clone(),
+            first: format!("{} {}", pair[0].method, pair[0].path),
+            second: format!("{} {}", pair[1].method, pair[1].path),
         });
     }
     Ok(Catalog { tools })

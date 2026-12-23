@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use crate::catalog::CatalogError;
+use super::CatalogError;
 
 pub fn group(
     properties: &mut Map<String, Value>,
@@ -13,9 +13,7 @@ pub fn group(
     };
     let parameters = parameters
         .as_array()
-        .ok_or_else(|| CatalogError::ParametersNotArray {
-            location: location.into(),
-        })?;
+        .ok_or(CatalogError::ParametersNotArray)?;
     let mut fields = Map::new();
     let mut needed = Vec::new();
     for parameter in parameters {

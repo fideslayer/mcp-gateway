@@ -12,8 +12,8 @@ pub struct Tool {
     service_id: String,
     description: String,
     input_schema: Value,
-    method: String,
-    path: String,
+    pub method: String,
+    pub path: String,
     read_only: bool,
 }
 
