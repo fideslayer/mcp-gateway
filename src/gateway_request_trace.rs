@@ -17,7 +17,7 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 /// The inbound request span, reachable from MCP handlers that rmcp runs on spawned tasks.
 #[derive(Clone)]
-struct GatewayRequestSpan(Span);
+pub(crate) struct GatewayRequestSpan(pub(crate) Span);
 
 /// Wraps every route in a request span that records the response status code and
 /// exports 5xx responses with OpenTelemetry status Error; 4xx stay Unset.

@@ -27,13 +27,15 @@ pub async fn token(
     let callback = gateway_callback_uri(&state.config.resource_uri);
     let form = token_form_fields(fields, client_id, &callback);
     let endpoints = resolve(&state).await;
-    let Ok(response) = state
-        .client
-        .post(endpoints.token)
-        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
-        .body(encode_form(&form))
-        .send()
-        .await
+    let Ok(response) = crate::gateway_observability::request(
+        &state.client,
+        reqwest::Method::POST,
+        endpoints.token,
+    )
+    .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+    .body(encode_form(&form))
+    .send()
+    .await
     else {
         return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
     };

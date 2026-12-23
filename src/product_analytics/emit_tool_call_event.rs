@@ -1,3 +1,4 @@
+use crate::trusted_http_client::transport_error_kind;
 use std::time::Duration;
 
 use serde_json::Value;
@@ -24,8 +25,7 @@ pub(crate) fn emit_tool_call_event(
 }
 
 async fn capture(client: &reqwest::Client, url: &str, payload: &Value) {
-    let result = client
-        .post(url)
+    let result = crate::gateway_observability::request(client, reqwest::Method::POST, url)
         .timeout(CAPTURE_TIMEOUT)
         .json(payload)
         .send()
@@ -33,6 +33,8 @@ async fn capture(client: &reqwest::Client, url: &str, payload: &Value) {
     match result {
         Ok(response) if response.status().is_success() => {}
         Ok(response) => tracing::warn!(status = %response.status(), "posthog capture rejected"),
-        Err(error) => tracing::warn!(error = %error, "posthog capture failed"),
+        Err(error) => {
+            tracing::warn!(reason = %transport_error_kind(&error), "posthog capture failed")
+        }
     }
 }

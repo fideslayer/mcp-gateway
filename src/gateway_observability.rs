@@ -3,11 +3,11 @@
 use std::time::Duration;
 
 use http::HeaderMap;
-use opentelemetry::{global, trace::TracerProvider as _};
+use opentelemetry::{global, propagation::TextMapPropagator, trace::TracerProvider as _};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_http::HeaderInjector;
 use opentelemetry_otlp::{Protocol, WithExportConfig};
-use opentelemetry_sdk::{Resource, trace::SdkTracerProvider};
+use opentelemetry_sdk::{Resource, propagation::TraceContextPropagator, trace::SdkTracerProvider};
 use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::{EnvFilter, Layer as _, layer::SubscriberExt, util::SubscriberInitExt};
@@ -16,11 +16,24 @@ use crate::gateway_telemetry_logs::{log_bridge_filter, logger_provider};
 
 pub use crate::gateway_telemetry_logs::TelemetryGuard;
 
-/// Adds the current tracing span's W3C context to downstream HTTP headers.
-pub(crate) fn inject_current_trace_context_headers(headers: &mut HeaderMap) {
-    global::get_text_map_propagator(|propagator| {
-        propagator.inject_context(&Span::current().context(), &mut HeaderInjector(headers));
-    });
+/// The one way to start an outgoing call: it continues the trace of the current span.
+/// Only `traceparent` leaves the gateway, because `tracestate` is free text from the caller.
+pub(crate) fn request(
+    client: &reqwest::Client,
+    method: reqwest::Method,
+    url: impl reqwest::IntoUrl,
+) -> reqwest::RequestBuilder {
+    let propagator = TraceContextPropagator::new();
+    let mut injected = HeaderMap::new();
+    propagator.inject_context(
+        &Span::current().context(),
+        &mut HeaderInjector(&mut injected),
+    );
+    let mut builder = client.request(method, url);
+    if let Some(traceparent) = injected.get("traceparent") {
+        builder = builder.header("traceparent", traceparent);
+    }
+    builder
 }
 
 /// Initializes structured logs and optional OTLP trace and log export; OTLP is enabled only by
@@ -76,3 +89,7 @@ fn otlp_enabled() -> bool {
     .iter()
     .any(|key| std::env::var_os(key).is_some_and(|value| !value.is_empty()))
 }
+
+#[cfg(test)]
+#[path = "gateway_observability_trace_tests.rs"]
+pub(crate) mod trace_tests;
