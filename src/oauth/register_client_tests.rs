@@ -32,5 +32,5 @@ async fn answers_503_when_the_shared_client_is_not_configured() {
     .await;
 
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(body, serde_json::json!({"error": "oauth_not_configured"}));
+    assert_eq!(body["error"], "oauth_not_configured");
 }

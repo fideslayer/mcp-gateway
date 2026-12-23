@@ -9,6 +9,7 @@ use axum::{
 };
 
 use super::McpBearerTokenValidator;
+use crate::error_reply::RefusalReason;
 
 pub async fn authenticate_mcp_request(
     State(token_validator): State<Arc<McpBearerTokenValidator>>,
@@ -32,8 +33,6 @@ pub async fn authenticate_mcp_request(
             next.run(request).await
         }
         Err(message) => {
-            // The reason is a fixed, credential-free label; never log the token.
-            tracing::warn!(reason = message, "mcp bearer token rejected");
             let mut headers = HeaderMap::new();
             let challenge = format!(
                 "Bearer resource_metadata=\"{}\"",
@@ -42,7 +41,11 @@ pub async fn authenticate_mcp_request(
             if let Ok(value) = HeaderValue::from_str(&challenge) {
                 headers.insert("www-authenticate", value);
             }
-            (StatusCode::UNAUTHORIZED, headers, message).into_response()
+            // The reason is a fixed, credential-free label. The refusal layer explains
+            // and logs this reply once, with its trace code.
+            let mut response = (StatusCode::UNAUTHORIZED, headers).into_response();
+            response.extensions_mut().insert(RefusalReason(message));
+            response
         }
     }
 }

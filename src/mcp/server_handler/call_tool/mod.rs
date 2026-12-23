@@ -37,7 +37,7 @@ pub(super) async fn call_tool(
         Some((principal.subject.clone(), can_write))
     });
     let result = dispatch_tool_call(gateway, request, context).await;
-    let result = trace_error_reply::add_trace_code(result, trace_code.as_deref(), &tool);
+    let result = trace_error_reply::add_trace_code(result, &trace_code, &tool);
     if let Some((distinct_id, can_write)) = attribution {
         let outcome = tool_call_outcome(&result);
         emit_tool_call_event(
