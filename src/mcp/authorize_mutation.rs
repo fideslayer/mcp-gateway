@@ -1,6 +1,7 @@
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
+use crate::auth::McpBearerTokenValidator;
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 use crate::trusted_http_client::transport_error_kind;
 
@@ -66,12 +67,9 @@ pub(super) async fn authorize(
         .map_err(|_| ())?;
     let status = response.status();
     if !status.is_success() {
-        crate::auth::McpBearerTokenValidator::log_auth_call_failure(
-            "authorize",
-            None,
-            Some(status.as_u16()),
-        );
-        return Err(());
+        McpBearerTokenValidator::log_auth_call_failure("authorize", None, Some(status.as_u16()));
+        let refused = McpBearerTokenValidator::is_refusal(status.as_u16());
+        return if refused { Ok(false) } else { Err(()) };
     }
     response
         .json::<AuthorizationDecision>()
