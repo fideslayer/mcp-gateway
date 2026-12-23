@@ -1,4 +1,4 @@
-use std::{net::SocketAddr, time::Duration};
+use std::{future::Future, net::SocketAddr, time::Duration};
 
 use reqwest::{Client, Response, Url, redirect::Policy};
 
@@ -19,11 +19,20 @@ pub(crate) async fn is_known_client(
 ) -> bool {
     match client_id {
         Some(id) if id == shared_client_id => true,
-        Some(id) if is_metadata_document_url(id) => fetch_redirect_uris(id)
-            .await
-            .is_some_and(|uris| uris.iter().any(|uri| uri == redirect_uri)),
+        Some(id) if is_metadata_document_url(id) => {
+            with_deadline(FETCH_TIMEOUT, fetch_redirect_uris(id))
+                .await
+                .flatten()
+                .is_some_and(|uris| uris.iter().any(|uri| uri == redirect_uri))
+        }
         _ => false,
     }
+}
+
+/// Runs `work` under one time limit that also covers the DNS lookup, which the client timeout
+/// does not. `None` when the limit passes first.
+pub(super) async fn with_deadline<T>(limit: Duration, work: impl Future<Output = T>) -> Option<T> {
+    tokio::time::timeout(limit, work).await.ok()
 }
 
 /// Fetches the document with no redirects, a time limit and a size limit. The connection is pinned
