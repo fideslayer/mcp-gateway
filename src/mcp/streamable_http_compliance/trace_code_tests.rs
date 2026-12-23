@@ -49,9 +49,10 @@ async fn check(name: &str, app: Router, request: Request<Body>) {
     let provider = SdkTracerProvider::builder().build();
     let fmt = fmt::layer().with_ansi(false).with_writer(logs.clone());
     let traced = tracing_opentelemetry::layer().with_tracer(provider.tracer("test"));
+    // A second dispatcher keeps tracing-core out of its single-dispatcher mode.
+    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
     let _guard =
         tracing::subscriber::set_default(tracing_subscriber::registry().with(traced).with(fmt));
-    tracing::callsite::rebuild_interest_cache();
     let text = body_text(trace_gateway_requests(app).oneshot(request).await.unwrap()).await;
     let rest = text.split("trace code ").nth(1).unwrap_or_default();
     let code: String = rest.chars().take_while(char::is_ascii_hexdigit).collect();

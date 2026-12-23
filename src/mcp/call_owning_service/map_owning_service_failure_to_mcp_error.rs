@@ -18,7 +18,12 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
     error: &ServiceIdentityAssertionError,
     parts: &Parts,
 ) -> McpError {
-    warn!(%error, "signed service identity headers could not be created");
+    let trace_code = request_trace_code(&parts.extensions);
+    warn!(
+        %error,
+        trace_code = %trace_code.as_deref().unwrap_or("-"),
+        "signed service identity headers could not be created"
+    );
     mark_request_span_failed(&parts.extensions);
     McpError::internal_error("Service unavailable", None)
 }
@@ -48,10 +53,12 @@ pub(crate) fn owning_service_rejected_request(
     if status.is_server_error() {
         mark_request_span_failed(&parts.extensions);
     }
+    let trace_code = request_trace_code(&parts.extensions);
     warn!(
         %status,
         tool = %tool.name,
         downstream_error = ?downstream_error_summary(body),
+        trace_code = %trace_code.as_deref().unwrap_or("-"),
         "owning service rejected request"
     );
     create_failed_mcp_tool_call_result(rejected_request_message(status, body))
