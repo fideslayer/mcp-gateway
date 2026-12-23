@@ -66,6 +66,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )),
         None => app,
     };
+    let app = app.layer(middleware::from_fn(
+        request_trace_code::add_trace_code_header,
+    ));
     let app = gateway_request_trace::trace_gateway_requests(app);
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");

@@ -8,7 +8,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 
-use crate::request_trace_code::{request_trace_code, with_trace_code};
+use crate::request_trace_code::{request_trace_code, trace_error_fields, with_trace_code};
 
 // Matches rmcp's DEFAULT_MAX_REQUEST_BODY_BYTES (rmcp 3.1.4, streamable_http_server/tower.rs).
 const MAX_REQUEST_BODY_BYTES: usize = 4 * 1024 * 1024;
@@ -79,10 +79,13 @@ fn payload_too_large(trace_code: Option<&str>) -> Response {
 }
 
 fn json_rpc_error(code: i64, id: &Value, message: &str, trace_code: Option<&str>) -> Response {
-    let mut error = json!({ "code": code, "message": with_trace_code(message, trace_code) });
-    if let Some(trace_code) = trace_code {
-        error["data"] = json!({ "trace_code": trace_code });
-    }
+    let error = match trace_code {
+        Some(trace_code) => {
+            let (text, data) = trace_error_fields(message, None, trace_code);
+            json!({ "code": code, "message": text, "data": data })
+        }
+        None => json!({ "code": code, "message": message }),
+    };
     let body = json!({ "jsonrpc": "2.0", "id": id, "error": error });
     (StatusCode::BAD_REQUEST, Json(body)).into_response()
 }

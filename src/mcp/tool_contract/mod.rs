@@ -19,6 +19,7 @@ use super::{
     custom_tools::list_workspaces_service::WorkspaceList,
     server_handler::list_tools::build_result::build_result,
 };
+use crate::request_trace_code::append_trace_code_block;
 
 /// `export-tool-contract` as the first argument prints the contract and exits instead of starting the server.
 pub(crate) fn export_and_exit_if_requested() -> Result<(), Box<dyn std::error::Error>> {
@@ -68,6 +69,31 @@ fn wire_examples() -> Result<Value, Box<dyn std::error::Error>> {
         "workspace": create_successful_mcp_tool_call_result(&workspace_payload),
         "flow_discovery": create_successful_mcp_tool_call_result(&flow_payload),
         "null_success": create_successful_mcp_tool_call_result(&Value::Null),
-        "service_error": create_failed_mcp_tool_call_result("Service request failed")
+        "service_error": append_trace_code_block(
+            create_failed_mcp_tool_call_result("Service request failed"),
+            None,
+        )
     }))
+}
+
+#[cfg(test)]
+mod trace_code_tool_calls {
+    use axum::{body::Body, extract::Request};
+    use serde_json::json;
+
+    use crate::request_trace_code::tests::{READ, check, mcp_app, post};
+
+    fn call(params: &serde_json::Value, scopes: &[&str]) -> Request<Body> {
+        let rpc = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
+        post(&rpc.to_string(), scopes)
+    }
+
+    #[tokio::test]
+    async fn tool_call_errors_carry_the_trace_code_and_log_it() {
+        let unknown = call(&json!({ "name": "no__such_tool", "arguments": {} }), READ);
+        check("unknown tool", mcp_app(), unknown, true).await;
+        let args = json!({ "workspace_id": "workspace_1" });
+        let get_run = json!({ "name": "registry__get_run", "arguments": args });
+        check("missing scope", mcp_app(), call(&get_run, &[]), true).await;
+    }
 }

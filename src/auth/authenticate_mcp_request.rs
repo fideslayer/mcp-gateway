@@ -53,3 +53,30 @@ pub async fn authenticate_mcp_request(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use axum::{Router, middleware::from_fn_with_state};
+
+    use super::authenticate_mcp_request;
+    use crate::auth::McpBearerTokenValidator;
+    use crate::gateway_routes;
+    use crate::main_tests::test_state;
+    use crate::mcp::mcp_routes;
+    use crate::request_trace_code::tests::{READ, check, post};
+
+    fn auth_app() -> Router {
+        let state = test_state();
+        let validator = McpBearerTokenValidator::from_config(&state.config, state.client.clone());
+        let auth = from_fn_with_state(Arc::new(validator), authenticate_mcp_request);
+        let mcp = mcp_routes(state.clone(), vec!["localhost".into()], vec![]);
+        gateway_routes().merge(mcp).with_state(state).layer(auth)
+    }
+
+    #[tokio::test]
+    async fn rejected_token_reply_carries_the_trace_code_and_logs_it() {
+        check("401", auth_app(), post("{not json", READ), true).await;
+    }
+}
