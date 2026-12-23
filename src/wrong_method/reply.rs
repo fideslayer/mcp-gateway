@@ -3,11 +3,11 @@ use axum::http::Method;
 // `ErrorResponse`, generated from the pinned Registry contract.
 include!(concat!(env!("OUT_DIR"), "/error_response.rs"));
 
-/// A request whose method the address does not take.
 /// What a browser user reads: they cannot change the method, so it names none.
 pub(super) const PAGE_MESSAGE: &str =
     "This page cannot be opened directly. Your MCP app uses this address for you.";
 
+/// A request whose method the address does not take.
 pub(super) struct WrongMethod {
     pub(super) method: &'static str,
     /// The trace id, or a random code so the log line can still be found.
