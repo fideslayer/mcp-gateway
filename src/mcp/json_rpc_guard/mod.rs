@@ -1,14 +1,16 @@
-use std::error::Error as _;
-
 use axum::{
-    body::{Body, to_bytes},
-    extract::Request,
+    body::{Body, Bytes},
+    extract::{
+        DefaultBodyLimit, FromRequest, Request,
+        rejection::{BytesRejection, FailedToBufferBody},
+    },
     http::Method,
     middleware::Next,
-    response::{IntoResponse, Response},
+    response::Response,
 };
-use http_body_util::LengthLimitError;
 use serde_json::{Value, json};
+
+use crate::gateway_request_trace::trace_code;
 
 mod request_refusal;
 #[cfg(test)]
@@ -25,13 +27,14 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
         return next.run(request).await;
     }
     let (parts, body) = request.into_parts();
-    let bytes = match to_bytes(body, MAX_REQUEST_BODY_BYTES).await {
+    let trace = trace_code(&parts.extensions);
+    let bytes = match read_body(body).await {
         Ok(bytes) => bytes,
-        Err(error) => return read_refusal(error).into_response(),
+        Err(refusal) => return refusal.into_response_for(trace),
     };
     let value = match serde_json::from_slice::<Value>(&bytes) {
         Ok(value) => value,
-        Err(error) => return RequestRefusal::NotJson(error).into_response(),
+        Err(error) => return RequestRefusal::NotJson(error).into_response_for(trace),
     };
     if value.is_array() || value.get("jsonrpc") == Some(&json!("2.0")) {
         return next
@@ -43,17 +46,22 @@ pub(crate) async fn reject_malformed_json_rpc(request: Request, next: Next) -> R
         Some(id @ (Value::String(_) | Value::Number(_))) => id.clone(),
         _ => Value::Null,
     };
-    RequestRefusal::NotJsonRpc2 { id }.into_response()
+    RequestRefusal::NotJsonRpc2 { id }.into_response_for(trace)
 }
 
-/// A body that failed to read is too large only when the limit reader stopped it.
-fn read_refusal(error: axum::Error) -> RequestRefusal {
-    if error
-        .source()
-        .is_some_and(|source| source.is::<LengthLimitError>())
-    {
-        RequestRefusal::BodyTooLarge
-    } else {
-        RequestRefusal::BodyUnreadable(error)
+/// Buffers the body up to the guard limit; the limit travels as a request extension.
+async fn read_body(body: Body) -> Result<Bytes, RequestRefusal> {
+    let mut probe = Request::new(body);
+    DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES).apply(&mut probe);
+    Bytes::from_request(probe, &()).await.map_err(read_refusal)
+}
+
+/// A body that failed to read is too large only when the limit stopped it.
+fn read_refusal(rejection: BytesRejection) -> RequestRefusal {
+    match rejection {
+        BytesRejection::FailedToBufferBody(FailedToBufferBody::LengthLimitError(_)) => {
+            RequestRefusal::BodyTooLarge
+        }
+        other => RequestRefusal::BodyUnreadable(other),
     }
 }

@@ -370,11 +370,9 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "chrono",
- "futures-util",
  "hex",
  "hmac",
  "http",
- "http-body-util",
  "opentelemetry",
  "opentelemetry-appender-tracing",
  "opentelemetry-http",

@@ -1,5 +1,6 @@
 use axum::{
     Json,
+    extract::rejection::BytesRejection,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -11,12 +12,15 @@ use super::MAX_REQUEST_BODY_BYTES;
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum RequestRefusal {
     #[error(
-        "request body is larger than the {} MiB limit for the whole request; send a smaller request; base64 file content is about one third larger than the file",
-        MAX_REQUEST_BODY_BYTES / (1024 * 1024)
+        "request body is too large: the whole request is at most {} MiB, so a file of about {} MiB (base64 adds one third); send a smaller request",
+        MAX_REQUEST_BODY_BYTES / (1024 * 1024),
+        MAX_REQUEST_BODY_BYTES / (1024 * 1024) * 3 / 4
     )]
     BodyTooLarge,
-    #[error("the request body could not be read; send the request again")]
-    BodyUnreadable(#[source] axum::Error),
+    #[error(
+        "the connection closed or failed before the whole request arrived; send the request again"
+    )]
+    BodyUnreadable(#[source] BytesRejection),
     #[error("Parse error")]
     NotJson(#[source] serde_json::Error),
     #[error("Invalid Request: jsonrpc must be \"2.0\"")]
@@ -49,21 +53,28 @@ impl RequestRefusal {
             _ => Value::Null,
         }
     }
-}
 
-impl IntoResponse for RequestRefusal {
-    fn into_response(self) -> Response {
+    /// Answers the refusal; a trace code, when there is one, goes into the text and into `data`.
+    pub(crate) fn into_response_for(self, trace_code: Option<String>) -> Response {
         let source = std::error::Error::source(&self);
         let cause = std::iter::successors(source, |error| error.source())
             .map(ToString::to_string)
             .collect::<Vec<_>>()
             .join(": ");
-        tracing::warn!(code = self.code(), cause = %cause, error = %self, "rejected mcp request");
-        let body = json!({
-            "jsonrpc": "2.0",
-            "id": self.id(),
-            "error": { "code": self.code(), "message": self.to_string() },
-        });
+        let trace = trace_code.as_deref().unwrap_or("-");
+        tracing::warn!(
+            code = self.code(),
+            cause = %cause,
+            error = %self,
+            trace_code = %trace,
+            "rejected mcp request"
+        );
+        let mut error = json!({ "code": self.code(), "message": self.to_string() });
+        if let Some(code) = trace_code {
+            error["message"] = format!("{self}; trace code {code}").into();
+            error["data"] = json!({ "trace_code": code });
+        }
+        let body = json!({ "jsonrpc": "2.0", "id": self.id(), "error": error });
         (self.status(), Json(body)).into_response()
     }
 }

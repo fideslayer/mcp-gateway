@@ -67,3 +67,33 @@ fn gate_tools_accept_repository_id_in_the_query_group() {
         );
     }
 }
+
+#[test]
+fn many_repository_tools_follow_their_write_gating() {
+    let catalog = generated_catalog();
+
+    let list = catalog.find_available_tool(false, "registry__list_system_github_repositories");
+    assert!(list.is_some());
+    for name in [
+        "registry__put_system_github_repository",
+        "registry__delete_system_github_repository",
+    ] {
+        assert!(catalog.find_available_tool(false, name).is_none(), "{name}");
+        assert!(catalog.find_available_tool(true, name).is_some(), "{name}");
+    }
+}
+
+#[test]
+fn record_not_applicable_takes_repository_id_in_its_body() {
+    let catalog = generated_catalog();
+
+    let tool = catalog
+        .find_available_tool(true, "registry__record_not_applicable")
+        .unwrap()
+        .tool();
+    let schema = Value::Object(tool.input_schema.as_ref().clone());
+    assert!(
+        schema["properties"]["body"]["properties"]["repository_id"].is_object(),
+        "no repository_id in body: {schema}"
+    );
+}

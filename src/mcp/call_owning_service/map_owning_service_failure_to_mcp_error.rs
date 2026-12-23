@@ -1,13 +1,11 @@
 use crate::{
-    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed},
+    gateway_request_trace::{mark_request_span_failed, trace_code},
     trusted_http_client::transport_error_kind,
 };
 use http::request::Parts;
-use opentelemetry::trace::{TraceContextExt, TraceId};
 use rmcp::ErrorData as McpError;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tracing::warn;
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::mcp::{
     available_mcp_tool_catalog::AvailableMcpTool,
@@ -22,7 +20,7 @@ pub(crate) fn signed_service_identity_headers_could_not_be_created(
 ) -> McpError {
     warn!(%error, "signed service identity headers could not be created");
     mark_request_span_failed(&parts.extensions);
-    McpError::internal_error("Service unavailable", None)
+    service_unavailable(trace_code(&parts.extensions))
 }
 
 pub(crate) fn owning_service_could_not_be_reached(
@@ -30,20 +28,26 @@ pub(crate) fn owning_service_could_not_be_reached(
     error: &reqwest::Error,
     parts: &Parts,
 ) -> McpError {
-    let trace_code = parts
-        .extensions
-        .get::<GatewayRequestSpan>()
-        .map(|span| span.0.context().span().span_context().trace_id())
-        .filter(|id| *id != TraceId::INVALID)
-        .map(|id| id.to_string());
+    let trace = trace_code(&parts.extensions);
     warn!(
         reason = %transport_error_kind(error),
         tool = %tool.name,
-        trace_code = %trace_code.as_deref().unwrap_or("-"),
+        trace_code = %trace.as_deref().unwrap_or("-"),
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);
-    McpError::internal_error("Service unavailable", None)
+    service_unavailable(trace)
+}
+
+/// The text and `data` both carry the trace code when there is a valid trace.
+fn service_unavailable(trace: Option<String>) -> McpError {
+    match trace {
+        Some(code) => McpError::internal_error(
+            format!("Service unavailable; trace code {code}"),
+            Some(json!({ "trace_code": code })),
+        ),
+        None => McpError::internal_error("Service unavailable", None),
+    }
 }
 
 pub(crate) fn owning_service_rejected_request(
