@@ -26,16 +26,3 @@ async fn serves_the_icons_with_their_content_types() {
         assert_eq!(response.headers()[CONTENT_TYPE], content_type, "{path}");
     }
 }
-
-#[tokio::test]
-async fn answers_any_method_with_the_file() {
-    let request = Request::post("/favicon.ico").body(Body::empty()).unwrap();
-
-    let response = gateway_routes()
-        .with_state(test_state())
-        .oneshot(request)
-        .await
-        .unwrap();
-
-    assert_eq!(response.status(), StatusCode::OK);
-}

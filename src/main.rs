@@ -9,6 +9,7 @@ mod mcp;
 mod oauth;
 mod product_analytics;
 mod trusted_http_client;
+mod wrong_method;
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::middleware;
 use gateway_configuration::GatewayConfiguration;
@@ -66,6 +67,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )),
         None => app,
     };
+    let app = wrong_method::explain_wrong_methods(app);
     let app = gateway_request_trace::trace_gateway_requests(app);
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");
