@@ -14,5 +14,6 @@ async fn a_rejected_endpoint_returns_none_and_logs_the_scheme_rule() {
     assert_eq!(found, None);
     assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
     assert!(logs.contains("HTTPS or loopback HTTP"), "{logs}");
+    assert!(logs.contains("issuer_host=127.0.0.1"), "{logs}");
     assert!(!logs.contains("keycloak.internal"), "{logs}");
 }
