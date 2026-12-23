@@ -1,12 +1,12 @@
 use serde_json::{Map, Value};
 
-use super::path_parameter_error::PathParameterError;
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
+use rmcp::ErrorData as McpError;
 
 pub(super) fn endpoint(
     tool: &AvailableMcpTool,
     arguments: &Map<String, Value>,
-) -> Result<String, PathParameterError> {
+) -> Result<String, McpError> {
     let values = object(arguments, "path");
     let mut path = String::new();
     let mut rest = tool.path.as_str();
@@ -14,11 +14,13 @@ pub(super) fn endpoint(
         let Some((name, tail)) = after.split_once('}') else {
             break;
         };
-        let value = values
+        let segment = values
             .and_then(|values| values.get(name))
-            .ok_or_else(|| PathParameterError::Missing(name.to_owned()))?;
+            .map(scalar)
+            .and_then(|value| path_segment(&value))
+            .ok_or_else(|| missing_path_value(name))?;
         path.push_str(literal);
-        path.push_str(&path_segment(name, &scalar(value))?);
+        path.push_str(&segment);
         rest = tail;
     }
     path.push_str(rest);
@@ -41,21 +43,17 @@ fn scalar(value: &Value) -> String {
     value.as_str().map_or_else(|| value.to_string(), Into::into)
 }
 
-fn path_segment(name: &str, value: &str) -> Result<String, PathParameterError> {
-    if value.is_empty() {
-        return Err(PathParameterError::Empty(name.to_owned()));
-    }
+/// Encodes one value as one path segment. `None` means no usable value.
+fn path_segment(value: &str) -> Option<String> {
     // `push` drops `.`, `..` and tab/CR/LF silently, so they are refused first.
-    if matches!(value, "." | "..") {
-        return Err(PathParameterError::DotSegment(name.to_owned()));
+    if value.is_empty() || matches!(value, "." | "..") || value.contains(['\t', '\r', '\n']) {
+        return None;
     }
-    if value.contains(['\t', '\r', '\n']) {
-        return Err(PathParameterError::LineBreakOrTab(name.to_owned()));
-    }
-    let mut url = url::Url::parse("http://localhost/")
-        .map_err(|_| PathParameterError::Encoding(name.to_owned()))?;
-    url.path_segments_mut()
-        .map_err(|()| PathParameterError::Encoding(name.to_owned()))?
-        .push(value);
-    Ok(url.path().trim_start_matches('/').to_owned())
+    let mut url = url::Url::parse("http://localhost/").ok()?;
+    url.path_segments_mut().ok()?.push(value);
+    Some(url.path().trim_start_matches('/').to_owned())
+}
+
+fn missing_path_value(name: &str) -> McpError {
+    McpError::invalid_params(format!("Required path parameter missing: {name}"), None)
 }

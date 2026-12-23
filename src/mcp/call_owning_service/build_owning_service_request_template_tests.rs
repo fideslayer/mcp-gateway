@@ -1,7 +1,8 @@
-use super::path_parameter_error::PathParameterError;
+use rmcp::ErrorData as McpError;
+
 use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::read_only_available_mcp_tool;
 
-fn endpoint_with(template: &str, path: serde_json::Value) -> Result<String, PathParameterError> {
+fn endpoint_with(template: &str, path: serde_json::Value) -> Result<String, McpError> {
     let mut tool = read_only_available_mcp_tool("https://registry.example".into());
     tool.path = template.into();
     let arguments = serde_json::Map::from_iter([("path".to_owned(), path)]);
@@ -10,10 +11,12 @@ fn endpoint_with(template: &str, path: serde_json::Value) -> Result<String, Path
 
 #[test]
 fn brace_in_path_name_does_not_change_path_shape() {
-    assert!(matches!(
-        endpoint_with("/{a}/x/{b}", serde_json::json!({ "a}/x/{b": "v" })).unwrap_err(),
-        PathParameterError::Missing(name) if name == "a"
-    ));
+    assert_eq!(
+        endpoint_with("/{a}/x/{b}", serde_json::json!({ "a}/x/{b": "v" }))
+            .unwrap_err()
+            .message,
+        "Required path parameter missing: a"
+    );
 }
 
 #[test]
@@ -34,10 +37,12 @@ fn brace_value_is_not_expanded() {
 
 #[test]
 fn missing_value_is_refused_by_name() {
-    assert!(matches!(
-        endpoint_with("/{a}/x/{b}", serde_json::json!({ "b": "2" })).unwrap_err(),
-        PathParameterError::Missing(name) if name == "a"
-    ));
+    assert_eq!(
+        endpoint_with("/{a}/x/{b}", serde_json::json!({ "b": "2" }))
+            .unwrap_err()
+            .message,
+        "Required path parameter missing: a"
+    );
 }
 
 #[test]

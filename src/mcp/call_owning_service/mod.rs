@@ -23,10 +23,9 @@ pub(crate) mod create_discovery_catalog_result;
 mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
 mod map_owning_service_failure_to_mcp_error;
-mod path_parameter_error;
 #[cfg(test)]
-#[path = "path_parameter_error_tests.rs"]
-mod path_parameter_error_tests;
+#[path = "owning_service_rejection_log_tests.rs"]
+mod owning_service_rejection_log_tests;
 mod pin_selected_workspace;
 mod require_write_scope;
 mod selected_workspace;

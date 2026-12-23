@@ -1,7 +1,8 @@
-use super::path_parameter_error::PathParameterError;
+use rmcp::ErrorData as McpError;
+
 use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::read_only_available_mcp_tool;
 
-fn item_endpoint(id: &str) -> Result<String, PathParameterError> {
+fn item_endpoint(id: &str) -> Result<String, McpError> {
     let mut tool = read_only_available_mcp_tool("https://registry.example".into());
     tool.path = "/items/{id}".into();
     let arguments = serde_json::from_value(serde_json::json!({ "path": { "id": id } })).unwrap();
@@ -49,21 +50,11 @@ fn percent_encoded_dot_value_stays_one_segment() {
 }
 
 #[test]
-fn refuses_dot_segments_as_path_values() {
-    assert!(matches!(
-        item_endpoint(".").unwrap_err(),
-        PathParameterError::DotSegment(name) if name == "id"
-    ));
-    assert!(matches!(
-        item_endpoint("..").unwrap_err(),
-        PathParameterError::DotSegment(name) if name == "id"
-    ));
-    assert!(matches!(
-        item_endpoint("").unwrap_err(),
-        PathParameterError::Empty(name) if name == "id"
-    ));
-    assert!(matches!(
-        item_endpoint("a\tb").unwrap_err(),
-        PathParameterError::LineBreakOrTab(name) if name == "id"
-    ));
+fn refuses_unusable_values_as_missing() {
+    for value in [".", "..", "", "a\tb", "a\rb", "a\nb"] {
+        assert_eq!(
+            item_endpoint(value).unwrap_err().message,
+            "Required path parameter missing: id"
+        );
+    }
 }
