@@ -25,7 +25,6 @@ fn excludes_operations_marked_not_for_mcp() {
         &Service {
             id: "registry".to_string(),
             spec_path: "registry/openapi.json".to_string(),
-            hidden: Default::default(),
         },
     )
     .expect("catalog parses");

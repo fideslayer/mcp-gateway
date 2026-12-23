@@ -43,28 +43,3 @@ fn generated_flow_tools_recommend_horizontal_diagrams_without_direction_constrai
         assert!(source.get("enum").is_none());
     }
 }
-
-#[test]
-fn generated_catalog_hides_upload_run_artifact_and_keeps_registry_tools() {
-    let catalog = AvailableMcpToolCatalog::load_from_generated_catalog(&BTreeMap::from([(
-        "registry".to_string(),
-        "http://registry.test".to_string(),
-    )]))
-    .unwrap();
-    let names = catalog
-        .list_available_tools(true)
-        .into_iter()
-        .map(|tool| tool.name.into_owned())
-        .collect::<Vec<_>>();
-
-    assert!(
-        !names
-            .iter()
-            .any(|name| name == "registry__upload_run_artifact"),
-        "registry__upload_run_artifact must be absent: it is listed under hidden in openapi/services.json"
-    );
-    assert!(
-        names.iter().any(|name| name == "registry__get_run"),
-        "registry__get_run must be present: the generated catalog is empty or lost its registry tools"
-    );
-}

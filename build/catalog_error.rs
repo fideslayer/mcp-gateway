@@ -17,6 +17,8 @@ impl fmt::Display for Place {
 }
 
 /// Every way the catalog build can fail.
+///
+/// `Spec`, `Operation` and `DuplicateToolName` name the place of the failure.
 #[derive(Debug, Error)]
 pub enum CatalogError {
     #[error("{}: cannot read file: {source}; check that the file exists and is readable; for a spec file from a submodule, run `git submodule update --init --recursive`", path.display())]
@@ -75,10 +77,6 @@ pub enum CatalogError {
         "schema reference is unknown or unsupported: {name}; reference a whole schema in components.schemas, and add it there if missing"
     )]
     UnknownSchema { name: String },
-    #[error(
-        "service {0} hides {1}, which is not an exposed operation of this service; remove or rename it"
-    )]
-    UnknownHiddenOperation(String, String),
     #[error("{}: {source}", file.display())]
     Spec {
         file: PathBuf,

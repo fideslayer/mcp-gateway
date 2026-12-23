@@ -27,6 +27,8 @@ mod list_runs_query_schema_tests;
 #[cfg(test)]
 mod not_applicable_tool_tests;
 #[cfg(test)]
+mod registry_contract_tools_tests;
+#[cfg(test)]
 mod requires_workspace_selection_tests;
 #[cfg(test)]
 mod run_order_description_tests;
