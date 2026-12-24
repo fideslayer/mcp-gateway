@@ -3,9 +3,9 @@ use std::error::Error as _;
 use axum::{
     body::{Body, to_bytes},
     extract::Request,
-    http::{Method, StatusCode},
+    http::Method,
     middleware::Next,
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use http_body_util::LengthLimitError;
 use serde_json::{Value, json};
