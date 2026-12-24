@@ -8,7 +8,6 @@ use super::create_service_identity_assertion::{
     CHANNEL, CREDENTIAL_TYPE, NO_CLIENT, ServiceIdentityAssertion, ServiceIdentityAssertionError,
     VERSION,
 };
-use super::encode_profile_names::encoded_names;
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -19,7 +18,7 @@ impl ServiceIdentityAssertion {
             self.subject, self.workspace_id, self.issued_at, self.nonce
         );
         // Names join the signed payload only when the gateway has one, as the Registry expects.
-        let names = encoded_names(&self.profile);
+        let names = self.profile.encoded_names();
         if let Some((name, client_name)) = &names {
             payload = format!("{payload}\n{name}\n{client_name}");
         }
