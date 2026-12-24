@@ -64,9 +64,12 @@ async fn request_body_over_the_limit_gets_a_json_rpc_error_with_the_limit_and_a_
     let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let json: Value = serde_json::from_slice(&bytes).expect("the 413 answer is JSON");
     assert_eq!(json["jsonrpc"], "2.0");
-    assert_eq!(json["error"]["code"], INVALID_REQUEST);
+    assert_eq!(json["error"]["code"], -32600);
     let message = json["error"]["message"].as_str().unwrap();
     assert!(message.contains("8 MiB limit"), "{message}");
     assert!(message.contains("at most 5 MiB"), "{message}");
-    assert!(message.contains("Trace code: -"), "{message}");
+    assert_eq!(
+        json["error"]["data"]["trace_id"].as_str().unwrap().len(),
+        32
+    );
 }

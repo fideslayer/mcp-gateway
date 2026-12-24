@@ -1,6 +1,6 @@
-use rmcp::ErrorData as McpError;
 use serde_json::{Map, Value};
 
+use super::tool_error::ToolError;
 use crate::auth::AuthenticatedMcpPrincipal;
 
 /// Resolves an authorized workspace selected in the MCP tool arguments.
@@ -10,7 +10,7 @@ use crate::auth::AuthenticatedMcpPrincipal;
 pub(super) fn selected_workspace_id(
     arguments: &Map<String, Value>,
     principal: &AuthenticatedMcpPrincipal,
-) -> Result<String, McpError> {
+) -> Result<String, ToolError> {
     let grouped = |location: &str| {
         arguments
             .get(location)
@@ -27,26 +27,20 @@ pub(super) fn selected_workspace_id(
     .filter_map(Value::as_str)
     .filter(|value| !value.is_empty());
     let Some(selected) = candidates.next() else {
-        return Err(McpError::invalid_params("workspace_id is required", None));
+        return Err(ToolError::WorkspaceIdRequired);
     };
     if candidates.any(|other| other != selected) {
-        return Err(McpError::invalid_params(
-            "workspace selection conflict",
-            None,
-        ));
+        return Err(ToolError::WorkspaceSelectionConflict);
     }
     if !principal.workspace_ids.iter().any(|id| id == selected) {
-        return Err(McpError::invalid_params("workspace access denied", None));
+        return Err(ToolError::WorkspaceAccessDenied);
     }
     if principal
         .workspace_id
         .as_deref()
         .is_some_and(|id| id != selected)
     {
-        return Err(McpError::invalid_params(
-            "workspace selection conflict",
-            None,
-        ));
+        return Err(ToolError::WorkspaceSelectionConflict);
     }
     Ok(selected.into())
 }

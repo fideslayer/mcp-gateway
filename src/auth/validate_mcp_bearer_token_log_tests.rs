@@ -1,8 +1,8 @@
 use axum::{Router, body::Body, response::Response, routing::post};
 
 use super::{McpBearerTokenValidator, log_buffer_test_support::LogBuffer};
-
-const UNAVAILABLE: &str = "authentication service unavailable";
+use crate::error_reply::SignInFailure as Failure;
+const UNAVAILABLE: Failure = Failure::AuthServiceUnavailable;
 const REDIRECT: &str = "https://hop.example/login?code=abc123";
 const HOP: &str = "location=https://hop.example/login";
 
@@ -10,7 +10,7 @@ const HOP: &str = "location=https://hop.example/login";
 async fn reject_with(
     status: Option<u16>,
     location: Option<&'static str>,
-) -> (Result<(), &'static str>, String) {
+) -> (Result<(), Failure>, String) {
     let validator = McpBearerTokenValidator {
         auth_service_url: match status {
             Some(status) => {
@@ -60,7 +60,7 @@ fn assert_no_secrets(logs: &str) {
 #[tokio::test]
 async fn logs_redirect_hop_as_error_without_secrets_and_still_rejects_token() {
     let (result, logs) = reject_with(Some(307), Some(REDIRECT)).await;
-    assert_eq!(result, Err("token rejected"));
+    assert_eq!(result, Err(Failure::TokenRejected));
     assert_eq!(logs.matches("ERROR").count(), 1, "{logs}");
     assert_eq!(logs.matches("WARN").count(), 0, "{logs}");
     assert!(logs.contains("status=307"), "{logs}");
@@ -75,7 +75,7 @@ async fn logs_redirect_hop_as_error_without_secrets_and_still_rejects_token() {
 #[tokio::test]
 async fn logs_unauthorized_verify_as_warning_and_still_rejects_token() {
     let (result, logs) = reject_with(Some(401), None).await;
-    assert_eq!(result, Err("token rejected"));
+    assert_eq!(result, Err(Failure::TokenRejected));
     assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
     assert_eq!(logs.matches("ERROR").count(), 0, "{logs}");
     assert!(logs.contains("status=401"), "{logs}");
@@ -88,7 +88,7 @@ async fn failed_verify_calls_log_one_error_with_cause() {
     let cases = [
         (None, UNAVAILABLE, "reason=\"connect\""),
         (Some(200), UNAVAILABLE, "reason=\"decode\" status=200"),
-        (Some(503), "token rejected", "status=503"),
+        (Some(503), Failure::TokenRejected, "status=503"),
     ];
     for (status, error, cause) in cases {
         let (result, logs) = reject_with(status, None).await;
