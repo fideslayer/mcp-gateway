@@ -22,6 +22,7 @@ mod build_owning_service_request_tests;
 pub(crate) mod create_discovery_catalog_result;
 mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
+mod encode_profile_names;
 mod log_refused_path_parameter;
 mod map_owning_service_failure_to_tool_error;
 #[cfg(test)]
@@ -45,6 +46,8 @@ mod call_owning_service_test_support;
 mod call_owning_service_tests;
 #[cfg(test)]
 mod create_service_identity_assertion_tests;
+#[cfg(test)]
+mod create_service_identity_name_tests;
 #[cfg(test)]
 mod list_runs_query_tests;
 #[cfg(test)]

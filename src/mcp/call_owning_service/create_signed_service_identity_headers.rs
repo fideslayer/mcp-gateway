@@ -2,20 +2,27 @@ use hmac::{Hmac, KeyInit, Mac};
 use http::{HeaderMap, HeaderValue};
 use sha2::Sha256;
 
+use crate::auth::VerifiedProfile;
+
 use super::create_service_identity_assertion::{
     CHANNEL, CREDENTIAL_TYPE, NO_CLIENT, ServiceIdentityAssertion, ServiceIdentityAssertionError,
     VERSION,
 };
+use super::encode_profile_names::encoded_names;
 
 type HmacSha256 = Hmac<Sha256>;
 
 impl ServiceIdentityAssertion {
     pub(crate) fn signed_headers(&self) -> Result<HeaderMap, ServiceIdentityAssertionError> {
-        // The Registry verifies exactly these fields. Profile names are not signed, so they are not sent.
-        let payload = format!(
+        let mut payload = format!(
             "{VERSION}\n{}\n{}\n{}\n{}\n{CHANNEL}\n{CREDENTIAL_TYPE}\n{NO_CLIENT}",
             self.subject, self.workspace_id, self.issued_at, self.nonce
         );
+        // Names join the signed payload only when the gateway has one, as the Registry expects.
+        let names = encoded_names(&self.profile);
+        if let Some((name, client_name)) = &names {
+            payload = format!("{payload}\n{name}\n{client_name}");
+        }
         let mut mac = HmacSha256::new_from_slice(self.secret.as_bytes())
             .map_err(|_| ServiceIdentityAssertionError::SigningKey)?;
         mac.update(payload.as_bytes());
@@ -40,6 +47,16 @@ impl ServiceIdentityAssertion {
         ] {
             headers.insert(name, HeaderValue::from_str(&value)?);
         }
+        if let Some((name, client_name)) = names {
+            for (header, value) in [
+                ("x-fideslayer-context-name", name),
+                ("x-fideslayer-context-client-name", client_name),
+            ] {
+                let mut value = HeaderValue::from_str(&value)?;
+                value.set_sensitive(true);
+                headers.insert(header, value);
+            }
+        }
         Ok(headers)
     }
 }
@@ -49,9 +66,13 @@ pub(crate) fn signed_context_headers(
     secret: &str,
     subject: &str,
     workspace_id: Option<&str>,
+    extensions: &http::Extensions,
 ) -> Result<HeaderMap, ServiceIdentityAssertionError> {
     let Some(workspace_id) = workspace_id else {
         return Ok(HeaderMap::new());
     };
-    ServiceIdentityAssertion::new(secret, subject, workspace_id)?.signed_headers()
+    // Only the token verification writes this extension; tool arguments and client headers cannot.
+    let profile = extensions.get::<VerifiedProfile>().cloned();
+    ServiceIdentityAssertion::new(secret, subject, workspace_id, profile.unwrap_or_default())?
+        .signed_headers()
 }

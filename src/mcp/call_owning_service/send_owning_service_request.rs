@@ -47,6 +47,7 @@ impl McpGateway {
             &self.state.config.downstream_context_secret,
             &principal.subject,
             selected_workspace.as_deref(),
+            &parts.extensions,
         )
         .map_err(|error| signed_service_identity_headers_could_not_be_created(&error, parts))?;
         require_scope(principal, &self.state.config.required_scope)?;

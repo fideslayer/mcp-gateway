@@ -1,18 +1,22 @@
 use super::create_service_identity_assertion::ServiceIdentityAssertion;
+use crate::auth::VerifiedProfile;
 
-fn assertion() -> ServiceIdentityAssertion {
+fn assertion(profile: VerifiedProfile) -> ServiceIdentityAssertion {
     ServiceIdentityAssertion::with_parts(
         "test-secret",
         "user_123",
         "workspace_456",
         1_725_000_000,
         "nonce-abc",
+        profile,
     )
 }
 
 #[test]
 fn creates_canonical_signed_service_identity_headers() {
-    let headers = assertion().signed_headers().unwrap();
+    let headers = assertion(VerifiedProfile::default())
+        .signed_headers()
+        .unwrap();
 
     assert_eq!(headers["x-fideslayer-context-version"], "v2");
     assert_eq!(headers["x-fideslayer-context-sub"], "user_123");
