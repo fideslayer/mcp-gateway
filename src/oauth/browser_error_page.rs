@@ -3,23 +3,52 @@ use axum::{
     response::{Html, IntoResponse, Response},
 };
 
+use crate::request_trace_code::current_trace_code;
+
 const TEMPLATE: &str = include_str!("browser_error_page.html");
 const SETUP_GUIDE_URL: &str = "https://docs.fideslayer.com/mcp-account-access/";
 const APP_URL: &str = "https://app.fideslayer.com";
 
-/// Swiss error page for a browser on a gateway route. Inputs are fixed strings, never request data.
+/// The words of one error page. They are fixed strings, never request data.
+pub(crate) struct ErrorPage<'a> {
+    pub(crate) section: &'static str,
+    pub(crate) status_label: &'static str,
+    pub(crate) title: &'static str,
+    pub(crate) body: &'static str,
+    pub(crate) action: &'a str,
+}
+
+impl ErrorPage<'_> {
+    /// The gateway's one Swiss error page. It also writes to the browser console.
+    pub(crate) fn html(&self, trace_code: &str) -> Html<String> {
+        Html(
+            TEMPLATE
+                .replace("{{section}}", self.section)
+                .replace("{{status}}", self.status_label)
+                .replace("{{title}}", self.title)
+                .replace("{{body}}", self.body)
+                .replace("{{action}}", self.action)
+                .replace("{{trace_code}}", trace_code),
+        )
+    }
+}
+
 fn browser_error_page(
     status_label: &'static str,
     title: &'static str,
     body: &'static str,
     action: &str,
 ) -> Response {
-    let html = TEMPLATE
-        .replace("{{status}}", status_label)
-        .replace("{{title}}", title)
-        .replace("{{body}}", body)
-        .replace("{{action}}", action);
-    (StatusCode::BAD_REQUEST, Html(html)).into_response()
+    let trace_code = current_trace_code();
+    tracing::info!(trace_code = %trace_code, status_label, "browser error page shown");
+    let page = ErrorPage {
+        section: "Approve agent access",
+        status_label,
+        title,
+        body,
+        action,
+    };
+    (StatusCode::BAD_REQUEST, page.html(&trace_code)).into_response()
 }
 
 /// The request cannot go back to the app, so the browser gets this page, not a redirect.
