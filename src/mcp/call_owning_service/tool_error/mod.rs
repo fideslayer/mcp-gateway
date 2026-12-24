@@ -12,7 +12,7 @@ mod tests;
 pub(crate) enum ToolError {
     #[error("HTTP request context missing")]
     HttpRequestContextMissing,
-    #[error("tools/call")]
+    #[error("Tool not found")]
     ToolNotFound,
     #[error("Authentication context missing")]
     PrincipalMissing,

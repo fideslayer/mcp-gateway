@@ -12,7 +12,7 @@ use super::{
     create_discovery_catalog_result::create_discovery_catalog_result,
     create_signed_service_identity_headers::signed_context_headers,
     log_refused_path_parameter::log_refused_path_parameter,
-    map_owning_service_failure_to_mcp_error::{
+    map_owning_service_failure_to_tool_error::{
         owning_service_could_not_be_reached, owning_service_rejected_request,
         signed_service_identity_headers_could_not_be_created,
     },

@@ -35,6 +35,13 @@ fn refusals_are_failed_tool_results() {
             ToolError::MutationAuthorizationDenied,
             "Mutation authorization denied",
         ),
+        (
+            ToolError::ServiceRequestFailed {
+                status: 409,
+                detail: Some("Run already started".into()),
+            },
+            "Service request failed (HTTP 409): Run already started",
+        ),
     ] {
         let reply = error.into_reply::<CallToolResult>().unwrap();
         assert_eq!(reply, create_failed_mcp_tool_call_result(message));
@@ -53,4 +60,10 @@ fn protocol_errors_keep_their_code_and_carry_no_data() {
         let reply = error.into_reply::<CallToolResult>().unwrap_err();
         assert_eq!((reply.code, reply.data), (code, None));
     }
+}
+
+#[test]
+fn an_unknown_tool_reply_names_the_method() {
+    let reply = ToolError::ToolNotFound.into_mcp_error();
+    assert_eq!(reply.message, "tools/call");
 }

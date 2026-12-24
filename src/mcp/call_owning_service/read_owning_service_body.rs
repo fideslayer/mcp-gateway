@@ -7,7 +7,7 @@ use tracing::warn;
 
 use super::{
     create_discovery_catalog_result::DISCOVERY_TOKEN_HEADER,
-    map_owning_service_failure_to_mcp_error::owning_service_could_not_be_reached,
+    map_owning_service_failure_to_tool_error::owning_service_could_not_be_reached,
     tool_error::ToolError,
 };
 
