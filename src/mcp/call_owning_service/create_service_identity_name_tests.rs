@@ -48,3 +48,19 @@ fn absent_client_name_is_sent_as_an_empty_signed_value() {
         "cd5a5be4920f8f312893e5ad418bb932fc2b6e0168a783fdf0631a90d8b0d49f"
     );
 }
+
+#[test]
+fn absent_person_name_still_signs_the_client_label() {
+    let headers = assertion(VerifiedProfile {
+        name: None,
+        client_name: Some("Third-party MCP client".to_string()),
+    })
+    .signed_headers()
+    .unwrap();
+
+    assert_eq!(headers["x-fideslayer-context-name"], "");
+    assert_eq!(
+        headers["x-fideslayer-context-signature"],
+        "19ccadcf9dabaf10be0aebca08bb7f3d321e144e9b15ac1edab1689353a9ce7d"
+    );
+}
