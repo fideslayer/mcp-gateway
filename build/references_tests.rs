@@ -1,5 +1,5 @@
 use super::inline;
-use serde_json::{json, Map};
+use serde_json::{Map, json};
 
 #[test]
 fn keeps_sibling_key_order_after_a_ref() {
