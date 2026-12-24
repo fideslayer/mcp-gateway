@@ -32,7 +32,8 @@ mod read_owning_service_body;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
-mod unreachable_error_message;
+pub(crate) mod tool_error;
+mod unreachable_tool_error;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;

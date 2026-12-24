@@ -2,13 +2,13 @@ use crate::{
     mcp::available_mcp_tool_catalog::AvailableMcpTool, request_trace_code::request_trace_code,
 };
 use http::{HeaderMap, HeaderValue, request::Parts};
-use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::warn;
 
 use super::{
     create_discovery_catalog_result::DISCOVERY_TOKEN_HEADER,
     map_owning_service_failure_to_mcp_error::owning_service_could_not_be_reached,
+    tool_error::ToolError,
 };
 
 /// Reads the JSON body; a body that is not JSON becomes Null. A successful reply whose
@@ -17,7 +17,7 @@ pub(super) async fn read_owning_service_body(
     response: reqwest::Response,
     tool: &AvailableMcpTool,
     parts: &Parts,
-) -> Result<Value, McpError> {
+) -> Result<Value, ToolError> {
     let succeeded = response.status().is_success();
     if succeeded && tool.name == "registry__list_flows" {
         log_dropped_discovery_token(&tool.name, response.headers(), parts);
