@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::mcp::{
     McpGateway,
+    call_owning_service::tool_error::ToolError,
     custom_tools::{list_workspaces_service, list_workspaces_tool},
     list_available_mcp_tools::find_available_mcp_tool,
     select_available_mcp_tool::requested_available_mcp_tool,
@@ -36,7 +37,9 @@ pub(super) async fn call_tool(
         let can_write = principal.can_write(&gateway.state.config.write_scope);
         Some((principal.subject.clone(), can_write))
     });
-    let result = dispatch_tool_call(gateway, request, context).await;
+    let result = dispatch_tool_call(gateway, request, context)
+        .await
+        .or_else(ToolError::into_reply);
     let result = trace_error_reply::add_trace_code(result, &trace_code, &tool);
     if let Some((distinct_id, can_write)) = attribution {
         let outcome = tool_call_outcome(&result);
@@ -70,18 +73,16 @@ async fn dispatch_tool_call(
     gateway: &McpGateway,
     request: CallToolRequestParams,
     context: RequestContext<RoleServer>,
-) -> Result<CallToolResponse, McpError> {
+) -> Result<CallToolResponse, ToolError> {
     let parts = context
         .extensions
         .get::<Parts>()
-        .ok_or_else(|| McpError::internal_error("HTTP request context missing", None))?;
+        .ok_or(ToolError::HttpRequestContextMissing)?;
+    let principal = gateway.authenticated_mcp_principal(parts)?;
     if request.name == list_workspaces_tool::NAME {
-        let principal = gateway.authenticated_mcp_principal(parts)?;
         return Ok(list_workspaces_service::call(principal).into());
     }
-    let can_write = gateway
-        .authenticated_mcp_principal(parts)?
-        .can_write(&gateway.state.config.write_scope);
+    let can_write = principal.can_write(&gateway.state.config.write_scope);
     let tool =
         requested_available_mcp_tool(&gateway.state.catalog, &request.name, can_write)?.clone();
     gateway

@@ -49,7 +49,8 @@ async fn a_service_that_never_answers_ends_the_call() {
     let error = tokio::time::timeout(Duration::from_secs(600), call)
         .await
         .expect("the client has no time limit")
-        .unwrap_err();
+        .unwrap_err()
+        .into_mcp_error();
     assert_eq!(
         error.message,
         "The service did not answer in time. Try again."
@@ -77,7 +78,8 @@ async fn a_mutation_whose_reply_body_stalls_may_already_be_done() {
     let tool = mutating_available_mcp_tool(url);
     let error = read_owning_service_body(response, &tool, &parts)
         .await
-        .unwrap_err();
+        .unwrap_err()
+        .into_mcp_error();
     assert!(
         error.message.contains("may already be done"),
         "{}",

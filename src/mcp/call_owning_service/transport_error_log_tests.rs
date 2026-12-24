@@ -3,7 +3,7 @@ use std::sync::Arc;
 use http::request::Request;
 use serde_json::json;
 
-use super::{downstream_error_summary, rejected_request_message};
+use super::{downstream_error_summary, rejected_request_error};
 use crate::auth::{AuthenticatedMcpPrincipal, log_buffer_test_support::LogBuffer};
 use crate::mcp::{
     AppState, McpGateway,
@@ -51,7 +51,8 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
             &request.into_parts().0,
         )
         .await
-        .unwrap_err();
+        .unwrap_err()
+        .into_mcp_error();
 
     let logs = logs.contents();
     assert!(logs.contains("reason=connect"), "{logs}");
@@ -64,14 +65,16 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
 #[test]
 fn names_status_and_downstream_error_in_rejection_message() {
     assert_eq!(
-        rejected_request_message(
+        rejected_request_error(
             reqwest::StatusCode::BAD_REQUEST,
             &serde_json::json!({ "error": "only a ready local_agent Run accepts a submitted result" }),
-        ),
+        )
+        .to_string(),
         "Service request failed (HTTP 400): only a ready local_agent Run accepts a submitted result"
     );
     assert_eq!(
-        rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({})),
+        rejected_request_error(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({}))
+            .to_string(),
         "Service request failed (HTTP 401)"
     );
 }

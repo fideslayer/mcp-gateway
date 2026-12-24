@@ -1,5 +1,7 @@
 use rmcp::ErrorData as McpError;
 
+use super::tool_error::ToolError;
+
 use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::read_only_available_mcp_tool;
 
 fn endpoint_with(template: &str, path: serde_json::Value) -> Result<String, McpError> {
@@ -7,6 +9,7 @@ fn endpoint_with(template: &str, path: serde_json::Value) -> Result<String, McpE
     tool.path = template.into();
     let arguments = serde_json::Map::from_iter([("path".to_owned(), path)]);
     super::build_owning_service_request::endpoint(&tool, &arguments)
+        .map_err(ToolError::into_mcp_error)
 }
 
 #[test]

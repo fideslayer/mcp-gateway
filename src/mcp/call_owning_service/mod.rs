@@ -23,7 +23,7 @@ pub(crate) mod create_discovery_catalog_result;
 mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
 mod log_refused_path_parameter;
-mod map_owning_service_failure_to_mcp_error;
+mod map_owning_service_failure_to_tool_error;
 #[cfg(test)]
 #[path = "owning_service_rejection_log_tests.rs"]
 mod owning_service_rejection_log_tests;
@@ -32,7 +32,8 @@ mod read_owning_service_body;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
-mod unreachable_error_message;
+pub(crate) mod tool_error;
+mod unreachable_tool_error;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
