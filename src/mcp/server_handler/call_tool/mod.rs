@@ -23,21 +23,21 @@ mod trace_error_reply;
 pub(super) async fn call_tool(
     gateway: &McpGateway,
     request: CallToolRequestParams,
-    context: RequestContext<RoleServer>,
+    mut context: RequestContext<RoleServer>,
 ) -> Result<CallToolResponse, McpError> {
     let started_at = chrono::Utc::now();
     let started = Instant::now();
     let known_tool = request.name == list_workspaces_tool::NAME
         || find_available_mcp_tool(&gateway.state.catalog, &request.name, true).is_some();
     let tool = reported_tool_name(&request.name, known_tool);
-    let trace_code = trace_error_reply::trace_code_of(&context);
+    let trace_code = trace_error_reply::trace_code_of(&mut context);
     let attribution = context.extensions.get::<Parts>().and_then(|parts| {
         let principal = gateway.authenticated_mcp_principal(parts).ok()?;
         let can_write = principal.can_write(&gateway.state.config.write_scope);
         Some((principal.subject.clone(), can_write))
     });
     let result = dispatch_tool_call(gateway, request, context).await;
-    let result = trace_error_reply::add_trace_code(result, trace_code.as_deref(), &tool);
+    let result = trace_error_reply::add_trace_code(result, &trace_code, &tool);
     if let Some((distinct_id, can_write)) = attribution {
         let outcome = tool_call_outcome(&result);
         emit_tool_call_event(

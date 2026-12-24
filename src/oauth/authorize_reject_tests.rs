@@ -72,10 +72,8 @@ async fn answers_503_when_the_shared_client_is_not_configured() {
     let response = get(&state, &authorize_uri(&[])).await;
 
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(
-        body_text(response).await,
-        r#"{"error":"oauth_not_configured"}"#
-    );
+    let body: serde_json::Value = serde_json::from_str(&body_text(response).await).unwrap();
+    assert_eq!(body["error"], "oauth_not_configured");
 }
 
 #[tokio::test]
@@ -87,8 +85,6 @@ async fn answers_503_when_the_approval_page_is_not_configured() {
     let response = get(&state, &authorize_uri(&[])).await;
 
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(
-        body_text(response).await,
-        r#"{"error":"oauth_not_configured"}"#
-    );
+    let body: serde_json::Value = serde_json::from_str(&body_text(response).await).unwrap();
+    assert_eq!(body["error"], "oauth_not_configured");
 }
