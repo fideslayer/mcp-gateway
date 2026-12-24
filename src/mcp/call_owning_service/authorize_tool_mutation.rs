@@ -1,7 +1,7 @@
 use http::request::Parts;
-use rmcp::model::CallToolResult;
 use tracing::Span;
 
+use super::tool_error::ToolError;
 use crate::{
     auth_service_outage::log_auth_service_outage,
     gateway_configuration::GatewayConfiguration,
@@ -9,7 +9,6 @@ use crate::{
     mcp::{
         authorize_mutation::{authorization_request, authorize},
         available_mcp_tool_catalog::AvailableMcpTool,
-        create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
     },
 };
 
@@ -20,19 +19,15 @@ pub(super) async fn authorize_tool_mutation(
     parts: &Parts,
     client: &reqwest::Client,
     config: &GatewayConfiguration,
-) -> Result<(), Box<CallToolResult>> {
+) -> Result<(), ToolError> {
     if tool.read_only {
         return Ok(());
     }
     let Some(workspace_id) = workspace_id else {
-        return Err(Box::new(create_failed_mcp_tool_call_result(
-            "Workspace selection required",
-        )));
+        return Err(ToolError::MutationWorkspaceRequired);
     };
     let Some(bearer_token) = parts.headers.get(http::header::AUTHORIZATION) else {
-        return Err(Box::new(create_failed_mcp_tool_call_result(
-            "Authentication context missing",
-        )));
+        return Err(ToolError::MutationBearerMissing);
     };
     let allowed = authorize(
         client,
@@ -44,18 +39,14 @@ pub(super) async fn authorize_tool_mutation(
     .await;
     match allowed {
         Ok(true) => Ok(()),
-        Ok(false) => Err(Box::new(create_failed_mcp_tool_call_result(
-            "Mutation authorization denied",
-        ))),
+        Ok(false) => Err(ToolError::MutationAuthorizationDenied),
         Err(outage) => {
             // rmcp runs handlers on spawned tasks, so the current span is not the request span.
             let span = parts.extensions.get::<GatewayRequestSpan>();
             let span = span.map_or_else(Span::current, |request| request.0.clone());
             log_auth_service_outage("authorize", outage, &span);
             mark_request_span_failed_as(&parts.extensions, "Auth Service request failed");
-            Err(Box::new(create_failed_mcp_tool_call_result(
-                "Authorization service unavailable. Try again.",
-            )))
+            Err(ToolError::MutationAuthorizationUnavailable)
         }
     }
 }

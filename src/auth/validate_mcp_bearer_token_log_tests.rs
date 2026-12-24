@@ -1,17 +1,16 @@
 use axum::{Router, body::Body, response::Response, routing::post};
 
-use super::validate_mcp_bearer_token::BearerTokenError;
 use super::{McpBearerTokenValidator, log_buffer_test_support::LogBuffer};
-
+use crate::error_reply::SignInFailure as Failure;
 const REDIRECT: &str = "https://hop.example/login?code=abc123";
 const HOP: &str = "status=307 location=https://hop.example/login server=fake-edge via=1.1 fake-hop";
-const OUTAGE: Result<(), BearerTokenError> = Err(BearerTokenError::ServiceUnavailable(5));
+const OUTAGE: Result<(), Failure> = Err(Failure::AuthServiceUnavailable { retry_after: 5 });
 
 /// Runs one verify call against a fake Auth Service. `None` leaves the port closed.
 async fn reject_with(
     status: Option<u16>,
     location: Option<&'static str>,
-) -> (Result<(), BearerTokenError>, String) {
+) -> (Result<(), Failure>, String) {
     let validator = McpBearerTokenValidator {
         auth_service_url: match status {
             Some(status) => {
@@ -74,7 +73,7 @@ async fn logs_redirect_hop_as_an_outage_error_without_secrets() {
 #[tokio::test]
 async fn logs_unauthorized_verify_as_warning_and_still_rejects_token() {
     let (result, logs) = reject_with(Some(401), None).await;
-    assert_eq!(result, Err(BearerTokenError::Rejected("token rejected")));
+    assert_eq!(result, Err(Failure::TokenRejected));
     assert_eq!(logs.matches("WARN").count(), 1, "{logs}");
     assert_eq!(logs.matches("ERROR").count(), 0, "{logs}");
     assert!(logs.contains("status=401"), "{logs}");

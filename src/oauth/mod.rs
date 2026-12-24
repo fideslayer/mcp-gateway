@@ -6,6 +6,7 @@ mod authorize_query;
 mod authorize_redirect;
 mod binding_cookie;
 mod browser_error_page;
+pub(crate) use browser_error_page::ErrorPage;
 mod callback_redirect;
 mod client_redirect_uri;
 mod discovery;
@@ -85,6 +86,8 @@ mod token_revoke_status_tests;
 mod token_revoke_test_support;
 #[cfg(test)]
 mod token_revoke_tests;
+#[cfg(test)]
+mod token_revoke_trace_tests;
 #[cfg(test)]
 mod token_revoke_upstream_tests;
 

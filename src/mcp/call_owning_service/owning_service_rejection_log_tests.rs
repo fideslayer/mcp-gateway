@@ -8,7 +8,7 @@ use tracing_subscriber::layer::SubscriberExt;
 
 use super::{
     log_refused_path_parameter::log_refused_path_parameter,
-    map_owning_service_failure_to_mcp_error::owning_service_rejected_request,
+    map_owning_service_failure_to_tool_error::owning_service_rejected_request,
 };
 use crate::auth::log_buffer_test_support::LogBuffer;
 use crate::gateway_request_trace::GatewayRequestSpan;

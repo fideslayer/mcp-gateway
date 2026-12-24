@@ -1,6 +1,7 @@
 mod auth;
 mod auth_service_outage;
 mod brand_icon;
+mod error_reply;
 mod gateway_configuration;
 mod gateway_observability;
 mod gateway_request_trace;
@@ -68,6 +69,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )),
         None => app,
     };
+    let app = error_reply::explain_refusals(app);
     let app = gateway_request_trace::trace_gateway_requests(app);
     let listener = TcpListener::bind(bind).await?;
     info!(%bind, "FidesLayer MCP gateway listening");

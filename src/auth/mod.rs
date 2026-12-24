@@ -2,8 +2,8 @@ mod authenticate_mcp_request;
 mod authenticated_mcp_principal;
 mod authenticated_principal_from_verification_response;
 mod authentication_service_verification_response;
-mod bearer_token_error;
 mod log_unusable_verification;
+mod sign_in_outage;
 mod validate_mcp_bearer_token;
 
 pub use authenticate_mcp_request::authenticate_mcp_request;

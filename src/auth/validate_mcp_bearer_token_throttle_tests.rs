@@ -2,7 +2,8 @@ use std::future::IntoFuture;
 
 use axum::{Router, http::StatusCode, routing::post};
 
-use super::{McpBearerTokenValidator, validate_mcp_bearer_token::BearerTokenError};
+use super::McpBearerTokenValidator;
+use crate::error_reply::SignInFailure;
 
 #[tokio::test]
 async fn a_408_or_429_verify_answer_is_an_outage_not_a_rejected_token() {
@@ -27,7 +28,7 @@ async fn a_408_or_429_verify_answer_is_an_outage_not_a_rejected_token() {
         server.abort();
         assert_eq!(
             result,
-            Err(BearerTokenError::ServiceUnavailable(5)),
+            Err(SignInFailure::AuthServiceUnavailable { retry_after: 5 }),
             "{status}"
         );
     }

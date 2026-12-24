@@ -1,14 +1,14 @@
 use serde_json::{Map, Value};
 
+use super::tool_error::ToolError;
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
-use rmcp::ErrorData as McpError;
 
 pub(super) fn endpoint(
     tool: &AvailableMcpTool,
     arguments: &Map<String, Value>,
-) -> Result<String, McpError> {
+) -> Result<String, ToolError> {
     if arguments.get("path").is_some_and(|path| !path.is_object()) {
-        return Err(McpError::invalid_params("path must be an object", None));
+        return Err(ToolError::ArgumentGroupNotObject("path"));
     }
     let values = object(arguments, "path");
     let mut path = String::new();
@@ -19,8 +19,9 @@ pub(super) fn endpoint(
         };
         let value = values
             .and_then(|values| values.get(name))
-            .ok_or_else(|| missing_path_value(name))?;
-        let segment = path_segment(value).ok_or_else(|| unusable_path_value(name))?;
+            .ok_or_else(|| ToolError::MissingPathParameter(name.into()))?;
+        let segment =
+            path_segment(value).ok_or_else(|| ToolError::UnusablePathParameter(name.into()))?;
         path.push_str(literal);
         path.push_str(&segment);
         rest = tail;
@@ -58,17 +59,4 @@ fn path_segment(value: &Value) -> Option<String> {
     let mut url = url::Url::parse("http://localhost/").ok()?;
     url.path_segments_mut().ok()?.push(&text);
     Some(url.path().trim_start_matches('/').to_owned())
-}
-
-fn missing_path_value(name: &str) -> McpError {
-    McpError::invalid_params(format!("Required path parameter missing: {name}"), None)
-}
-
-fn unusable_path_value(name: &str) -> McpError {
-    McpError::invalid_params(
-        format!(
-            "Path parameter value cannot be used: {name}. Send a string, number or boolean that is not empty, `.` or `..` and has no tab or line break."
-        ),
-        None,
-    )
 }

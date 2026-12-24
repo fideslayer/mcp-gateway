@@ -30,7 +30,7 @@ async fn a_408_or_429_authorize_answer_is_an_outage_not_a_denial() {
         )
         .await;
         server.abort();
-        let text = serde_json::to_string(&*result.unwrap_err()).unwrap();
+        let text = result.unwrap_err().to_string();
         assert!(
             text.contains("Authorization service unavailable"),
             "{status}: {text}"

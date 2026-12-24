@@ -1,3 +1,4 @@
+use crate::error_reply::SignInFailure;
 use http::StatusCode;
 use reqwest::Client;
 
@@ -6,14 +7,13 @@ use crate::{
     gateway_configuration::GatewayConfiguration,
 };
 
-pub use super::bearer_token_error::BearerTokenError;
 use super::{
     AuthenticatedMcpPrincipal,
     authentication_service_verification_response::{
         AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
     },
-    bearer_token_error::{reply_unreadable, send_failed},
     log_unusable_verification::log_unusable_verification,
+    sign_in_outage::{reply_unreadable, send_failed},
 };
 
 #[derive(Clone)]
@@ -49,12 +49,12 @@ impl McpBearerTokenValidator {
     pub async fn validate_mcp_bearer_token(
         &self,
         headers: &http::HeaderMap,
-    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), BearerTokenError> {
+    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), SignInFailure> {
         let authorization = headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
             .filter(|value| value.starts_with("Bearer "))
-            .ok_or("missing bearer token")?;
+            .ok_or(SignInFailure::MissingBearerToken)?;
         let url = format!("{}/v1/verify", self.auth_service_url.trim_end_matches('/'));
         let response =
             crate::gateway_observability::request(&self.client, reqwest::Method::POST, url)
@@ -74,8 +74,10 @@ impl McpBearerTokenValidator {
         if refused || response.status() != StatusCode::OK {
             log_unusable_verification(&response, refused);
             return Err(match refused {
-                true => BearerTokenError::Rejected("token rejected"),
-                false => BearerTokenError::ServiceUnavailable(retry_after_secs(response.headers())),
+                true => SignInFailure::TokenRejected,
+                false => SignInFailure::AuthServiceUnavailable {
+                    retry_after: retry_after_secs(response.headers()),
+                },
             });
         }
         let verified_principal = response

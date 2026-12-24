@@ -1,4 +1,6 @@
 use rmcp::ErrorData as McpError;
+
+use super::tool_error::ToolError;
 use serde_json::json;
 
 use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::read_only_available_mcp_tool;
@@ -14,6 +16,7 @@ fn item_value(id: &serde_json::Value) -> Result<String, McpError> {
     tool.path = "/items/{id}".into();
     let arguments = serde_json::from_value(serde_json::json!({ "path": { "id": id } })).unwrap();
     super::build_owning_service_request::endpoint(&tool, &arguments)
+        .map_err(ToolError::into_mcp_error)
 }
 
 #[test]
@@ -78,7 +81,7 @@ fn missing_value_is_refused_by_name() {
     let arguments = serde_json::Map::new();
     let error = super::build_owning_service_request::endpoint(&tool, &arguments).unwrap_err();
 
-    assert_eq!(error.message, "Required path parameter missing: id");
+    assert_eq!(error.to_string(), "Required path parameter missing: id");
 }
 
 #[test]

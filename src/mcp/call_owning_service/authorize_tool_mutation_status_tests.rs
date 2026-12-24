@@ -64,7 +64,7 @@ async fn check_status(status: StatusCode) -> (String, String, Status, String) {
     .await;
     server.abort();
     drop(parts);
-    let text = serde_json::to_string(&result.err()).unwrap();
+    let text = result.map_or_else(|denial| denial.to_string(), |()| String::new());
     let exported = exporter.get_finished_spans().unwrap().remove(0);
     let trace_id = exported.span_context.trace_id().to_string();
     (text, logs.contents(), exported.status, trace_id)

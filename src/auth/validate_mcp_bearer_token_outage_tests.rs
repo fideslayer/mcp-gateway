@@ -2,13 +2,11 @@ use std::future::IntoFuture;
 
 use axum::{Router, http::StatusCode, routing::post};
 
-use super::{
-    McpBearerTokenValidator, log_buffer_test_support::LogBuffer,
-    validate_mcp_bearer_token::BearerTokenError,
-};
+use super::{McpBearerTokenValidator, log_buffer_test_support::LogBuffer};
+use crate::error_reply::SignInFailure;
 
 /// Validates one token against `auth_service_url` and returns the result and the logs.
-async fn validate_against(auth_service_url: String) -> (Result<(), BearerTokenError>, String) {
+async fn validate_against(auth_service_url: String) -> (Result<(), SignInFailure>, String) {
     let validator = McpBearerTokenValidator {
         auth_service_url,
         auth_service_api_key: "test-service-key".into(),
@@ -39,11 +37,17 @@ async fn a_server_error_or_unreachable_verify_is_an_outage_not_a_rejected_token(
     let server = tokio::spawn(axum::serve(listener, app).into_future());
     let (result, _) = validate_against(format!("http://{address}")).await;
     server.abort();
-    assert_eq!(result, Err(BearerTokenError::ServiceUnavailable(5)));
+    assert_eq!(
+        result,
+        Err(SignInFailure::AuthServiceUnavailable { retry_after: 5 })
+    );
 
     // Port 1 refuses the connection, so the verify call fails in the transport.
     let (result, _) = validate_against("http://127.0.0.1:1".into()).await;
-    assert_eq!(result, Err(BearerTokenError::ServiceUnavailable(5)));
+    assert_eq!(
+        result,
+        Err(SignInFailure::AuthServiceUnavailable { retry_after: 5 })
+    );
 }
 
 #[tokio::test]

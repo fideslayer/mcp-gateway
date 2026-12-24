@@ -8,9 +8,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use crate::gateway_request_trace::mark_request_span_failed;
-
-use super::{McpBearerTokenValidator, validate_mcp_bearer_token::BearerTokenError};
+use super::McpBearerTokenValidator;
+use crate::{
+    error_reply::{RefusalReason, SignInFailure},
+    gateway_request_trace::mark_request_span_failed,
+};
 
 pub async fn authenticate_mcp_request(
     State(token_validator): State<Arc<McpBearerTokenValidator>>,
@@ -33,19 +35,20 @@ pub async fn authenticate_mcp_request(
             request.extensions_mut().insert(profile);
             next.run(request).await
         }
-        Err(BearerTokenError::ServiceUnavailable(retry_after)) => {
+        Err(failure @ SignInFailure::AuthServiceUnavailable { retry_after }) => {
             // Our outage, not a refused token: no WWW-Authenticate, so a client keeps its token.
             mark_request_span_failed(request.extensions());
-            (
+            let mut response = (
                 StatusCode::SERVICE_UNAVAILABLE,
                 [(RETRY_AFTER, retry_after.to_string())],
-                "Sign-in is temporarily unavailable. Try again shortly.",
             )
-                .into_response()
+                .into_response();
+            response
+                .extensions_mut()
+                .insert(RefusalReason::SignIn(failure));
+            response
         }
-        Err(BearerTokenError::Rejected(message)) => {
-            // The reason is a fixed, credential-free label; never log the token.
-            tracing::warn!(reason = message, "mcp bearer token rejected");
+        Err(failure) => {
             let mut headers = HeaderMap::new();
             let challenge = format!(
                 "Bearer resource_metadata=\"{}\"",
@@ -54,7 +57,13 @@ pub async fn authenticate_mcp_request(
             if let Ok(value) = HeaderValue::from_str(&challenge) {
                 headers.insert("www-authenticate", value);
             }
-            (StatusCode::UNAUTHORIZED, headers, message).into_response()
+            // The reason is a fixed, credential-free case. The refusal layer explains
+            // and logs this reply once, with its trace code.
+            let mut response = (StatusCode::UNAUTHORIZED, headers).into_response();
+            response
+                .extensions_mut()
+                .insert(RefusalReason::SignIn(failure));
+            response
         }
     }
 }

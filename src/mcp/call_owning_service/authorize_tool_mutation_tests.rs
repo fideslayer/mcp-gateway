@@ -35,7 +35,7 @@ async fn check_mutation_against(auth_service_url: String) -> (String, String) {
     .await;
     let text = match result {
         Ok(()) => String::new(),
-        Err(denial) => serde_json::to_string(&*denial).unwrap(),
+        Err(denial) => denial.to_string(),
     };
     (text, logs.contents())
 }
