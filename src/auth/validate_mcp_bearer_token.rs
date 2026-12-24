@@ -1,3 +1,4 @@
+use crate::error_reply::SignInFailure;
 use reqwest::Client;
 
 use crate::gateway_configuration::GatewayConfiguration;
@@ -44,12 +45,12 @@ impl McpBearerTokenValidator {
     pub async fn validate_mcp_bearer_token(
         &self,
         headers: &http::HeaderMap,
-    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), &'static str> {
+    ) -> Result<(AuthenticatedMcpPrincipal, VerifiedProfile), SignInFailure> {
         let authorization = headers
             .get("authorization")
             .and_then(|value| value.to_str().ok())
             .filter(|value| value.starts_with("Bearer "))
-            .ok_or("missing bearer token")?;
+            .ok_or(SignInFailure::MissingBearerToken)?;
         let url = format!("{}/v1/verify", self.auth_service_url.trim_end_matches('/'));
         let response =
             crate::gateway_observability::request(&self.client, reqwest::Method::POST, url)
@@ -62,10 +63,10 @@ impl McpBearerTokenValidator {
                 .inspect_err(|error| {
                     log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
                 })
-                .map_err(|_| "authentication service unavailable")?;
+                .map_err(|_| SignInFailure::AuthServiceUnavailable)?;
         if !response.status().is_success() {
             log_rejected_verification(&response);
-            return Err("token rejected");
+            return Err(SignInFailure::TokenRejected);
         }
         let status = response.status();
         let verified_principal = response
@@ -78,7 +79,7 @@ impl McpBearerTokenValidator {
                     Some(status.as_u16()),
                 );
             })
-            .map_err(|_| "authentication service unavailable")?;
+            .map_err(|_| SignInFailure::AuthServiceUnavailable)?;
         let profile = Self::profile_from_verification_response(&verified_principal);
         let principal = Self::authenticated_principal_from_verification_response(
             verified_principal,

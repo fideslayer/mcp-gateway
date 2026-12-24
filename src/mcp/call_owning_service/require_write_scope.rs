@@ -1,26 +1,23 @@
-use rmcp::model::CallToolResult;
+use super::tool_error::ToolError;
+use crate::{auth::AuthenticatedMcpPrincipal, mcp::available_mcp_tool_catalog::AvailableMcpTool};
 
-use crate::{
-    auth::AuthenticatedMcpPrincipal,
-    mcp::{
-        available_mcp_tool_catalog::AvailableMcpTool,
-        create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
-    },
-};
-
-pub(super) fn missing_write_eligibility(
+pub(super) fn require_write_eligibility(
     tool: &AvailableMcpTool,
     principal: &AuthenticatedMcpPrincipal,
     write_scope: &str,
-) -> Option<CallToolResult> {
-    (!tool.read_only && !principal.can_write(write_scope))
-        .then(|| create_failed_mcp_tool_call_result("Effective write capability missing"))
+) -> Result<(), ToolError> {
+    if !tool.read_only && !principal.can_write(write_scope) {
+        return Err(ToolError::WriteCapabilityMissing);
+    }
+    Ok(())
 }
 
-pub(super) fn missing_required_scope(
+pub(super) fn require_scope(
     principal: &AuthenticatedMcpPrincipal,
     required_scope: &str,
-) -> Option<CallToolResult> {
-    (!principal.scopes.iter().any(|scope| scope == required_scope))
-        .then(|| create_failed_mcp_tool_call_result("Required scope missing"))
+) -> Result<(), ToolError> {
+    if !principal.scopes.iter().any(|scope| scope == required_scope) {
+        return Err(ToolError::RequiredScopeMissing);
+    }
+    Ok(())
 }

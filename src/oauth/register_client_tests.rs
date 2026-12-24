@@ -32,5 +32,17 @@ async fn answers_503_when_the_shared_client_is_not_configured() {
     .await;
 
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(body, serde_json::json!({"error": "oauth_not_configured"}));
+    assert_eq!(body["error"], "oauth_not_configured");
+}
+
+#[tokio::test]
+async fn an_oversize_registration_gets_an_oauth_error() {
+    let body = " ".repeat(3 * 1024 * 1024);
+
+    let (status, body) = register(Some("shared-public-client"), &body).await;
+
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(body["error"], "invalid_request");
+    assert!(body["error_description"].is_string());
+    assert!(body["trace_id"].is_string());
 }
