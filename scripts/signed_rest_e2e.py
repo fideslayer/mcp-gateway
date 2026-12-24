@@ -34,7 +34,8 @@ Authorization header crosses the Gateway -> Registry boundary.
 
 Coverage: Auth canonical subject/membership, unchanged direct bearer export,
 generated export/system creation, Flow instructions round-trip and import-plan;
-missing/wrong key, missing/tampered/expired signature, malformed Authorization
+missing/wrong key, missing/tampered/expired signature, tampered channel/credential/client,
+malformed Authorization
 no-downgrade, workspace mismatch, nonmember and wrong Auth service key. Rejected
 writes must leave export unchanged. Owner/member/archived policy and additional
 signature edges are protected in owning service unit suites. No finite suite
@@ -178,6 +179,8 @@ async def exercise(auth_url, registry_url, gateway_url, token, red):
 def rejection_headers(wid):
     for label, key, value in [('missing key', 'x-mcp-api-key', None), ('wrong key', 'x-mcp-api-key', 'wrong'),
         ('missing signature', 'x-fideslayer-context-signature', None), ('tampered signature', 'x-fideslayer-context-signature', '0' * 64),
+        ('tampered channel', 'x-fideslayer-context-channel', 'api'), ('tampered credential type', 'x-fideslayer-context-credential-type', 'session'),
+        ('tampered client', 'x-fideslayer-context-client', 'other-client'),
         ('malformed Authorization no downgrade', 'authorization', 'Basic malformed')]:
         headers = signed('auth0|signed-rest-e2e', wid)
         if value is None: headers.pop(key)
@@ -188,7 +191,14 @@ def rejection_headers(wid):
     yield 'nonmember', signed('auth0|stranger', wid)
 
 
+def check_v2_vector():
+    # Pins the v2 header builder to the Gateway Rust vector in create_service_identity_assertion_tests.rs.
+    headers = signed_v2_headers(b'test-secret', 'user_123', 'workspace_456', '1725000000', 'nonce-abc')
+    checked('v2 signature matches Gateway Rust vector', headers['x-fideslayer-context-signature'], '7a73d6facb101d531ba24695eb72c8871f635a31cb9f1c3a0c731436fe9d73c4')
+
+
 def main():
+    check_v2_vector()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ['auth-bin', 'registry-bin', 'gateway-bin', 'postgres-container']:
         parser.add_argument('--' + name, required=True)
