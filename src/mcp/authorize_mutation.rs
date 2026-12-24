@@ -2,7 +2,7 @@ use reqwest::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    auth_service_outage::{AUTH_SERVICE_TIMEOUT, AuthServiceOutage},
+    auth_service_outage::{AUTH_SERVICE_TIMEOUT, AuthServiceOutage, trace_code},
     mcp::available_mcp_tool_catalog::AvailableMcpTool,
     trusted_http_client::transport_error_kind,
 };
@@ -66,9 +66,11 @@ pub(super) async fn authorize(
     let status = response.status();
     if status == StatusCode::UNAUTHORIZED {
         // A denial for the caller, but an error for us: 401 can also mean a refused Gateway key.
+        let trace_code = trace_code(&tracing::Span::current()).map(tracing::field::display);
         tracing::error!(
             call = "authorize",
             status = status.as_u16(),
+            trace_code,
             "auth service call failed"
         );
         return Ok(false);

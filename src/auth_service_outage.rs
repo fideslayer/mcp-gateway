@@ -9,13 +9,16 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 pub(crate) const AUTH_SERVICE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Why an Auth Service call gave no usable answer. Holds kinds and codes, never the URL.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum AuthServiceOutage {
     /// Transport failure kind from `transport_error_kind`, e.g. "timeout" or "connect".
+    #[error("auth service call failed in transport: {0}")]
     Transport(&'static str),
     /// Auth Service answered with a status its contract does not give for a decision or a refusal.
+    #[error("auth service answered with unexpected status {0}")]
     Status(u16),
     /// Auth Service answered, but the reply could not be read as expected.
+    #[error("auth service reply could not be read: {0}")]
     Unreadable(&'static str),
 }
 

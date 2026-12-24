@@ -1,6 +1,7 @@
 /// Why the sign-in check refused a request. `src/auth` returns it, so a new or
 /// renamed case cannot fall back to another message without a compile error.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{}", RefusalReason::SignIn(*self).label())]
 pub(crate) enum SignInFailure {
     MissingBearerToken,
     TokenRejected,
