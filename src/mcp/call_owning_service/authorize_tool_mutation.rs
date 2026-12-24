@@ -29,21 +29,22 @@ pub(super) async fn authorize_tool_mutation(
     let Some(bearer_token) = parts.headers.get(http::header::AUTHORIZATION) else {
         return Err(ToolError::MutationBearerMissing);
     };
+    // rmcp runs handlers on spawned tasks, so the current span is not the request span.
+    let span = parts.extensions.get::<GatewayRequestSpan>();
+    let span = span.map_or_else(Span::current, |request| request.0.clone());
     let allowed = authorize(
         client,
         &config.auth_service_url,
         &config.auth_service_api_key,
         bearer_token,
         &authorization_request(tool, workspace_id),
+        &span,
     )
     .await;
     match allowed {
         Ok(true) => Ok(()),
         Ok(false) => Err(ToolError::MutationAuthorizationDenied),
         Err(outage) => {
-            // rmcp runs handlers on spawned tasks, so the current span is not the request span.
-            let span = parts.extensions.get::<GatewayRequestSpan>();
-            let span = span.map_or_else(Span::current, |request| request.0.clone());
             log_auth_service_outage("authorize", outage, &span);
             mark_request_span_failed_as(&parts.extensions, "Auth Service request failed");
             Err(ToolError::MutationAuthorizationUnavailable)

@@ -53,9 +53,11 @@ pub(super) async fn authorize(
     auth_service_api_key: &str,
     bearer_token: &http::HeaderValue,
     request: &AuthorizationRequest,
+    span: &tracing::Span,
 ) -> Result<bool, AuthServiceOutage> {
     let url = format!("{}/v1/authorize", auth_service_url.trim_end_matches('/'));
-    let response = crate::gateway_observability::request(client, Method::POST, url)
+    let call = span.in_scope(|| crate::gateway_observability::request(client, Method::POST, url));
+    let response = call
         .timeout(AUTH_SERVICE_TIMEOUT)
         .header("x-auth-service-key", auth_service_api_key)
         .header(http::header::AUTHORIZATION, bearer_token)
@@ -66,7 +68,7 @@ pub(super) async fn authorize(
     let status = response.status();
     if status == StatusCode::UNAUTHORIZED {
         // A denial for the caller, but an error for us: 401 can also mean a refused Gateway key.
-        let trace_code = trace_code(&tracing::Span::current()).map(tracing::field::display);
+        let trace_code = trace_code(span).map(tracing::field::display);
         tracing::error!(
             call = "authorize",
             status = status.as_u16(),

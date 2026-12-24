@@ -11,7 +11,7 @@ use axum::{
 use super::McpBearerTokenValidator;
 use crate::{
     error_reply::{RefusalReason, SignInFailure},
-    gateway_request_trace::mark_request_span_failed,
+    gateway_request_trace::mark_request_span_failed_as,
 };
 
 pub async fn authenticate_mcp_request(
@@ -37,7 +37,7 @@ pub async fn authenticate_mcp_request(
         }
         Err(failure @ SignInFailure::AuthServiceUnavailable { retry_after }) => {
             // Our outage, not a refused token: no WWW-Authenticate, so a client keeps its token.
-            mark_request_span_failed(request.extensions());
+            mark_request_span_failed_as(request.extensions(), "Auth Service request failed");
             let mut response = (
                 StatusCode::SERVICE_UNAVAILABLE,
                 [(RETRY_AFTER, retry_after.to_string())],

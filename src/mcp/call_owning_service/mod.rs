@@ -68,4 +68,12 @@ mod authorize_tool_mutation_status_tests;
 mod authorize_tool_mutation_tests;
 
 #[cfg(test)]
+mod authorize_mutation_trace_tests;
+#[cfg(test)]
 mod authorize_tool_mutation_throttle_tests;
+#[cfg(test)]
+mod authorize_tool_mutation_trace_tests;
+#[cfg(test)]
+mod router_trace_app;
+#[cfg(test)]
+mod router_trace_tests;

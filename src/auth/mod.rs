@@ -25,6 +25,8 @@ mod validate_mcp_bearer_token_verify_request_tests;
 mod validate_mcp_bearer_token_outage_tests;
 
 #[cfg(test)]
+mod authenticate_mcp_request_test_support;
+#[cfg(test)]
 mod authenticate_mcp_request_tests;
 #[cfg(test)]
 mod validate_mcp_bearer_token_throttle_tests;

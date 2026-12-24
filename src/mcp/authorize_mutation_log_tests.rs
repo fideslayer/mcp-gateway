@@ -5,7 +5,6 @@ use axum::{Router, http::StatusCode, routing::post};
 use super::{authorization_request, authorize};
 use crate::auth::log_buffer_test_support::LogBuffer;
 use crate::auth_service_outage::AuthServiceOutage;
-use crate::gateway_observability::trace_tests::{assert_callers_trace, run};
 use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_support::mutating_available_mcp_tool;
 
 /// A fake Auth Service that answers every call with `status`. `None` leaves the port closed.
@@ -38,7 +37,8 @@ async fn authorize_against(
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
     let client = reqwest::Client::new();
-    let result = authorize(&client, &url, "test-service-key", &bearer, &request).await;
+    let span = tracing::Span::current();
+    let result = authorize(&client, &url, "test-service-key", &bearer, &request, &span).await;
     (result, logs.contents())
 }
 
@@ -46,19 +46,6 @@ fn assert_no_secrets(logs: &str) {
     assert!(!logs.contains("caller-token"), "{logs}");
     assert!(!logs.contains("test-service-key"), "{logs}");
     assert!(!logs.contains("secret-body"), "{logs}");
-}
-
-#[tokio::test]
-async fn the_authorize_call_carries_the_trace_of_the_current_span() {
-    let tool = mutating_available_mcp_tool("http://registry.test".into());
-    let request = authorization_request(&tool, "workspace_456");
-    let bearer = http::HeaderValue::from_static("Bearer caller-token");
-    let call = |url: String| async move {
-        authorize(&reqwest::Client::new(), &url, "key", &bearer, &request).await
-    };
-    let (result, (traceparent, has_tracestate)) = run(call).await;
-    assert_eq!(result, Ok(true));
-    assert_callers_trace(&traceparent, has_tracestate);
 }
 
 /// An outage is returned, not logged here: `authorize_tool_mutation` logs it once.
