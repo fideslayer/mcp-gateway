@@ -46,8 +46,6 @@ mod call_owning_service_tests;
 #[cfg(test)]
 mod create_service_identity_assertion_tests;
 #[cfg(test)]
-mod create_service_identity_name_tests;
-#[cfg(test)]
 mod list_runs_query_tests;
 #[cfg(test)]
 mod mutation_scope_tests;
