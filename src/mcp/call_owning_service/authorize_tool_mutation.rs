@@ -1,13 +1,12 @@
 use http::request::Parts;
-use rmcp::model::CallToolResult;
 
+use super::tool_error::ToolError;
 use crate::{
     gateway_configuration::GatewayConfiguration,
     gateway_request_trace::mark_request_span_failed,
     mcp::{
         authorize_mutation::{authorization_request, authorize},
         available_mcp_tool_catalog::AvailableMcpTool,
-        create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
     },
 };
 
@@ -18,19 +17,15 @@ pub(super) async fn authorize_tool_mutation(
     parts: &Parts,
     client: &reqwest::Client,
     config: &GatewayConfiguration,
-) -> Result<(), Box<CallToolResult>> {
+) -> Result<(), ToolError> {
     if tool.read_only {
         return Ok(());
     }
     let Some(workspace_id) = workspace_id else {
-        return Err(Box::new(create_failed_mcp_tool_call_result(
-            "Workspace selection required",
-        )));
+        return Err(ToolError::MutationWorkspaceRequired);
     };
     let Some(bearer_token) = parts.headers.get(http::header::AUTHORIZATION) else {
-        return Err(Box::new(create_failed_mcp_tool_call_result(
-            "Authentication context missing",
-        )));
+        return Err(ToolError::MutationBearerMissing);
     };
     let allowed = authorize(
         client,
@@ -47,8 +42,6 @@ pub(super) async fn authorize_tool_mutation(
     if matches!(allowed, Ok(true)) {
         Ok(())
     } else {
-        Err(Box::new(create_failed_mcp_tool_call_result(
-            "Mutation authorization denied",
-        )))
+        Err(ToolError::MutationAuthorizationDenied)
     }
 }

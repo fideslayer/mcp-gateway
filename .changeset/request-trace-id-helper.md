@@ -2,4 +2,4 @@
 "fideslayer-mcp-gateway": patch
 ---
 
-Read the request trace id through one helper, and test it for traced and untraced requests.
+Test the request trace code for traced, untraced and trace-less requests.
