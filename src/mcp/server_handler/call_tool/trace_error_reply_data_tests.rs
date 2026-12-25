@@ -14,7 +14,7 @@ fn non_object_error_data_is_replaced_and_logged_with_the_code() {
     let _second = tracing::Dispatch::new(registry());
     let _guard = tracing::subscriber::set_default(registry().with(fmt));
     let error = McpError::invalid_params("bad", Some(json!("raw detail")));
-    let error = add_trace_code(Err(error), Some(CODE), "search").unwrap_err();
+    let error = add_trace_code(Err(error), CODE, "search").unwrap_err();
     assert_eq!(error.data, Some(json!({ "trace_id": CODE })));
     let text = logs.contents();
     assert!(text.contains("WARN"));
