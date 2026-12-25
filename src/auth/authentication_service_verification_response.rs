@@ -29,3 +29,30 @@ pub struct VerifiedProfile {
     /// Fixed label for the OAuth client. Never the client's self-registered `client_name`.
     pub client_name: Option<String>,
 }
+
+impl VerifiedProfile {
+    /// Percent-encodes both optional names when either is present; an absent one is sent as an empty value.
+    pub(crate) fn encoded_names(&self) -> Option<(String, String)> {
+        if self.name.is_none() && self.client_name.is_none() {
+            return None;
+        }
+        Some((
+            percent_encode(self.name.as_deref().unwrap_or("")),
+            percent_encode(self.client_name.as_deref().unwrap_or("")),
+        ))
+    }
+}
+
+/// Encodes every byte outside the unreserved set, so the value is safe as a header and cannot break the payload lines.
+fn percent_encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}

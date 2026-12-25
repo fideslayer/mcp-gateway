@@ -7,6 +7,7 @@ mod validate_mcp_bearer_token;
 
 pub use authenticate_mcp_request::authenticate_mcp_request;
 pub use authenticated_mcp_principal::AuthenticatedMcpPrincipal;
+pub use authentication_service_verification_response::VerifiedProfile;
 pub(crate) use log_rejected_verification::log_auth_call_failure;
 pub use validate_mcp_bearer_token::McpBearerTokenValidator;
 

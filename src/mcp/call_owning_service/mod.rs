@@ -62,6 +62,10 @@ mod reply_call_fixture;
 #[cfg(test)]
 mod response_order_tests;
 #[cfg(test)]
+mod signed_context_name_encoding_tests;
+#[cfg(test)]
+mod signed_context_name_tests;
+#[cfg(test)]
 mod timeout_tests;
 #[cfg(test)]
 mod unreadable_reply_log_tests;
