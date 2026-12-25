@@ -1,9 +1,11 @@
 use serde_json::{Map, Value};
 
+use super::CatalogError;
+
 const PREFIX: &str = "#/components/schemas/";
 
 /// Inlines `#/components/schemas/*` references so every tool schema is self-contained.
-pub fn inline(value: &mut Value, schemas: &Map<String, Value>) -> Result<(), String> {
+pub fn inline(value: &mut Value, schemas: &Map<String, Value>) -> Result<(), CatalogError> {
     walk(value, schemas, &mut Vec::new())
 }
 
@@ -11,7 +13,7 @@ fn walk(
     value: &mut Value,
     schemas: &Map<String, Value>,
     stack: &mut Vec<String>,
-) -> Result<(), String> {
+) -> Result<(), CatalogError> {
     match value {
         Value::Object(object) => {
             let reference = object
@@ -25,16 +27,16 @@ fn walk(
                     .try_for_each(|child| walk(child, schemas, stack));
             };
             if stack.contains(&name) {
-                return Err(format!("recursive schema reference: {name}"));
+                return Err(CatalogError::RecursiveSchema { name });
             }
             let mut resolved = schemas
                 .get(&name)
                 .cloned()
-                .ok_or_else(|| format!("unknown schema reference: {name}"))?;
+                .ok_or_else(|| CatalogError::UnknownSchema { name: name.clone() })?;
             stack.push(name);
             walk(&mut resolved, schemas, stack)?;
             stack.pop();
-            object.remove("$ref");
+            object.shift_remove("$ref");
             let siblings = std::mem::take(object);
             *object = resolved.as_object().cloned().unwrap_or_default();
             object.extend(siblings);
@@ -46,3 +48,7 @@ fn walk(
         _ => Ok(()),
     }
 }
+
+#[cfg(test)]
+#[path = "references_tests.rs"]
+mod tests;

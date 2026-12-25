@@ -1,7 +1,9 @@
 use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
+use crate::auth::log_auth_call_failure;
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
+use crate::trusted_http_client::transport_error_kind;
 
 #[derive(Debug, Serialize)]
 pub(super) struct AuthorizationRequest {
@@ -48,23 +50,32 @@ pub(super) async fn authorize(
     bearer_token: &http::HeaderValue,
     request: &AuthorizationRequest,
 ) -> Result<bool, ()> {
-    let response = client
-        .post(format!(
-            "{}/v1/authorize",
-            auth_service_url.trim_end_matches('/')
-        ))
+    let url = format!("{}/v1/authorize", auth_service_url.trim_end_matches('/'));
+    let response = crate::gateway_observability::request(client, Method::POST, url)
         .header("x-auth-service-key", auth_service_api_key)
         .header(http::header::AUTHORIZATION, bearer_token)
         .json(request)
         .send()
         .await
+        .inspect_err(|error| {
+            log_auth_call_failure("authorize", Some(transport_error_kind(error)), None)
+        })
         .map_err(|_| ())?;
-    if !response.status().is_success() {
+    let status = response.status();
+    if !status.is_success() {
+        log_auth_call_failure("authorize", None, Some(status.as_u16()));
         return Err(());
     }
     response
         .json::<AuthorizationDecision>()
         .await
+        .inspect_err(|error| {
+            log_auth_call_failure(
+                "authorize",
+                Some(transport_error_kind(error)),
+                Some(status.as_u16()),
+            )
+        })
         .map(|decision| decision.allow)
         .map_err(|_| ())
 }
@@ -76,3 +87,7 @@ fn action(method: &Method) -> &'static str {
         _ => "write",
     }
 }
+
+#[cfg(test)]
+#[path = "authorize_mutation_log_tests.rs"]
+mod log_tests;

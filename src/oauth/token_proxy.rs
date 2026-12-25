@@ -1,45 +1,56 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Form, State},
+    extract::{Form, State, rejection::FormRejection},
     http::{StatusCode, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
 
 use super::{
-    discovery::oauth_endpoints::resolve, encode_form::encode_form,
-    gateway_callback_uri::gateway_callback_uri, oauth_error::oauth_error,
+    discovery::oauth_endpoints::resolve,
+    encode_form::encode_form,
+    gateway_callback_uri::gateway_callback_uri,
+    oauth_error::{form_refused, oauth_error},
     token_form_fields::token_form_fields,
 };
-use crate::mcp::AppState;
+use crate::error_reply::OAuthError;
+use crate::{error_reply::Relayed, mcp::AppState};
 
 /// Forwards the token request to the token endpoint and returns its status and body unchanged.
 pub async fn token(
     State(state): State<Arc<AppState>>,
-    Form(fields): Form<Vec<(String, String)>>,
+    form: Result<Form<Vec<(String, String)>>, FormRejection>,
 ) -> Response {
+    let Form(fields) = match form {
+        Ok(form) => form,
+        Err(rejection) => return form_refused(&rejection),
+    };
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);
     };
     if !fields.iter().any(|(key, _)| key == "grant_type") {
-        return oauth_error(StatusCode::BAD_REQUEST, "invalid_request");
+        return oauth_error(StatusCode::BAD_REQUEST, OAuthError::InvalidRequest);
     }
     let callback = gateway_callback_uri(&state.config.resource_uri);
     let form = token_form_fields(fields, client_id, &callback);
     let endpoints = resolve(&state).await;
-    let Ok(response) = state
-        .client
-        .post(endpoints.token)
-        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
-        .body(encode_form(&form))
-        .send()
-        .await
+    let Ok(response) = crate::gateway_observability::request(
+        &state.client,
+        reqwest::Method::POST,
+        endpoints.token,
+    )
+    .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+    .body(encode_form(&form))
+    .send()
+    .await
     else {
-        return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
+        return oauth_error(StatusCode::BAD_GATEWAY, OAuthError::TemporarilyUnavailable);
     };
     let status = response.status();
     let Ok(body) = response.bytes().await else {
-        return oauth_error(StatusCode::BAD_GATEWAY, "temporarily_unavailable");
+        return oauth_error(StatusCode::BAD_GATEWAY, OAuthError::TemporarilyUnavailable);
     };
-    (status, [(CONTENT_TYPE, "application/json")], body).into_response()
+    let mut answer = (status, [(CONTENT_TYPE, "application/json")], body).into_response();
+    answer.extensions_mut().insert(Relayed);
+    answer
 }

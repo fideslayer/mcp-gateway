@@ -1,9 +1,6 @@
 use http::{Request, StatusCode};
 
-use super::{
-    map_owning_service_failure_to_mcp_error::owning_service_reply_unreadable,
-    unreadable_reply::UnreadableReply,
-};
+use super::unreadable_reply::{UnreadableReply, owning_service_reply_unreadable};
 use crate::mcp::available_mcp_tool_catalog::{
     AvailableMcpTool, available_mcp_tool_catalog_test_support::read_only_available_mcp_tool,
 };
@@ -35,12 +32,16 @@ async fn read_only_reply_error_names_the_cause_and_says_try_again() {
     ];
     for (reply, cause) in cases {
         let error = owning_service_reply_unreadable(&tool(true), StatusCode::OK, &reply, &parts);
-        assert!(error.message.contains(cause), "{}", error.message);
-        assert!(error.message.contains("Try again."), "{}", error.message);
+        assert!(error.to_string().contains(cause), "{}", error.to_string());
         assert!(
-            !error.message.contains("can be applied"),
+            error.to_string().contains("Try again."),
             "{}",
-            error.message
+            error.to_string()
+        );
+        assert!(
+            !error.to_string().contains("can be applied"),
+            "{}",
+            error.to_string()
         );
     }
 }
@@ -58,13 +59,13 @@ async fn write_reply_error_names_the_cause_and_says_a_change_can_be_applied() {
     ];
     for (reply, cause) in cases {
         let error = owning_service_reply_unreadable(&tool(false), StatusCode::OK, &reply, &parts);
-        assert!(error.message.contains(cause), "{}", error.message);
+        assert!(error.to_string().contains(cause), "{}", error.to_string());
         assert!(
             error
-                .message
+                .to_string()
                 .contains("A change can be applied already: check before you try again."),
             "{}",
-            error.message
+            error.to_string()
         );
     }
 }

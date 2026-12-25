@@ -1,18 +1,23 @@
 #[path = "build/catalog.rs"]
 mod catalog;
+#[path = "build/error_response.rs"]
+mod error_response;
+#[path = "build/error_response_error.rs"]
+mod error_response_error;
 
-use std::{env, fs, path::PathBuf};
+use std::{env, path::PathBuf};
 
 fn main() {
     let manifest = PathBuf::from("openapi/services.json");
     println!("cargo:rerun-if-changed={}", manifest.display());
-    let catalog = catalog::generate(&manifest)
-        .unwrap_or_else(|error| panic!("catalog build failed: {error}"));
-    let output =
-        PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set")).join("tool_catalog.json");
-    fs::write(
-        output,
-        serde_json::to_vec(&catalog).expect("catalog serializes"),
-    )
-    .expect("generated catalog writes");
+    println!("cargo:rerun-if-changed={}", error_response::CONTRACT);
+    let written = env::var("OUT_DIR")
+        .map_err(error_response_error::ErrorResponseError::OutDir)
+        .and_then(|dir| error_response::write_error_response(&PathBuf::from(dir)));
+    if let Err(error) = written {
+        panic!("{error}");
+    }
+    if let Err(error) = catalog::write_catalog(&manifest, env::var("OUT_DIR").map(PathBuf::from)) {
+        panic!("{error}");
+    }
 }

@@ -96,4 +96,5 @@ async fn call_at(
             &parts,
         )
         .await
+        .or_else(|error| error.into_tool_reply())
 }

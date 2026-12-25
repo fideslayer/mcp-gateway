@@ -3,7 +3,7 @@ use std::sync::Arc;
 use http::request::Request;
 use serde_json::json;
 
-use super::{downstream_error_summary, rejected_request_message};
+use super::{downstream_error_summary, rejected_request_error};
 use crate::auth::{AuthenticatedMcpPrincipal, log_buffer_test_support::LogBuffer};
 use crate::mcp::{
     AppState, McpGateway,
@@ -13,6 +13,7 @@ use crate::mcp::{
     },
     call_owning_service::call_owning_service_test_support::config,
 };
+use crate::request_trace_code::ReplyTraceCode;
 
 #[tokio::test]
 async fn a_failed_call_never_logs_or_returns_the_request_query() {
@@ -39,6 +40,9 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
         effective_capabilities: vec!["read".into()],
     });
 
+    let reply_code = ReplyTraceCode("reply-code".into());
+    request.extensions_mut().insert(reply_code);
+
     // Port 1 refuses the connection, so the call fails in the transport.
     let error = gateway
         .call_owning_service(
@@ -47,12 +51,13 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
             &request.into_parts().0,
         )
         .await
-        .unwrap_err();
+        .unwrap_err()
+        .into_mcp_error();
 
     let logs = logs.contents();
     assert!(logs.contains("reason=connect"), "{logs}");
     assert!(logs.contains("tool=test__read"), "{logs}");
-    assert!(!logs.contains("trace_code="), "{logs}");
+    assert!(logs.contains("trace_code=reply-code"), "{logs}");
     assert!(!logs.contains("fake-signature"), "{logs}");
     assert!(!format!("{error:?}").contains("fake-signature"));
 }
@@ -60,14 +65,16 @@ async fn a_failed_call_never_logs_or_returns_the_request_query() {
 #[test]
 fn names_status_and_downstream_error_in_rejection_message() {
     assert_eq!(
-        rejected_request_message(
+        rejected_request_error(
             reqwest::StatusCode::BAD_REQUEST,
             &serde_json::json!({ "error": "only a ready local_agent Run accepts a submitted result" }),
-        ),
+        )
+        .to_string(),
         "Service request failed (HTTP 400): only a ready local_agent Run accepts a submitted result"
     );
     assert_eq!(
-        rejected_request_message(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({})),
+        rejected_request_error(reqwest::StatusCode::UNAUTHORIZED, &serde_json::json!({}))
+            .to_string(),
         "Service request failed (HTTP 401)"
     );
 }
