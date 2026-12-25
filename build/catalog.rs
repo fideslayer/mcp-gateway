@@ -23,6 +23,7 @@ pub use {catalog_error::CatalogError, catalog_place::Place};
 use std::collections::HashMap;
 use std::env::VarError;
 use std::fs;
+use std::io::ErrorKind::{NotADirectory as NotDir, NotFound};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -35,10 +36,7 @@ pub struct Catalog {
 
 pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
     let services: Services = input_shape::read(manifest)?;
-    service_manifest::check_services(&services).map_err(|source| CatalogError::InFile {
-        file: manifest.to_path_buf(),
-        source: Box::new(source),
-    })?;
+    service_manifest::check_services(manifest, &services)?;
     let parent = manifest.parent().unwrap_or(Path::new("."));
     let mut tools = Vec::new();
     // Maps each tool name to the place of the operation that produced it.
@@ -84,8 +82,15 @@ pub fn write_catalog(manifest: &Path, out: Result<PathBuf, VarError>) -> Result<
 
 fn write_output(manifest: &Path, out_dir: Result<PathBuf, VarError>) -> Result<(), CatalogError> {
     let out_dir = out_dir.map_err(|source| CatalogError::MissingOutDir { source })?;
-    let catalog = generate(manifest)?;
     let output = out_dir.join("tool_catalog.json");
+    if !out_dir.is_dir() {
+        let kind = if out_dir.exists() { NotDir } else { NotFound };
+        return Err(CatalogError::WriteCatalog {
+            path: output,
+            source: kind.into(),
+        });
+    }
+    let catalog = generate(manifest)?;
     let bytes =
         serde_json::to_vec(&catalog).map_err(|source| CatalogError::Serialize { source })?;
     fs::write(&output, bytes).map_err(|source| CatalogError::WriteCatalog {
