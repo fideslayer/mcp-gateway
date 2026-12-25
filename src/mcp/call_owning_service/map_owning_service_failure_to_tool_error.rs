@@ -7,7 +7,9 @@ use serde_json::Value;
 use tracing::{Level, error, event};
 
 use super::{
-    create_service_identity_assertion::ServiceIdentityAssertionError, tool_error::ToolError,
+    create_service_identity_assertion::ServiceIdentityAssertionError,
+    rejected_request_reply::{downstream_error_summary, is_caller_fault, rejected_request_error},
+    tool_error::ToolError,
     unreachable_tool_error::unreachable_tool_error,
 };
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
@@ -65,29 +67,6 @@ pub(crate) fn owning_service_rejected_request(
     log_rejection!(Level::ERROR, status, tool, body, trace_code);
     // Our fault: the caller gets the reply of a service that cannot be reached, not its text.
     ToolError::ServiceUnreachable
-}
-
-/// The caller's request can cause these statuses; every other failed status is our fault.
-fn is_caller_fault(status: reqwest::StatusCode) -> bool {
-    matches!(status.as_u16(), 400 | 403..=405 | 409 | 413 | 415 | 422)
-}
-
-/// Names the downstream HTTP status and error text so callers can act on them.
-fn rejected_request_error(status: reqwest::StatusCode, body: &Value) -> ToolError {
-    ToolError::ServiceRequestFailed {
-        status: status.as_u16(),
-        detail: downstream_error_summary(body),
-    }
-}
-
-fn downstream_error_summary(body: &Value) -> Option<String> {
-    let error = body
-        .get("error")?
-        .as_str()?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    (!error.is_empty()).then(|| error.chars().take(240).collect())
 }
 
 #[cfg(test)]
