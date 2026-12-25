@@ -17,7 +17,7 @@ fn our_faults_get_the_status_not_the_service_text() {
     );
     assert_eq!(
         ours.to_string(),
-        "Service request failed (HTTP 500): the FidesLayer service failed; the fault is on our side"
+        "Service request failed (HTTP 500): the FidesLayer service failed"
     );
     let mut write = read_only_available_mcp_tool("http://unused".into());
     write.read_only = false;
