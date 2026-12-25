@@ -39,6 +39,8 @@ async fn seals_the_client_challenge_and_sets_a_binding_cookie_the_token_matches(
         cookie.contains("HttpOnly")
             && cookie.contains("SameSite=Lax")
             && cookie.contains("Path=/oauth")
+            && cookie.contains("Secure")
+            && cookie.contains("Max-Age=600")
     );
 }
 
