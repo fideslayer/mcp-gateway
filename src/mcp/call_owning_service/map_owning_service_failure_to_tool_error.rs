@@ -7,7 +7,9 @@ use serde_json::Value;
 use tracing::{Level, error, event};
 
 use super::{
-    create_service_identity_assertion::ServiceIdentityAssertionError, tool_error::ToolError,
+    create_service_identity_assertion::ServiceIdentityAssertionError,
+    rejected_request_reply::{downstream_error_summary, is_caller_fault, rejected_request_error},
+    tool_error::ToolError,
     unreachable_tool_error::unreachable_tool_error,
 };
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
@@ -57,40 +59,29 @@ pub(crate) fn owning_service_rejected_request(
     parts: &Parts,
 ) -> ToolError {
     let trace_code = request_trace_code(&parts.extensions).unwrap_or_else(|| "-".into());
-    // The caller's request can cause these statuses; every other failed status is our fault.
-    match status.as_u16() {
-        400 | 403..=405 | 409 | 413 | 415 | 422 => {
-            log_rejection!(Level::WARN, status, tool, body, trace_code)
-        }
-        _ => {
-            mark_request_span_failed(&parts.extensions);
-            log_rejection!(Level::ERROR, status, tool, body, trace_code)
-        }
+    if is_caller_fault(status) {
+        log_rejection!(Level::WARN, status, tool, body, trace_code);
+        return rejected_request_error(status, body);
     }
-    rejected_request_error(status, body)
-}
-
-/// Names the downstream HTTP status and error text so callers can act on them.
-fn rejected_request_error(status: reqwest::StatusCode, body: &Value) -> ToolError {
+    mark_request_span_failed(&parts.extensions);
+    log_rejection!(Level::ERROR, status, tool, body, trace_code);
+    // Our fault: the reply names the status, never the service's own text.
+    if status == reqwest::StatusCode::GATEWAY_TIMEOUT && !tool.read_only {
+        // The change may already be done: the caller must read state before it retries.
+        return ToolError::ChangeTimedOut;
+    }
     ToolError::ServiceRequestFailed {
         status: status.as_u16(),
-        detail: downstream_error_summary(body),
+        detail: Some("the FidesLayer service did not complete the request".into()),
     }
-}
-
-fn downstream_error_summary(body: &Value) -> Option<String> {
-    let error = body
-        .get("error")?
-        .as_str()?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    (!error.is_empty()).then(|| error.chars().take(240).collect())
 }
 
 #[cfg(test)]
 #[path = "fault_log_level_tests.rs"]
 mod fault_log_level_tests;
+#[cfg(test)]
+#[path = "our_fault_reply_tests.rs"]
+mod our_fault_reply_tests;
 #[cfg(test)]
 #[path = "transport_error_log_tests.rs"]
 mod transport_error_log_tests;

@@ -30,6 +30,7 @@ mod map_owning_service_failure_to_tool_error;
 mod owning_service_rejection_log_tests;
 mod pin_selected_workspace;
 mod read_owning_service_body;
+mod rejected_request_reply;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
