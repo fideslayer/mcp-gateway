@@ -55,6 +55,8 @@ mod mutation_scope_tests;
 #[cfg(test)]
 mod response_order_tests;
 #[cfg(test)]
+mod signed_context_name_encoding_tests;
+#[cfg(test)]
 mod signed_context_name_tests;
 #[cfg(test)]
 mod timeout_tests;

@@ -65,7 +65,7 @@ async fn forwards_only_signed_service_identity_never_caller_bearer() {
     gateway
         .call_owning_service(
             &tool,
-            json!({ "workspace_id": "workspace_456" }),
+            json!({ "workspace_id": "workspace_456", "name": "Tool Choice" }),
             &request.into_parts().0,
         )
         .await
