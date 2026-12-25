@@ -79,3 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 #[path = "main_tests.rs"]
 mod main_tests;
+
+#[cfg(test)]
+#[path = "gateway_request_guard_tests.rs"]
+mod gateway_request_guard_tests;
