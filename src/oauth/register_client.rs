@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::{
     Json,
     body::Bytes,
-    extract::State,
+    extract::{State, rejection::BytesRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use super::{client_redirect_uri::is_allowed_client_redirect_uri, oauth_error::oauth_error};
+use crate::error_reply::OAuthError;
 use crate::mcp::AppState;
 
 #[derive(Deserialize)]
@@ -19,12 +20,22 @@ struct RegistrationRequest {
 }
 
 /// RFC 7591. Every client gets the shared public client id; Auth0 is never called.
-pub async fn register_client(State(state): State<Arc<AppState>>, body: Bytes) -> Response {
+pub async fn register_client(
+    State(state): State<Arc<AppState>>,
+    body: Result<Bytes, BytesRejection>,
+) -> Response {
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);
+    };
+    let body = match body {
+        Ok(body) => body,
+        Err(rejection) if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            return oauth_error(rejection.status(), OAuthError::TooLarge);
+        }
+        Err(rejection) => return oauth_error(rejection.status(), OAuthError::InvalidRequest),
     };
     let Ok(request) = serde_json::from_slice::<RegistrationRequest>(&body) else {
-        return oauth_error(StatusCode::BAD_REQUEST, "invalid_client_metadata");
+        return oauth_error(StatusCode::BAD_REQUEST, OAuthError::InvalidClientMetadata);
     };
     let valid = !request.redirect_uris.is_empty()
         && request
@@ -32,7 +43,7 @@ pub async fn register_client(State(state): State<Arc<AppState>>, body: Bytes) ->
             .iter()
             .all(|uri| is_allowed_client_redirect_uri(uri));
     if !valid {
-        return oauth_error(StatusCode::BAD_REQUEST, "invalid_redirect_uri");
+        return oauth_error(StatusCode::BAD_REQUEST, OAuthError::InvalidRedirectUri);
     }
     (
         StatusCode::CREATED,
