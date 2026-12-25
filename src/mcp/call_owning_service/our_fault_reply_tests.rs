@@ -17,7 +17,7 @@ fn our_faults_get_the_status_not_the_service_text() {
     );
     assert_eq!(
         ours.to_string(),
-        "Service request failed (HTTP 500): the FidesLayer service failed"
+        "Service request failed (HTTP 500): the FidesLayer service did not complete the request"
     );
     let mut write = read_only_available_mcp_tool("http://unused".into());
     write.read_only = false;
@@ -28,6 +28,12 @@ fn our_faults_get_the_status_not_the_service_text() {
         &parts,
     );
     assert!(matches!(timed_out, ToolError::ChangeTimedOut));
+    let read_timed_out =
+        owning_service_rejected_request(&tool, reqwest::StatusCode::GATEWAY_TIMEOUT, &body, &parts);
+    assert_eq!(
+        read_timed_out.to_string(),
+        "Service request failed (HTTP 504): the FidesLayer service did not complete the request"
+    );
     let caller =
         owning_service_rejected_request(&tool, reqwest::StatusCode::BAD_REQUEST, &body, &parts);
     assert!(caller.to_string().contains("internal detail"));

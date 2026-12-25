@@ -72,7 +72,7 @@ pub(crate) fn owning_service_rejected_request(
     }
     ToolError::ServiceRequestFailed {
         status: status.as_u16(),
-        detail: Some("the FidesLayer service failed".into()),
+        detail: Some("the FidesLayer service did not complete the request".into()),
     }
 }
 
