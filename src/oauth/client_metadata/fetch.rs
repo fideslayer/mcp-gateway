@@ -1,6 +1,6 @@
 use std::{future::Future, net::SocketAddr, time::Duration};
 
-use reqwest::{Client, Response, Url, redirect::Policy};
+use reqwest::{Client, Method, Response, Url, redirect::Policy};
 
 use super::{
     client_id_url::is_metadata_document_url, document::redirect_uris_for,
@@ -47,7 +47,10 @@ async fn fetch_redirect_uris(client_id: &str) -> Option<Vec<String>> {
         .resolve_to_addrs(host, &addresses)
         .build()
         .ok()?;
-    let mut response = client.get(url).send().await.ok()?;
+    let mut response = crate::gateway_observability::request(&client, Method::GET, url)
+        .send()
+        .await
+        .ok()?;
     if !response.status().is_success() {
         return None;
     }
