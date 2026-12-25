@@ -71,7 +71,12 @@ pub(crate) fn signed_context_headers(
         return Ok(HeaderMap::new());
     };
     // Only the token verification writes this extension; tool arguments and client headers cannot.
-    let profile = extensions.get::<VerifiedProfile>().cloned();
-    ServiceIdentityAssertion::new(secret, subject, workspace_id, profile.unwrap_or_default())?
-        .signed_headers()
+    let profile = extensions
+        .get::<VerifiedProfile>()
+        .cloned()
+        .unwrap_or_else(|| {
+            tracing::warn!("no verified profile on the request, so the context has no names");
+            VerifiedProfile::default()
+        });
+    ServiceIdentityAssertion::new(secret, subject, workspace_id, profile)?.signed_headers()
 }
