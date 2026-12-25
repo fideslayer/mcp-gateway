@@ -11,7 +11,9 @@ pub(super) fn json_statuses(operation: &Map<String, Value>) -> Result<Vec<u16>, 
         }
         match status.parse::<u16>() {
             Ok(code) if (200..300).contains(&code) => statuses.push(code),
-            _ if status == "2XX" => return Err("2XX response may not declare JSON content".into()),
+            _ if status.eq_ignore_ascii_case("2XX") => {
+                return Err("2XX response may not declare JSON content".into());
+            }
             _ => {}
         }
     }
@@ -19,11 +21,15 @@ pub(super) fn json_statuses(operation: &Map<String, Value>) -> Result<Vec<u16>, 
     Ok(statuses)
 }
 
+/// A status declares JSON only when every media type it lists is JSON. A mixed status
+/// (JSON and, say, `text/csv`) may legitimately send a non-JSON body.
 fn declares_json(response: &Value) -> bool {
     response
         .get("content")
         .and_then(Value::as_object)
-        .is_some_and(|content| content.keys().any(|media| is_json_media_type(media)))
+        .is_some_and(|content| {
+            !content.is_empty() && content.keys().all(|media| is_json_media_type(media))
+        })
 }
 
 /// Matches `application/json` with any parameters, and any `+json` type. Case is ignored.

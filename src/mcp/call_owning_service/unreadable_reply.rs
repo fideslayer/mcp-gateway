@@ -85,7 +85,7 @@ pub(super) fn owning_service_reply_unreadable(
     let next_step = if tool.read_only {
         "Try again."
     } else {
-        "A change can be applied already: check before you try again."
+        "The change may already be done: check before you try again."
     };
     ToolError::ServiceReplyUnreadable(format!(
         "The service answered, but {}. {next_step}",

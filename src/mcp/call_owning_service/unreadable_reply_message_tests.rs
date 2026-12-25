@@ -63,7 +63,7 @@ async fn write_reply_error_names_the_cause_and_says_a_change_can_be_applied() {
         assert!(
             error
                 .to_string()
-                .contains("A change can be applied already: check before you try again."),
+                .contains("The change may already be done: check before you try again."),
             "{}",
             error.to_string()
         );
