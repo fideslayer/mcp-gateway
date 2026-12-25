@@ -61,8 +61,12 @@ async fn a_body_over_the_limit_is_too_large() {
     let (status, reply) = send(body).await;
 
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
-    assert!(reply["error"].as_str().unwrap().contains("too large"));
-    assert_eq!(reply["trace_id"].as_str().unwrap().len(), 32);
+    let message = reply["error"]["message"].as_str().unwrap();
+    assert!(message.contains("8 MiB limit"), "{message}");
+    assert_eq!(
+        reply["error"]["data"]["trace_id"].as_str().unwrap().len(),
+        32
+    );
 }
 
 #[tokio::test]
