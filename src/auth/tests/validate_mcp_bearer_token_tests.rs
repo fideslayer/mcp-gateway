@@ -1,6 +1,7 @@
 use crate::auth::{
     McpBearerTokenValidator, verification::AuthenticationServiceVerificationResponse,
 };
+use crate::error_reply::SignInFailure;
 
 fn verified_authentication_service_response() -> AuthenticationServiceVerificationResponse {
     AuthenticationServiceVerificationResponse {
@@ -62,7 +63,7 @@ fn rejects_workspace_not_granted_by_authentication_service() {
     )
     .unwrap_err();
 
-    assert_eq!(error, "workspace access denied");
+    assert_eq!(error, SignInFailure::WorkspaceAccessDenied);
 }
 
 #[test]

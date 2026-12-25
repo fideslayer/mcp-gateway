@@ -1,3 +1,4 @@
+use crate::error_reply::SignInFailure;
 use http::HeaderMap;
 
 use super::McpBearerTokenValidator;
@@ -10,16 +11,16 @@ impl McpBearerTokenValidator {
         verified: AuthenticationServiceVerificationResponse,
         headers: &HeaderMap,
         required_scope: &str,
-    ) -> Result<AuthenticatedMcpPrincipal, &'static str> {
+    ) -> Result<AuthenticatedMcpPrincipal, SignInFailure> {
         if verified.user_id.trim().is_empty() {
-            return Err("token subject missing");
+            return Err(SignInFailure::TokenSubjectMissing);
         }
         if !verified.scopes.iter().any(|scope| scope == required_scope) {
-            return Err("required scope missing");
+            return Err(SignInFailure::RequiredScopeMissing);
         }
         let workspace_id = requested_workspace_id(headers);
         if workspace_id.is_some_and(|id| !verified.workspace_ids.iter().any(|value| value == id)) {
-            return Err("workspace access denied");
+            return Err(SignInFailure::WorkspaceAccessDenied);
         }
         Ok(AuthenticatedMcpPrincipal {
             subject: verified.user_id,
