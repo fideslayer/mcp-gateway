@@ -92,7 +92,10 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
     let allow_plain_http_remote =
         plain_http_remote_allowed(issuer, state.config.allow_insecure_authorization_server);
     let Some(discovered) = parse_openid_configuration(&body, allow_plain_http_remote) else {
-        tracing::warn!("OAuth discovery endpoints must be present and use HTTPS or loopback HTTP");
+        tracing::warn!(
+            issuer_host = %issuer_host_for_log(issuer),
+            "OAuth discovery endpoints must be present and use HTTPS or loopback HTTP"
+        );
         return None;
     };
     Some(discovered)

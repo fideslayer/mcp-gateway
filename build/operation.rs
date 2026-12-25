@@ -1,3 +1,4 @@
+use super::contract_json_reply;
 #[path = "operation_description.rs"]
 mod operation_description;
 
@@ -15,6 +16,7 @@ pub struct Tool {
     pub method: String,
     pub path: String,
     read_only: bool,
+    json_statuses: Vec<u16>,
 }
 
 pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, CatalogError> {
@@ -77,6 +79,8 @@ fn tool(
             .get("x-mcp-read-only")
             .and_then(Value::as_bool)
             .unwrap_or(method == "GET"),
+        json_statuses: contract_json_reply::json_statuses(operation)
+            .map_err(CatalogError::JsonStatuses)?,
     })
 }
 
