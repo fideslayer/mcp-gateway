@@ -5,7 +5,7 @@ use rand::{RngExt, distr::Alphanumeric};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    binding_cookie::binding_from_headers, pending_authorization_store::PendingAuthorizationStore,
+    binding_cookie::binding_matches, pending_authorization_store::PendingAuthorizationStore,
 };
 use axum::http::HeaderMap;
 use sha2::Sha256;
@@ -93,6 +93,6 @@ pub(super) fn spend(
     headers: &HeaderMap,
     request: &ApprovalRequest,
 ) -> bool {
-    binding_from_headers(headers).as_deref() == Some(request.binding.as_str())
+    binding_matches(headers, &request.binding)
         && store.take(&approval_key(&request.binding)).is_some()
 }
