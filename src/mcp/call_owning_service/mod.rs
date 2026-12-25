@@ -29,6 +29,7 @@ mod map_owning_service_failure_to_tool_error;
 mod owning_service_rejection_log_tests;
 mod pin_selected_workspace;
 mod read_owning_service_body;
+mod rejected_request_reply;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
@@ -38,6 +39,8 @@ mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
 
+#[cfg(test)]
+mod bodyless_request_tests;
 #[cfg(test)]
 #[path = "call_owning_service_test_support_tests.rs"]
 mod call_owning_service_test_support;

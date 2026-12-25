@@ -43,10 +43,9 @@ impl GatewayError {
     ) -> Option<Self> {
         Some(match status {
             StatusCode::BAD_REQUEST => Self::BadRequest,
-            StatusCode::UNAUTHORIZED => Self::NotSignedIn(match reason {
-                Some(RefusalReason::SignIn(failure)) => Some(failure),
-                Some(RefusalReason::McpBodyTooLarge) | None => None,
-            }),
+            StatusCode::UNAUTHORIZED => {
+                Self::NotSignedIn(reason.map(|RefusalReason::SignIn(failure)| failure))
+            }
             StatusCode::FORBIDDEN => Self::Forbidden,
             StatusCode::NOT_FOUND => Self::UnknownAddress,
             StatusCode::METHOD_NOT_ALLOWED => Self::WrongMethod(known_name(method)),

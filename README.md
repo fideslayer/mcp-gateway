@@ -203,7 +203,7 @@ The gateway is fail-closed by default and now requires:
 The Registry must verify the internal MCP key and HMAC assertion, enforce a short acceptance window for `issued_at`, authenticate the nonce, and enforce final workspace/System authorization. The v2
 assertion has a short freshness window but no single-use nonce replay store. The gateway is not considered production-ready until that downstream enforcement and authenticated cross-tenant E2E are verified.
 
-The assertion uses `v2\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}\nmcp\nmcp_oauth\n-` as its canonical payload: the channel is always `mcp`, the credential type is always `mcp_oauth`, and the client is `-` because the gateway does not know the OAuth client id. It sends `x-fideslayer-context-version`, `-sub`, `-workspace-id`, `-issued-at`, `-nonce`, `-channel`, `-credential-type`, `-client`, and `-signature` headers. For a verified token, the gateway appends `\n{name}\n{client_name}` to the payload and sends `-name` and `-client-name`, both percent-encoded. The name comes only from token verification, never from the client. The client name is the fixed label `Third-party MCP client`. The person's name is empty when Auth Service returns none, which is the case for third-party clients. Signatures are lowercase hexadecimal HMAC-SHA256 values.
+The v2 assertion payload and headers are documented on `signed_headers` in `src/mcp/call_owning_service/create_signed_service_identity_headers.rs`.
 
 Required production configuration is documented in `.env.example`. Never commit the downstream key or JWT credentials.
 

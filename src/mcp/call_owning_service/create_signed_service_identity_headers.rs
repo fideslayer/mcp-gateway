@@ -12,6 +12,17 @@ use super::create_service_identity_assertion::{
 type HmacSha256 = Hmac<Sha256>;
 
 impl ServiceIdentityAssertion {
+    /// Builds the signed `v2` context headers sent to an owning service.
+    ///
+    /// The HMAC-SHA256 signature covers the canonical payload
+    /// `v2\n{sub}\n{workspace_id}\n{issued_at}\n{nonce}\nmcp\nmcp_oauth\n-`:
+    /// the channel is always `mcp`, the credential type is always `mcp_oauth`, and the client
+    /// is `-` because the gateway does not know the OAuth client id. The headers are
+    /// `x-fideslayer-context-{version,sub,workspace-id,issued-at,nonce,channel,credential-type,client,signature}`.
+    /// When the verified token has a name or the client label, the payload also ends with
+    /// `\n{name}\n{client_name}` (both percent-encoded; an absent one is empty) and the headers
+    /// `x-fideslayer-context-name` and `-client-name` are sent as sensitive values. The name comes
+    /// only from token verification. The signature is a lowercase hexadecimal HMAC-SHA256 value.
     pub(crate) fn signed_headers(&self) -> Result<HeaderMap, ServiceIdentityAssertionError> {
         let mut payload = format!(
             "{VERSION}\n{}\n{}\n{}\n{}\n{CHANNEL}\n{CREDENTIAL_TYPE}\n{NO_CLIENT}",
