@@ -15,4 +15,5 @@ pub(super) struct GeneratedMcpTool {
     pub method: String,
     pub path: String,
     pub read_only: bool,
+    pub json_statuses: Vec<u16>,
 }

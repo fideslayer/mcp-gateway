@@ -8,15 +8,10 @@ use http::{HeaderMap, Method, header::CONTENT_LENGTH, request::Request};
 use serde_json::{Value, json};
 
 use super::call_owning_service_test_support::config;
+use crate::mcp::available_mcp_tool_catalog::bodyless_fixture_tests::bodyless_available_mcp_tool;
 use crate::{
     auth::AuthenticatedMcpPrincipal,
-    mcp::{
-        AppState, McpGateway,
-        available_mcp_tool_catalog::{
-            AvailableMcpToolCatalog,
-            available_mcp_tool_catalog_test_support::bodyless_available_mcp_tool,
-        },
-    },
+    mcp::{AppState, McpGateway, available_mcp_tool_catalog::AvailableMcpToolCatalog},
 };
 
 type Captured = Arc<Mutex<Option<(String, Option<String>)>>>;

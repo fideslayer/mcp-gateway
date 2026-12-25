@@ -22,6 +22,7 @@ mod build_owning_service_request_tests;
 pub(crate) mod create_discovery_catalog_result;
 mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
+mod dropped_discovery_token_log;
 mod log_refused_path_parameter;
 mod map_owning_service_failure_to_tool_error;
 #[cfg(test)]
@@ -35,6 +36,7 @@ mod selected_workspace;
 mod send_owning_service_request;
 pub(crate) mod tool_error;
 mod unreachable_tool_error;
+mod unreadable_reply;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
@@ -53,9 +55,20 @@ mod list_runs_query_tests;
 #[cfg(test)]
 mod mutation_scope_tests;
 #[cfg(test)]
+mod non_json_reply_tests;
+#[cfg(test)]
+#[path = "reply_call_fixture_tests.rs"]
+mod reply_call_fixture;
+#[cfg(test)]
 mod response_order_tests;
 #[cfg(test)]
 mod timeout_tests;
+#[cfg(test)]
+mod unreadable_reply_log_tests;
+#[cfg(test)]
+mod unreadable_reply_message_tests;
+#[cfg(test)]
+mod unreadable_reply_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
 #[cfg(test)]

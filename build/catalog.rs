@@ -1,7 +1,11 @@
 #[path = "catalog_error.rs"]
 mod catalog_error;
+#[path = "catalog_place.rs"]
+mod catalog_place;
 #[path = "component_schemas.rs"]
 mod component_schemas;
+#[path = "contract_json_reply.rs"]
+mod contract_json_reply;
 #[path = "operation.rs"]
 mod operation;
 #[path = "references.rs"]
@@ -12,8 +16,7 @@ mod schema;
 mod service_manifest;
 #[path = "service_manifest_error.rs"]
 mod service_manifest_error;
-
-pub use catalog_error::{CatalogError, Place};
+pub use {catalog_error::CatalogError, catalog_place::Place};
 
 use std::collections::HashMap;
 use std::env::VarError;

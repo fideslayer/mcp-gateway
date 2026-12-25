@@ -18,6 +18,10 @@ pub(crate) mod available_mcp_tool_catalog_test_support;
 #[cfg(test)]
 mod available_mcp_tool_catalog_tests;
 #[cfg(test)]
+pub(crate) mod bodyless_fixture_tests;
+#[cfg(test)]
+mod contract_json_reply_tests;
+#[cfg(test)]
 mod horizontal_flow_tests;
 #[cfg(test)]
 #[path = "list_runs_query_fixture_tests.rs"]
