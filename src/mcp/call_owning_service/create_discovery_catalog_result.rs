@@ -33,7 +33,7 @@ pub(crate) fn output_schema(flows: Value) -> Value {
     schema
 }
 
-const DISCOVERY_TOKEN_HEADER: &str = "x-fideslayer-discovery-token";
+pub(super) const DISCOVERY_TOKEN_HEADER: &str = "x-fideslayer-discovery-token";
 const DISCOVERY_EXPIRES_HEADER: &str = "x-fideslayer-discovery-expires-at";
 
 pub(crate) fn create_discovery_catalog_result(

@@ -3,23 +3,23 @@ use crate::{
     trusted_http_client::transport_error_kind,
 };
 use http::request::Parts;
-use rmcp::ErrorData as McpError;
 use serde_json::Value;
 use tracing::{Level, error, event};
 
-use super::create_service_identity_assertion::ServiceIdentityAssertionError;
-use crate::mcp::{
-    available_mcp_tool_catalog::AvailableMcpTool,
-    create_mcp_tool_call_result::create_failed_mcp_tool_call_result,
+use super::{
+    create_service_identity_assertion::ServiceIdentityAssertionError, tool_error::ToolError,
+    unreachable_tool_error::unreachable_tool_error,
 };
+use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 /// Logs a rejected call at a literal level; tracing needs the level constant.
 macro_rules! log_rejection {
-    ($level:path, $status:expr, $tool:expr, $body:expr) => {
+    ($level:path, $status:expr, $tool:expr, $body:expr, $trace_code:expr) => {
         event!(
             $level,
             status = %$status,
             tool = %$tool.name,
             downstream_error = ?downstream_error_summary($body),
+            trace_code = %$trace_code,
             "owning service rejected request"
         )
     };
@@ -28,17 +28,17 @@ macro_rules! log_rejection {
 pub(crate) fn signed_service_identity_headers_could_not_be_created(
     error: &ServiceIdentityAssertionError,
     parts: &Parts,
-) -> McpError {
+) -> ToolError {
     error!(%error, "signed service identity headers could not be created");
     mark_request_span_failed(&parts.extensions);
-    McpError::internal_error("Service unavailable", None)
+    ToolError::SignedIdentityUnavailable
 }
 
 pub(crate) fn owning_service_could_not_be_reached(
     tool: &AvailableMcpTool,
     error: &reqwest::Error,
     parts: &Parts,
-) -> McpError {
+) -> ToolError {
     let trace_code = request_trace_code(&parts.extensions);
     error!(
         reason = %transport_error_kind(error),
@@ -47,7 +47,7 @@ pub(crate) fn owning_service_could_not_be_reached(
         "owning service could not be reached"
     );
     mark_request_span_failed(&parts.extensions);
-    McpError::internal_error("Service unavailable", None)
+    unreachable_tool_error(tool, error)
 }
 
 pub(crate) fn owning_service_rejected_request(
@@ -55,23 +55,26 @@ pub(crate) fn owning_service_rejected_request(
     status: reqwest::StatusCode,
     body: &Value,
     parts: &Parts,
-) -> rmcp::model::CallToolResult {
+) -> ToolError {
+    let trace_code = request_trace_code(&parts.extensions).unwrap_or_else(|| "-".into());
     // The caller's request can cause these statuses; every other failed status is our fault.
     match status.as_u16() {
-        400 | 403..=405 | 409 | 413 | 415 | 422 => log_rejection!(Level::WARN, status, tool, body),
+        400 | 403..=405 | 409 | 413 | 415 | 422 => {
+            log_rejection!(Level::WARN, status, tool, body, trace_code)
+        }
         _ => {
             mark_request_span_failed(&parts.extensions);
-            log_rejection!(Level::ERROR, status, tool, body)
+            log_rejection!(Level::ERROR, status, tool, body, trace_code)
         }
     }
-    create_failed_mcp_tool_call_result(rejected_request_message(status, body))
+    rejected_request_error(status, body)
 }
 
 /// Names the downstream HTTP status and error text so callers can act on them.
-fn rejected_request_message(status: reqwest::StatusCode, body: &Value) -> String {
-    match downstream_error_summary(body) {
-        Some(error) => format!("Service request failed (HTTP {}): {error}", status.as_u16()),
-        None => format!("Service request failed (HTTP {})", status.as_u16()),
+fn rejected_request_error(status: reqwest::StatusCode, body: &Value) -> ToolError {
+    ToolError::ServiceRequestFailed {
+        status: status.as_u16(),
+        detail: downstream_error_summary(body),
     }
 }
 

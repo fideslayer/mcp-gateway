@@ -11,20 +11,35 @@ mod authenticated_mcp_principal;
 mod authorize_tool_mutation;
 mod build_owning_service_request;
 #[cfg(test)]
+#[path = "build_owning_service_request_path_value_tests.rs"]
+mod build_owning_service_request_path_value_tests;
+#[cfg(test)]
+#[path = "build_owning_service_request_template_tests.rs"]
+mod build_owning_service_request_template_tests;
+#[cfg(test)]
 #[path = "build_owning_service_request_tests.rs"]
 mod build_owning_service_request_tests;
 pub(crate) mod create_discovery_catalog_result;
 mod create_service_identity_assertion;
 mod create_signed_service_identity_headers;
-mod map_owning_service_failure_to_mcp_error;
+mod log_refused_path_parameter;
+mod map_owning_service_failure_to_tool_error;
+#[cfg(test)]
+#[path = "owning_service_rejection_log_tests.rs"]
+mod owning_service_rejection_log_tests;
 mod pin_selected_workspace;
+mod read_owning_service_body;
 mod require_write_scope;
 mod selected_workspace;
 mod send_owning_service_request;
+pub(crate) mod tool_error;
+mod unreachable_tool_error;
 mod verified_bearer_headers;
 #[cfg(test)]
 mod verified_bearer_headers_tests;
 
+#[cfg(test)]
+mod bodyless_request_tests;
 #[cfg(test)]
 #[path = "call_owning_service_test_support_tests.rs"]
 mod call_owning_service_test_support;
@@ -38,6 +53,8 @@ mod list_runs_query_tests;
 mod mutation_scope_tests;
 #[cfg(test)]
 mod response_order_tests;
+#[cfg(test)]
+mod timeout_tests;
 #[cfg(test)]
 mod workspace_discovery_tests;
 #[cfg(test)]
