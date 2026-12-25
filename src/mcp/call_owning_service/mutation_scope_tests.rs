@@ -94,6 +94,7 @@ async fn capture_mutation(
             &request.into_parts().0,
         )
         .await
+        .or_else(super::tool_error::ToolError::into_tool_reply)
         .unwrap();
     captured
 }

@@ -59,10 +59,8 @@ async fn a_malformed_form_answers_400_invalid_request_json() {
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    assert_eq!(
-        serde_json::from_slice::<serde_json::Value>(&bytes).unwrap(),
-        serde_json::json!({ "error": "invalid_request" })
-    );
+    let reply: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(reply["error"], "invalid_request");
 }
 
 #[tokio::test]

@@ -1,5 +1,3 @@
-use super::McpBearerTokenValidator;
-
 /// One field list for both levels: `$level` is `error` or `warn`.
 macro_rules! log_verify_rejection {
     ($level:ident, $response:ident, $location:ident, $server:ident, $via:ident) => {
@@ -15,15 +13,9 @@ macro_rules! log_verify_rejection {
     };
 }
 
-impl McpBearerTokenValidator {
-    /// Logs a failed Auth Service call. Never logs the token, the key, the URL query or the body.
-    pub(crate) fn log_auth_call_failure(
-        call: &'static str,
-        reason: Option<&str>,
-        status: Option<u16>,
-    ) {
-        tracing::error!(call, reason, status, "auth service call failed");
-    }
+/// Logs a failed Auth Service call. Never logs the token, the key, the URL query or the body.
+pub(crate) fn log_auth_call_failure(call: &'static str, reason: Option<&str>, status: Option<u16>) {
+    tracing::error!(call, reason, status, "auth service call failed");
 }
 
 /// A rejected token check with 401 or 403 is a refusal (warning); other statuses are errors.
