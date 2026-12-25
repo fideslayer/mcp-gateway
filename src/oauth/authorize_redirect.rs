@@ -19,6 +19,7 @@ use super::{
     oauth_error::oauth_error,
     pending_authorization_store::PendingAuthorization,
 };
+use crate::error_reply::OAuthError;
 use crate::mcp::AppState;
 
 /// Validates the client request, then sends the person to the approval page. Auth0 is not contacted yet.
@@ -30,7 +31,7 @@ pub async fn authorize(
         state.config.oauth_client_id.as_deref(),
         state.config.approval_page_url.as_deref(),
     ) else {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);
     };
     let Some(client_redirect_uri) = query
         .redirect_uri
@@ -57,7 +58,7 @@ pub async fn authorize(
         return error_redirect(&client_redirect_uri, client_state, "invalid_request");
     };
     let Some(now) = now_secs() else {
-        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
+        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, OAuthError::ServerError);
     };
     let request = ApprovalRequest {
         client_redirect_uri,
@@ -74,13 +75,16 @@ pub async fn authorize(
         .oauth_pending
         .insert(approval_key(&request.binding), pending)
     {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
+        return oauth_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            OAuthError::TemporarilyUnavailable,
+        );
     }
     let Some(token) = seal(&state.config.downstream_context_secret, &request) else {
-        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
+        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, OAuthError::ServerError);
     };
     let Ok(mut approval_url) = Url::parse(approval_page) else {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);
     };
     approval_url
         .query_pairs_mut()
