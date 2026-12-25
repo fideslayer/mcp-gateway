@@ -1,7 +1,10 @@
-use axum::{Router, body::Body, response::Response, routing::post};
-
-use super::{McpBearerTokenValidator, log_buffer_test_support::LogBuffer};
+use super::{
+    McpBearerTokenValidator,
+    fake_auth_service_test_support::{closed_port_url, fake_auth_service},
+    log_buffer_test_support::LogBuffer,
+};
 use crate::error_reply::SignInFailure as Failure;
+
 const UNAVAILABLE: Failure = Failure::AuthServiceUnavailable;
 const REDIRECT: &str = "https://hop.example/login?code=abc123";
 const HOP: &str = "location=https://hop.example/login";
@@ -11,29 +14,15 @@ async fn reject_with(
     status: Option<u16>,
     location: Option<&'static str>,
 ) -> (Result<(), Failure>, String) {
+    let (auth_service_url, server) = match status {
+        Some(status) => {
+            let (url, server) = fake_auth_service(status, location).await;
+            (url, Some(server))
+        }
+        None => (closed_port_url().await, None),
+    };
     let validator = McpBearerTokenValidator {
-        auth_service_url: match status {
-            Some(status) => {
-                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-                let address = listener.local_addr().unwrap();
-                let app = Router::new().route(
-                    "/v1/verify",
-                    post(move || async move {
-                        let mut builder = Response::builder()
-                            .status(status)
-                            .header("server", "fake-edge")
-                            .header("via", "1.1 fake-hop");
-                        if let Some(location) = location {
-                            builder = builder.header("location", location);
-                        }
-                        builder.body(Body::from("secret-body")).unwrap()
-                    }),
-                );
-                tokio::spawn(async move { axum::serve(listener, app).await });
-                format!("http://{address}")
-            }
-            None => "http://127.0.0.1:0".to_string(),
-        },
+        auth_service_url,
         auth_service_api_key: "test-service-key".into(),
         required_scope: "fideslayer:read".into(),
         metadata_url: "https://mcp.example/.well-known".into(),
@@ -48,6 +37,9 @@ async fn reject_with(
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
     let result = validator.validate_mcp_bearer_token(&headers).await;
+    if let Some(server) = server {
+        server.abort();
+    }
     (result.map(|_| ()), logs.contents())
 }
 
