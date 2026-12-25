@@ -2,7 +2,8 @@ mod authenticate_mcp_request;
 mod authenticated_mcp_principal;
 mod authenticated_principal_from_verification_response;
 mod authentication_service_verification_response;
-mod log_rejected_verification;
+mod log_unusable_verification;
+mod sign_in_outage;
 mod validate_mcp_bearer_token;
 
 pub use authenticate_mcp_request::authenticate_mcp_request;
@@ -19,3 +20,13 @@ mod validate_mcp_bearer_token_log_tests;
 mod validate_mcp_bearer_token_tests;
 #[cfg(test)]
 mod validate_mcp_bearer_token_verify_request_tests;
+
+#[cfg(test)]
+mod validate_mcp_bearer_token_outage_tests;
+
+#[cfg(test)]
+mod authenticate_mcp_request_test_support;
+#[cfg(test)]
+mod authenticate_mcp_request_tests;
+#[cfg(test)]
+mod validate_mcp_bearer_token_throttle_tests;

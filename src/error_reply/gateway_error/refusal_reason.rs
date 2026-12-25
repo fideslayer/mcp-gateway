@@ -1,10 +1,14 @@
 /// Why the sign-in check refused a request. `src/auth` returns it, so a new or
 /// renamed case cannot fall back to another message without a compile error.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{}", RefusalReason::SignIn(*self).label())]
 pub(crate) enum SignInFailure {
     MissingBearerToken,
     TokenRejected,
-    AuthServiceUnavailable,
+    /// Our outage. `retry_after` is the Retry-After to send, in seconds.
+    AuthServiceUnavailable {
+        retry_after: u64,
+    },
     TokenSubjectMissing,
     RequiredScopeMissing,
     WorkspaceAccessDenied,
@@ -22,7 +26,7 @@ impl RefusalReason {
         match self {
             Self::SignIn(SignInFailure::MissingBearerToken) => "missing bearer token",
             Self::SignIn(SignInFailure::TokenRejected) => "token rejected",
-            Self::SignIn(SignInFailure::AuthServiceUnavailable) => {
+            Self::SignIn(SignInFailure::AuthServiceUnavailable { .. }) => {
                 "authentication service unavailable"
             }
             Self::SignIn(SignInFailure::TokenSubjectMissing) => "token subject missing",
@@ -40,7 +44,7 @@ pub(super) const fn sign_in_message(failure: Option<SignInFailure>) -> &'static 
         Some(Failure::MissingBearerToken) => {
             "Sign-in is needed. Connect from your MCP app and sign in."
         }
-        Some(Failure::AuthServiceUnavailable) => {
+        Some(Failure::AuthServiceUnavailable { .. }) => {
             "We could not check your sign-in. The fault is ours. Try again in a moment."
         }
         Some(Failure::RequiredScopeMissing) => {

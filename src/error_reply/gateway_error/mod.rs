@@ -54,6 +54,13 @@ impl GatewayError {
             StatusCode::PAYLOAD_TOO_LARGE => Self::TooLarge,
             StatusCode::UNSUPPORTED_MEDIA_TYPE => Self::UnsupportedType,
             status if status.is_client_error() => Self::OtherRefusal,
+            // A sign-in we could not check says so, not just that we broke.
+            StatusCode::SERVICE_UNAVAILABLE => match reason {
+                Some(RefusalReason::SignIn(
+                    failure @ SignInFailure::AuthServiceUnavailable { .. },
+                )) => Self::NotSignedIn(Some(failure)),
+                _ => Self::ServerFault,
+            },
             status if status.is_server_error() => Self::ServerFault,
             _ => return None,
         })

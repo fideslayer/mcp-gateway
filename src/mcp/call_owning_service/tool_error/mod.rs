@@ -34,6 +34,8 @@ pub(crate) enum ToolError {
     WriteCapabilityMissing,
     #[error("Mutation authorization denied")]
     MutationAuthorizationDenied,
+    #[error("Authorization service unavailable. Try again.")]
+    MutationAuthorizationUnavailable,
     #[error("{0} must be an object")]
     ArgumentGroupNotObject(&'static str),
     #[error("Required path parameter missing: {0}")]
@@ -66,6 +68,7 @@ impl ToolError {
             | Self::RequiredScopeMissing
             | Self::WriteCapabilityMissing
             | Self::MutationAuthorizationDenied
+            | Self::MutationAuthorizationUnavailable
             | Self::ServiceRequestFailed { .. } => {
                 return Ok(create_failed_mcp_tool_call_result(message).into());
             }

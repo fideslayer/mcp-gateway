@@ -61,3 +61,19 @@ mod workspace_path_conflict_tests;
 mod workspace_path_tests;
 #[cfg(test)]
 mod workspace_query_tests;
+
+#[cfg(test)]
+mod authorize_tool_mutation_status_tests;
+#[cfg(test)]
+mod authorize_tool_mutation_tests;
+
+#[cfg(test)]
+mod authorize_mutation_trace_tests;
+#[cfg(test)]
+mod authorize_tool_mutation_throttle_tests;
+#[cfg(test)]
+mod authorize_tool_mutation_trace_tests;
+#[cfg(test)]
+mod router_trace_app;
+#[cfg(test)]
+mod router_trace_tests;

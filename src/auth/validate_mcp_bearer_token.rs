@@ -1,15 +1,19 @@
 use crate::error_reply::SignInFailure;
+use http::StatusCode;
 use reqwest::Client;
 
-use crate::gateway_configuration::GatewayConfiguration;
-use crate::trusted_http_client::transport_error_kind;
+use crate::{
+    auth_service_outage::{AUTH_SERVICE_TIMEOUT, retry_after_secs},
+    gateway_configuration::GatewayConfiguration,
+};
 
 use super::{
     AuthenticatedMcpPrincipal,
     authentication_service_verification_response::{
         AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
     },
-    log_rejected_verification::log_rejected_verification,
+    log_unusable_verification::log_unusable_verification,
+    sign_in_outage::{reply_unreadable, send_failed},
 };
 
 #[derive(Clone)]
@@ -54,32 +58,32 @@ impl McpBearerTokenValidator {
         let url = format!("{}/v1/verify", self.auth_service_url.trim_end_matches('/'));
         let response =
             crate::gateway_observability::request(&self.client, reqwest::Method::POST, url)
+                .timeout(AUTH_SERVICE_TIMEOUT)
                 .header("x-auth-service-key", &self.auth_service_api_key)
                 .header("authorization", authorization)
                 // Google Frontend answers 411 Length Required to a bodyless HTTP/1.1 POST.
                 .header(http::header::CONTENT_LENGTH, "0")
                 .send()
                 .await
-                .inspect_err(|error| {
-                    Self::log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
-                })
-                .map_err(|_| SignInFailure::AuthServiceUnavailable)?;
-        if !response.status().is_success() {
-            log_rejected_verification(&response);
-            return Err(SignInFailure::TokenRejected);
+                .map_err(|error| send_failed(&error))?;
+        // The only refusals. Any other status but 200 is our fault, never the caller's.
+        let refused = matches!(
+            response.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        );
+        if refused || response.status() != StatusCode::OK {
+            log_unusable_verification(&response, refused);
+            return Err(match refused {
+                true => SignInFailure::TokenRejected,
+                false => SignInFailure::AuthServiceUnavailable {
+                    retry_after: retry_after_secs(response.headers()),
+                },
+            });
         }
-        let status = response.status();
         let verified_principal = response
             .json::<AuthenticationServiceVerificationResponse>()
             .await
-            .inspect_err(|error| {
-                Self::log_auth_call_failure(
-                    "verify",
-                    Some(transport_error_kind(error)),
-                    Some(status.as_u16()),
-                );
-            })
-            .map_err(|_| SignInFailure::AuthServiceUnavailable)?;
+            .map_err(|error| reply_unreadable(&error))?;
         let profile = Self::profile_from_verification_response(&verified_principal);
         let principal = Self::authenticated_principal_from_verification_response(
             verified_principal,

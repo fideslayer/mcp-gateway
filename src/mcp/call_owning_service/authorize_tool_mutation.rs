@@ -1,9 +1,11 @@
 use http::request::Parts;
+use tracing::Span;
 
 use super::tool_error::ToolError;
 use crate::{
+    auth_service_outage::log_auth_service_outage,
     gateway_configuration::GatewayConfiguration,
-    gateway_request_trace::mark_request_span_failed,
+    gateway_request_trace::{GatewayRequestSpan, mark_request_span_failed_as},
     mcp::{
         authorize_mutation::{authorization_request, authorize},
         available_mcp_tool_catalog::AvailableMcpTool,
@@ -27,21 +29,25 @@ pub(super) async fn authorize_tool_mutation(
     let Some(bearer_token) = parts.headers.get(http::header::AUTHORIZATION) else {
         return Err(ToolError::MutationBearerMissing);
     };
+    // rmcp runs handlers on spawned tasks, so the current span is not the request span.
+    let span = parts.extensions.get::<GatewayRequestSpan>();
+    let span = span.map_or_else(Span::current, |request| request.0.clone());
     let allowed = authorize(
         client,
         &config.auth_service_url,
         &config.auth_service_api_key,
         bearer_token,
         &authorization_request(tool, workspace_id),
+        &span,
     )
     .await;
-    // Err covers an unreachable Auth Service and any non-success reply from it.
-    if allowed.is_err() {
-        mark_request_span_failed(&parts.extensions);
-    }
-    if matches!(allowed, Ok(true)) {
-        Ok(())
-    } else {
-        Err(ToolError::MutationAuthorizationDenied)
+    match allowed {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(ToolError::MutationAuthorizationDenied),
+        Err(outage) => {
+            log_auth_service_outage("authorize", outage, &span);
+            mark_request_span_failed_as(&parts.extensions, "Auth Service request failed");
+            Err(ToolError::MutationAuthorizationUnavailable)
+        }
     }
 }

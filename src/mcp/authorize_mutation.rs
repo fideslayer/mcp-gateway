@@ -1,9 +1,11 @@
-use reqwest::Method;
+use reqwest::{Method, StatusCode};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::McpBearerTokenValidator;
-use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
-use crate::trusted_http_client::transport_error_kind;
+use crate::{
+    auth_service_outage::{AUTH_SERVICE_TIMEOUT, AuthServiceOutage, trace_code},
+    mcp::available_mcp_tool_catalog::AvailableMcpTool,
+    trusted_http_client::transport_error_kind,
+};
 
 #[derive(Debug, Serialize)]
 pub(super) struct AuthorizationRequest {
@@ -43,45 +45,46 @@ pub(super) fn authorization_request(
     }
 }
 
+/// `Ok(false)` is a refusal: a 200 decision that does not allow, or the documented 401.
+/// `Err` means Auth Service gave no usable answer, so the caller must fail closed.
 pub(super) async fn authorize(
     client: &reqwest::Client,
     auth_service_url: &str,
     auth_service_api_key: &str,
     bearer_token: &http::HeaderValue,
     request: &AuthorizationRequest,
-) -> Result<bool, ()> {
+    span: &tracing::Span,
+) -> Result<bool, AuthServiceOutage> {
     let url = format!("{}/v1/authorize", auth_service_url.trim_end_matches('/'));
-    let response = crate::gateway_observability::request(client, Method::POST, url)
+    let call = span.in_scope(|| crate::gateway_observability::request(client, Method::POST, url));
+    let response = call
+        .timeout(AUTH_SERVICE_TIMEOUT)
         .header("x-auth-service-key", auth_service_api_key)
         .header(http::header::AUTHORIZATION, bearer_token)
         .json(request)
         .send()
         .await
-        .inspect_err(|error| {
-            McpBearerTokenValidator::log_auth_call_failure(
-                "authorize",
-                Some(transport_error_kind(error)),
-                None,
-            )
-        })
-        .map_err(|_| ())?;
+        .map_err(|error| AuthServiceOutage::Transport(transport_error_kind(&error)))?;
     let status = response.status();
-    if !status.is_success() {
-        McpBearerTokenValidator::log_auth_call_failure("authorize", None, Some(status.as_u16()));
-        return Err(());
+    if status == StatusCode::UNAUTHORIZED {
+        // A denial for the caller, but an error for us: 401 can also mean a refused Gateway key.
+        let trace_code = trace_code(span).map(tracing::field::display);
+        tracing::error!(
+            call = "authorize",
+            status = status.as_u16(),
+            trace_code,
+            "auth service call failed"
+        );
+        return Ok(false);
+    }
+    if status != StatusCode::OK {
+        return Err(AuthServiceOutage::Status(status.as_u16()));
     }
     response
         .json::<AuthorizationDecision>()
         .await
-        .inspect_err(|error| {
-            McpBearerTokenValidator::log_auth_call_failure(
-                "authorize",
-                Some(transport_error_kind(error)),
-                Some(status.as_u16()),
-            )
-        })
         .map(|decision| decision.allow)
-        .map_err(|_| ())
+        .map_err(|error| AuthServiceOutage::Unreadable(transport_error_kind(&error)))
 }
 
 fn action(method: &Method) -> &'static str {
