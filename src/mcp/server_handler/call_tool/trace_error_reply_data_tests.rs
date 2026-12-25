@@ -17,7 +17,7 @@ fn non_object_error_data_is_replaced_and_logged_with_the_code() {
     let error = add_trace_code(Err(error), CODE, "search").unwrap_err();
     assert_eq!(error.data, Some(json!({ "trace_id": CODE })));
     let text = logs.contents();
-    assert!(text.contains("WARN"));
+    assert!(text.contains("error data was not an object"));
     assert!(text.contains(&format!("trace_code={CODE}")));
     assert!(!text.contains("raw detail"));
 }
