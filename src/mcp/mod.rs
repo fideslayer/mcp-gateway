@@ -21,7 +21,7 @@ mod transport;
 use std::sync::Arc;
 
 use axum::{Router, middleware::from_fn};
-use json_rpc_guard::reject_malformed_json_rpc;
+use json_rpc_guard::{reject_malformed_json_rpc, trace_json_rpc_errors};
 use rmcp::transport::streamable_http_server::{
     StreamableHttpService, session::never::NeverSessionManager,
 };
@@ -58,6 +58,7 @@ where
     Router::new()
         .nest_service("/mcp", service)
         .layer(from_fn(reject_malformed_json_rpc))
+        .layer(from_fn(trace_json_rpc_errors))
 }
 
 use axum::{Json, extract::State, response::IntoResponse};
