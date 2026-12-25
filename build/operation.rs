@@ -38,34 +38,23 @@ pub fn parse(document: &Value, service: &Service) -> Result<Vec<Tool>, CatalogEr
             let Some(method) = input_shape::method(method_name) else {
                 continue;
             };
-            let built =
-                operation(service, route, item, value, method, &schemas).map_err(|source| {
-                    CatalogError::Operation {
-                        method: method.into(),
-                        route: route.clone(),
-                        source: Box::new(source),
+            let built = input_shape::object(value, "operation")
+                .and_then(|operation| {
+                    // A hidden operation is left out of the catalog.
+                    if input_shape::optional_bool(operation, "x-mcp-hide")? == Some(true) {
+                        return Ok(None);
                     }
+                    tool(service, route, item, operation, method, &schemas).map(Some)
+                })
+                .map_err(|source| CatalogError::Operation {
+                    method: method.into(),
+                    route: route.clone(),
+                    source: Box::new(source),
                 })?;
             tools.extend(built);
         }
     }
     Ok(tools)
-}
-
-/// Builds the tool for one operation, or `None` when the operation is hidden from MCP.
-fn operation(
-    service: &Service,
-    route: &str,
-    item: &Map<String, Value>,
-    value: &Value,
-    method: &str,
-    schemas: &Map<String, Value>,
-) -> Result<Option<Tool>, CatalogError> {
-    let operation = input_shape::object(value, "operation")?;
-    if input_shape::optional_bool(operation, "x-mcp-hide")? == Some(true) {
-        return Ok(None);
-    }
-    tool(service, route, item, operation, method, schemas).map(Some)
 }
 
 fn tool(

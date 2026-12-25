@@ -35,6 +35,10 @@ pub struct Catalog {
 
 pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
     let services: Services = input_shape::read(manifest)?;
+    service_manifest::check_services(&services).map_err(|source| CatalogError::InFile {
+        file: manifest.to_path_buf(),
+        source: Box::new(source),
+    })?;
     let parent = manifest.parent().unwrap_or(Path::new("."));
     let mut tools = Vec::new();
     // Maps each tool name to the place of the operation that produced it.

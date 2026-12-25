@@ -34,8 +34,8 @@ operation_not_object | D | {"paths":{"/items":{"get":"list"}}} | spec.json: ;; G
 parameter_is_ref | D | {"paths":{"/items":{"get":{"operationId":"list","parameters":[{"$ref":"#/components/parameters/Q"}]}}}} | spec.json: ;; parameter must be an object without $ref
 component_schema_not_object | D | {"paths":{"/items":{"post":{"operationId":"make","requestBody":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Thing"}}}}}}},"components":{"schemas":{"Thing":true}}} | spec.json: ;; components.schemas.Thing must be an object
 parameter_description_not_string | D | {"paths":{"/items":{"get":{"operationId":"list","parameters":[{"in":"query","name":"q","description":5,"schema":{}}]}}}} | spec.json: ;; parameter.description of q must be a string
-hidden_name_not_exposed | {"services":[{"id":"registry","spec_path":"spec.json","hidden":{"nope":"internal"}}]} | {"paths":{"/items":{"get":{"operationId":"list"}}}} | services.json: ;; hidden.nope must be an operationId the spec exposes
-hidden_reason_empty | {"services":[{"id":"registry","spec_path":"spec.json","hidden":{"list":" "}}]} | {"paths":{"/items":{"get":{"operationId":"list"}}}} | services.json: ;; hidden.list must be a non-empty reason
+hidden_name_not_exposed | {"services":[{"id":"registry","spec_path":"spec.json","hidden":{"nope":"internal"}}]} | {"paths":{"/items":{"get":{"operationId":"list"}}}} | services.json: ;; service registry hides nope, which is not an exposed operation
+hidden_reason_empty | {"services":[{"id":"registry","spec_path":"spec.json","hidden":{"list":" "}}]} | {"paths":{"/items":{"get":{"operationId":"list"}}}} | services.json: ;; service registry hides list with an empty reason
 services_empty | {"services":[]} | {"paths":{}} | services.json: ;; services must be a list with at least one service
 service_id_empty | {"services":[{"id":"","spec_path":"spec.json"}]} | {"paths":{}} | services.json: ;; id must be a non-empty string
 manifest_unknown_field | {"services":[{"id":"registry","spec_path":"spec.json","extra":1}]} | {"paths":{}} | services.json: ;; unknown field `extra`
