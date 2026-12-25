@@ -3,11 +3,13 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
     middleware::from_fn,
+    response::Response,
     routing::post,
 };
+use serde_json::Value;
 use tower::ServiceExt;
 
-use super::*;
+use crate::mcp::json_rpc_guard::{MAX_REQUEST_BODY_BYTES, reject_malformed_json_rpc};
 
 /// Base64 length of a 5 MiB run artifact (the Registry file limit).
 const MAX_ARTIFACT_BASE64_CHARS: usize = (5 * 1024 * 1024_usize).div_ceil(3) * 4;

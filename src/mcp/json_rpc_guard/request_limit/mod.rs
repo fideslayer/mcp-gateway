@@ -26,3 +26,6 @@ pub(super) fn request_too_large(parts: &Parts) -> Response {
     let body = json!({ "jsonrpc": "2.0", "id": Value::Null, "error": error });
     (StatusCode::PAYLOAD_TOO_LARGE, Json(body)).into_response()
 }
+
+#[cfg(test)]
+mod tests;
