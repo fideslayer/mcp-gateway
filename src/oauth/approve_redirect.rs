@@ -17,6 +17,7 @@ use super::{
     oauth_error::oauth_error,
     pending_authorization_store::PendingAuthorization,
 };
+use crate::error_reply::OAuthError;
 use crate::mcp::AppState;
 
 #[derive(Deserialize)]
@@ -32,7 +33,7 @@ pub async fn approve(
     Query(query): Query<ApproveQuery>,
 ) -> Response {
     let Some(client_id) = state.config.oauth_client_id.as_deref() else {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "oauth_not_configured");
+        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, OAuthError::NotConfigured);
     };
     let Some(request) = query
         .approval
@@ -70,7 +71,10 @@ pub async fn approve(
         client_state: request.client_state,
     };
     if !state.oauth_pending.insert(gateway_state.clone(), pending) {
-        return oauth_error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
+        return oauth_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            OAuthError::TemporarilyUnavailable,
+        );
     }
     let Some(auth0_url) = approved_authorize_url(
         &state,
@@ -81,7 +85,7 @@ pub async fn approve(
     )
     .await
     else {
-        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, "server_error");
+        return oauth_error(StatusCode::INTERNAL_SERVER_ERROR, OAuthError::ServerError);
     };
     with_cleared_binding(found_redirect(auth0_url.as_str()))
 }
