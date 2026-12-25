@@ -15,7 +15,16 @@ fn our_faults_get_the_unreachable_reply_not_the_service_text() {
         &body,
         &parts,
     );
-    assert!(matches!(ours, ToolError::ServiceUnreachable));
+    assert_eq!(ours.to_string(), "Service request failed (HTTP 500)");
+    let mut write = read_only_available_mcp_tool("http://unused".into());
+    write.read_only = false;
+    let timed_out = owning_service_rejected_request(
+        &write,
+        reqwest::StatusCode::GATEWAY_TIMEOUT,
+        &body,
+        &parts,
+    );
+    assert!(matches!(timed_out, ToolError::ChangeTimedOut));
     let caller =
         owning_service_rejected_request(&tool, reqwest::StatusCode::BAD_REQUEST, &body, &parts);
     assert!(caller.to_string().contains("internal detail"));

@@ -65,8 +65,15 @@ pub(crate) fn owning_service_rejected_request(
     }
     mark_request_span_failed(&parts.extensions);
     log_rejection!(Level::ERROR, status, tool, body, trace_code);
-    // Our fault: the caller gets the reply of a service that cannot be reached, not its text.
-    ToolError::ServiceUnreachable
+    // Our fault: the reply names the status, never the service's own text.
+    if status == reqwest::StatusCode::GATEWAY_TIMEOUT && !tool.read_only {
+        // The change may already be done: the caller must read state before it retries.
+        return ToolError::ChangeTimedOut;
+    }
+    ToolError::ServiceRequestFailed {
+        status: status.as_u16(),
+        detail: None,
+    }
 }
 
 #[cfg(test)]
