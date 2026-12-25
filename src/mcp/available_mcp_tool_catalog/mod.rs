@@ -18,7 +18,6 @@ pub(crate) mod available_mcp_tool_catalog_test_support;
 #[cfg(test)]
 mod available_mcp_tool_catalog_tests;
 #[cfg(test)]
-#[cfg(test)]
 pub(crate) mod bodyless_fixture_tests;
 #[cfg(test)]
 mod contract_json_reply_tests;
