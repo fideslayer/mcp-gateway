@@ -5,7 +5,7 @@ use crate::mcp::available_mcp_tool_catalog::available_mcp_tool_catalog_test_supp
 use crate::mcp::call_owning_service::tool_error::ToolError;
 
 #[test]
-fn our_faults_get_the_unreachable_reply_not_the_service_text() {
+fn our_faults_get_the_status_not_the_service_text() {
     let parts = Request::new(()).into_parts().0;
     let tool = read_only_available_mcp_tool("http://unused".into());
     let body = serde_json::json!({ "error": "internal detail" });
