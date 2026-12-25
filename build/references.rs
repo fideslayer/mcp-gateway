@@ -51,7 +51,7 @@ fn walk(
             stack.push(name);
             walk(&mut resolved, schemas, stack)?;
             stack.pop();
-            object.remove("$ref");
+            object.shift_remove("$ref");
             let mut siblings = std::mem::take(object);
             siblings
                 .values_mut()
@@ -74,3 +74,7 @@ fn walk(
         _ => Ok(()),
     }
 }
+
+#[cfg(test)]
+#[path = "references_tests.rs"]
+mod tests;

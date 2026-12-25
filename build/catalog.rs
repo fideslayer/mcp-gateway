@@ -1,31 +1,32 @@
 #[path = "catalog_error.rs"]
 mod catalog_error;
+#[path = "catalog_place.rs"]
+mod catalog_place;
 #[path = "component_schemas.rs"]
 mod component_schemas;
+#[path = "contract_json_reply.rs"]
+mod contract_json_reply;
 #[path = "input_shape.rs"]
 mod input_shape;
-#[path = "manifest.rs"]
-mod manifest;
 #[path = "operation.rs"]
 mod operation;
 #[path = "references.rs"]
 mod references;
 #[path = "schema.rs"]
 mod schema;
-
-pub use catalog_error::{CatalogError, Place};
+#[path = "service_manifest.rs"]
+mod service_manifest;
+#[path = "service_manifest_error.rs"]
+mod service_manifest_error;
+pub use {catalog_error::CatalogError, catalog_place::Place};
 
 use std::collections::HashMap;
 use std::env::VarError;
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 use serde::Serialize;
-
-pub(super) struct Service {
-    pub id: String,
-    spec_path: String,
-}
+use service_manifest::{Service, Services};
 
 #[derive(Serialize)]
 pub struct Catalog {
@@ -33,21 +34,21 @@ pub struct Catalog {
 }
 
 pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
-    let entries = manifest::load(manifest)?;
+    let services: Services = input_shape::read(manifest)?;
     let parent = manifest.parent().unwrap_or(Path::new("."));
     let mut tools = Vec::new();
     // Maps each tool name to the place of the operation that produced it.
     let mut owners: HashMap<String, Place> = HashMap::new();
-    for entry in &entries {
-        let spec = parent.join(&entry.service.spec_path);
+    for service in services.services {
+        let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
         let document = input_shape::read(&spec)?;
         let parsed =
-            operation::parse(&document, &entry.service).map_err(|source| CatalogError::InFile {
+            operation::parse(&document, &service).map_err(|source| CatalogError::InFile {
                 file: spec.clone(),
                 source: Box::new(source),
             })?;
-        for tool in &parsed {
+        for tool in parsed {
             let place = Place {
                 file: spec.clone(),
                 method: tool.method.clone(),
@@ -55,14 +56,17 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
             };
             if let Some(first) = owners.get(&tool.name) {
                 return Err(CatalogError::DuplicateToolName {
-                    name: tool.name.clone(),
+                    name: tool.name,
                     first: Box::new(first.clone()),
                     second: Box::new(place),
                 });
             }
             owners.insert(tool.name.clone(), place);
+            tools.push(tool);
         }
-        tools.extend(entry.visible(parsed, manifest)?);
+        // After the loop, so a duplicated name fails as DuplicateToolName first.
+        service_manifest::apply_hidden(&service, &mut tools)
+            .map_err(|source| CatalogError::InvalidManifest(manifest.to_path_buf(), source))?;
     }
     tools.sort_by(|left, right| left.name.cmp(&right.name));
     Ok(Catalog { tools })
@@ -76,21 +80,8 @@ pub fn write_catalog(manifest: &Path, out: Result<PathBuf, VarError>) -> Result<
 
 fn write_output(manifest: &Path, out_dir: Result<PathBuf, VarError>) -> Result<(), CatalogError> {
     let out_dir = out_dir.map_err(|source| CatalogError::MissingOutDir { source })?;
-    let output = out_dir.join("tool_catalog.json");
-    // Checked before the inputs, so a missing output directory is reported first.
-    if !out_dir.is_dir() {
-        let kind = if out_dir.exists() {
-            io::ErrorKind::NotADirectory
-        } else {
-            io::ErrorKind::NotFound
-        };
-        let source = io::Error::from(kind);
-        return Err(CatalogError::WriteCatalog {
-            path: output,
-            source,
-        });
-    }
     let catalog = generate(manifest)?;
+    let output = out_dir.join("tool_catalog.json");
     let bytes =
         serde_json::to_vec(&catalog).map_err(|source| CatalogError::Serialize { source })?;
     fs::write(&output, bytes).map_err(|source| CatalogError::WriteCatalog {

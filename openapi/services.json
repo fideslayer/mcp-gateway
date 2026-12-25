@@ -2,7 +2,10 @@
   "services": [
     {
       "id": "registry",
-      "spec_path": "contracts/registry/openapi.json"
+      "spec_path": "contracts/registry/openapi.json",
+      "hidden": {
+        "list_repository_systems": "The Registry accepts only the caller's own sign-in for this operation, and the Gateway does not send it."
+      }
     }
   ]
 }

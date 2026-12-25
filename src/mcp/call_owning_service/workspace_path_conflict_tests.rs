@@ -12,7 +12,8 @@ async fn rejects_a_path_workspace_that_disagrees_with_the_selected_workspace() {
             &parts(),
         )
         .await
-        .unwrap_err();
+        .unwrap_err()
+        .into_mcp_error();
 
     assert_eq!(error.message, "workspace selection conflict");
 }

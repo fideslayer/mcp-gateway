@@ -83,6 +83,7 @@ pub(super) fn initialize_request(id: u64, protocol_version: &str) -> Value {
     })
 }
 
+mod auth_order_tests;
 mod initialize_tests;
 mod protocol_version_tests;
 mod router_tests;

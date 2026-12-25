@@ -1,19 +1,8 @@
-use std::{env, fmt, io, path::PathBuf};
+use std::{env, io, path::PathBuf};
 
+use super::catalog_place::Place;
+use super::service_manifest_error::ServiceManifestError;
 use thiserror::Error;
-
-#[derive(Clone, Debug)]
-pub struct Place {
-    pub file: PathBuf,
-    pub method: String,
-    pub route: String,
-}
-
-impl fmt::Display for Place {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{} {} {}", self.file.display(), self.method, self.route)
-    }
-}
 
 /// Every way the catalog build can fail; `InFile` and `Operation` name the place.
 #[derive(Debug, Error)]
@@ -79,12 +68,16 @@ pub enum CatalogError {
         "schema reference is unknown or unsupported: {name}; reference a whole schema in components.schemas, and add it there if missing"
     )]
     UnknownSchema { name: String },
+    #[error("{}: {}", .0.display(), .1)]
+    InvalidManifest(PathBuf, #[source] ServiceManifestError),
     #[error("{}: {source}", file.display())]
     InFile {
         file: PathBuf,
         #[source]
         source: Box<Self>,
     },
+    #[error("{0}; declare each 2xx status on its own")]
+    JsonStatuses(String),
     #[error("{method} {route}: {source}")]
     Operation {
         method: String,
