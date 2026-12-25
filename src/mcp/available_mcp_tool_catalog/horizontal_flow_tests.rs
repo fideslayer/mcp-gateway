@@ -19,8 +19,12 @@ fn generated_flow_tools_recommend_horizontal_diagrams_without_direction_constrai
             "../../../openapi/contracts/registry/openapi.json"
         ))
         .unwrap();
-        let source = &field["oneOf"][1];
-        assert_eq!(field["oneOf"][0]["type"], "null");
+        // The contract does not fix the order of the `oneOf` choices.
+        let choices = field["oneOf"].as_array().unwrap();
+        assert_eq!(choices.len(), 2);
+        assert!(choices.iter().any(|choice| choice["type"] == "null"));
+        let source = choices.iter().find(|choice| choice["type"] != "null");
+        let source = source.unwrap();
         assert_eq!(source, &shared["components"]["schemas"]["MermaidFlowchart"]);
         assert!(
             !tool
