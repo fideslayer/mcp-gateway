@@ -67,3 +67,7 @@ pub(crate) fn append_trace_code_block(
     }
     result
 }
+
+#[cfg(test)]
+#[path = "request_trace_code_tests.rs"]
+mod request_trace_code_tests;

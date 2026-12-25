@@ -9,7 +9,7 @@ use super::{
     authentication_service_verification_response::{
         AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
     },
-    log_rejected_verification::log_rejected_verification,
+    log_rejected_verification::{log_auth_call_failure, log_rejected_verification},
 };
 
 #[derive(Clone)]
@@ -61,7 +61,7 @@ impl McpBearerTokenValidator {
                 .send()
                 .await
                 .inspect_err(|error| {
-                    Self::log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
+                    log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
                 })
                 .map_err(|_| SignInFailure::AuthServiceUnavailable)?;
         if !response.status().is_success() {
@@ -73,7 +73,7 @@ impl McpBearerTokenValidator {
             .json::<AuthenticationServiceVerificationResponse>()
             .await
             .inspect_err(|error| {
-                Self::log_auth_call_failure(
+                log_auth_call_failure(
                     "verify",
                     Some(transport_error_kind(error)),
                     Some(status.as_u16()),
