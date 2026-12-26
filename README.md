@@ -52,6 +52,7 @@ This initial service delegates bearer-token validation to the trusted Auth Servi
 | `MCP_ALLOWED_ORIGINS` | resource origin | Comma-separated browser origins allowed at the MCP transport boundary |
 | `MCP_ALLOW_LOOPBACK_HTTP_RESOURCE` | `false` | Permit an authenticated `http://127.0.0.1` or `http://localhost` resource only for local development |
 | `MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER` | `false` | Permit a non-loopback `http://` `MCP_AUTHORIZATION_SERVER` for on-prem deployments on a trusted network; the default requires HTTPS |
+| `MCP_AUTHORIZATION_SERVER_INTERNAL_URL` | — | Optional `http(s)://` base URL the gateway uses to fetch OAuth discovery server-side, for example a service address inside a private network. Unset uses `MCP_AUTHORIZATION_SERVER`. The advertised issuer is unchanged; token and revocation endpoints still come from the discovery document |
 | `MCP_REQUIRED_SCOPE` | `fideslayer:read` | Scope required for every tool call |
 | `MCP_WRITE_SCOPE` | `fideslayer:write` | Additional scope required for mutations |
 | `POSTHOG_PROJECT_TOKEN` | — | Public PostHog project token; unset or blank disables server-side `mcp tool called` events |

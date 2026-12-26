@@ -48,7 +48,9 @@ pub(crate) async fn discover_for_revocation(state: &AppState) -> Option<Discover
 
 async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
     let issuer = state.config.authorization_server.trim_end_matches('/');
-    let url = format!("{issuer}/.well-known/openid-configuration");
+    let internal = state.config.authorization_server_internal_url.as_deref();
+    let base = internal.unwrap_or(issuer);
+    let url = format!("{base}/.well-known/openid-configuration");
     let response =
         match crate::gateway_observability::request(&state.client, reqwest::Method::GET, url)
             .timeout(DISCOVERY_TIMEOUT)

@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 
 use super::{
     GatewayConfiguration, GatewayConfigurationError, PostHogConfiguration, allowed_origins,
-    approval_page_url, oauth::oauth_settings, oauth_client_id,
+    approval_page_url, authorization_server_internal_url, oauth::oauth_settings, oauth_client_id,
     read_gateway_configuration_environment, read_resource_urls_from_environment,
     read_service_base_urls_from_environment, validate_gateway_configuration_security_policy,
 };
@@ -72,6 +72,10 @@ impl GatewayConfiguration {
             auth_service_url,
             auth_service_api_key,
             authorization_server,
+            authorization_server_internal_url:
+                authorization_server_internal_url::from_configured_value(
+                    std::env::var("MCP_AUTHORIZATION_SERVER_INTERNAL_URL").ok(),
+                )?,
             required_scope,
             write_scope,
             resource_uri,
