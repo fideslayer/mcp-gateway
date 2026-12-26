@@ -1,21 +1,21 @@
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
-pub(super) struct AuthenticationServiceVerificationResponse {
-    pub(super) user_id: String,
+pub(in crate::auth) struct AuthenticationServiceVerificationResponse {
+    pub(in crate::auth) user_id: String,
     #[serde(default)]
-    pub(super) workspace_ids: Vec<String>,
+    pub(in crate::auth) workspace_ids: Vec<String>,
     #[serde(default)]
-    pub(super) scopes: Vec<String>,
+    pub(in crate::auth) scopes: Vec<String>,
     #[serde(default, rename = "requested_capabilities")]
-    pub(super) _requested_capabilities: Vec<String>,
+    pub(in crate::auth) _requested_capabilities: Vec<String>,
     #[serde(default)]
-    pub(super) effective_capabilities: Vec<String>,
+    pub(in crate::auth) effective_capabilities: Vec<String>,
     #[serde(default, rename = "can_request_write")]
-    pub(super) _can_request_write: bool,
+    pub(in crate::auth) _can_request_write: bool,
     /// The signed-in person's name, when Auth Service returns one. Optional and never trusted for authorization.
     #[serde(default)]
-    pub(super) name: Option<String>,
+    pub(in crate::auth) name: Option<String>,
 }
 
 /// Shown for every MCP OAuth client. Dynamic registration lets a client pick any `client_name`, so it is never trusted.

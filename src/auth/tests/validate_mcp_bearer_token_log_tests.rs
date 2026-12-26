@@ -1,7 +1,7 @@
-use super::{
+use super::log_buffer_test_support::LogBuffer;
+use crate::auth::{
     McpBearerTokenValidator,
     fake_auth_service_test_support::{closed_port_url, fake_auth_service},
-    log_buffer_test_support::LogBuffer,
 };
 use crate::error_reply::SignInFailure as Failure;
 

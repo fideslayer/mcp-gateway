@@ -1,6 +1,5 @@
-use super::{
-    McpBearerTokenValidator,
-    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+use crate::auth::{
+    McpBearerTokenValidator, verification::AuthenticationServiceVerificationResponse,
 };
 use crate::error_reply::SignInFailure;
 

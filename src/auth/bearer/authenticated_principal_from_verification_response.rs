@@ -1,13 +1,13 @@
 use crate::error_reply::SignInFailure;
 use http::HeaderMap;
 
-use super::{
-    AuthenticatedMcpPrincipal, McpBearerTokenValidator,
-    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+use super::McpBearerTokenValidator;
+use crate::auth::{
+    AuthenticatedMcpPrincipal, verification::AuthenticationServiceVerificationResponse,
 };
 
 impl McpBearerTokenValidator {
-    pub(super) fn authenticated_principal_from_verification_response(
+    pub(in crate::auth) fn authenticated_principal_from_verification_response(
         verified: AuthenticationServiceVerificationResponse,
         headers: &HeaderMap,
         required_scope: &str,
