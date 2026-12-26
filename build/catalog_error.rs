@@ -4,7 +4,7 @@ use super::catalog_place::Place;
 use super::service_manifest_error::ServiceManifestError;
 use thiserror::Error;
 
-/// Every way the catalog build can fail.
+/// Every way the catalog build can fail; `InFile` and `Operation` name the place.
 #[derive(Debug, Error)]
 pub enum CatalogError {
     #[error("{}: cannot read file: {source}; check that the file exists and is readable; for a spec file from a submodule, run `git submodule update --init --recursive`", path.display())]
@@ -19,9 +19,7 @@ pub enum CatalogError {
         #[source]
         source: serde_json::Error,
     },
-    #[error(
-        "cannot read OUT_DIR: {source}; build through cargo with a target directory whose path is valid Unicode"
-    )]
+    #[error("cannot read OUT_DIR: {source}; build through cargo with a Unicode target path")]
     MissingOutDir {
         #[source]
         source: env::VarError,
@@ -45,18 +43,25 @@ pub enum CatalogError {
         first: Box<Place>,
         second: Box<Place>,
     },
-    #[error("OpenAPI document has no paths object; add a paths object")]
-    MissingPaths,
     #[error("path item must be an object: {path}; make the path item a JSON object")]
     PathItemNotObject { path: String },
-    #[error("operationId must be a non-empty string; add an operationId to the operation")]
-    MissingOperationId,
     #[error(
-        "parameters must be an array; write the parameters of the operation or of its path item as a JSON array"
+        "{route}: path item key {key} is not supported; remove it, or use get, put, post, delete, patch, parameters, summary, description, servers, or x-* other than x-mcp-*, which go on an operation"
     )]
-    ParametersNotArray,
+    UnsupportedPathKey { route: String, key: String },
+    #[error("{field} must be {expected}; fix {field} and rebuild")]
+    WrongShape {
+        field: String,
+        expected: &'static str,
+    },
+    #[error("{field} is required; add {field} and rebuild")]
+    MissingField { field: &'static str },
     #[error("parameter name is required: {location}; add a name to the parameter")]
     ParameterNameMissing { location: String },
+    #[error("duplicate parameter: {location} {name} is listed twice in one list; keep one")]
+    DuplicateParameter { location: String, name: String },
+    #[error("{route} path-level parameters: {source}")]
+    PathLevel { route: String, source: Box<Self> },
     #[error("recursive schema reference: {name}; remove the reference cycle from the schema")]
     RecursiveSchema { name: String },
     #[error(
@@ -66,7 +71,7 @@ pub enum CatalogError {
     #[error("{}: {}", .0.display(), .1)]
     InvalidManifest(PathBuf, #[source] ServiceManifestError),
     #[error("{}: {source}", file.display())]
-    Spec {
+    InFile {
         file: PathBuf,
         #[source]
         source: Box<Self>,

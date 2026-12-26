@@ -6,6 +6,8 @@ mod catalog_place;
 mod component_schemas;
 #[path = "contract_json_reply.rs"]
 mod contract_json_reply;
+#[path = "input_shape.rs"]
+mod input_shape;
 #[path = "operation.rs"]
 mod operation;
 #[path = "references.rs"]
@@ -21,9 +23,10 @@ pub use {catalog_error::CatalogError, catalog_place::Place};
 use std::collections::HashMap;
 use std::env::VarError;
 use std::fs;
+use std::io::ErrorKind::{NotADirectory as NotDir, NotFound};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use service_manifest::{Service, Services};
 
 #[derive(Serialize)]
@@ -32,7 +35,8 @@ pub struct Catalog {
 }
 
 pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
-    let services: Services = read(manifest)?;
+    let services: Services = input_shape::read(manifest)?;
+    service_manifest::check_services(manifest, &services)?;
     let parent = manifest.parent().unwrap_or(Path::new("."));
     let mut tools = Vec::new();
     // Maps each tool name to the place of the operation that produced it.
@@ -40,9 +44,9 @@ pub fn generate(manifest: &Path) -> Result<Catalog, CatalogError> {
     for service in services.services {
         let spec = parent.join(&service.spec_path);
         println!("cargo:rerun-if-changed={}", spec.display());
-        let document = read(&spec)?;
+        let document = input_shape::read(&spec)?;
         let parsed =
-            operation::parse(&document, &service).map_err(|source| CatalogError::Spec {
+            operation::parse(&document, &service).map_err(|source| CatalogError::InFile {
                 file: spec.clone(),
                 source: Box::new(source),
             })?;
@@ -78,23 +82,19 @@ pub fn write_catalog(manifest: &Path, out: Result<PathBuf, VarError>) -> Result<
 
 fn write_output(manifest: &Path, out_dir: Result<PathBuf, VarError>) -> Result<(), CatalogError> {
     let out_dir = out_dir.map_err(|source| CatalogError::MissingOutDir { source })?;
-    let catalog = generate(manifest)?;
     let output = out_dir.join("tool_catalog.json");
+    if !out_dir.is_dir() {
+        let kind = if out_dir.exists() { NotDir } else { NotFound };
+        return Err(CatalogError::WriteCatalog {
+            path: output,
+            source: kind.into(),
+        });
+    }
+    let catalog = generate(manifest)?;
     let bytes =
         serde_json::to_vec(&catalog).map_err(|source| CatalogError::Serialize { source })?;
     fs::write(&output, bytes).map_err(|source| CatalogError::WriteCatalog {
         path: output,
-        source,
-    })
-}
-
-fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, CatalogError> {
-    let bytes = fs::read(path).map_err(|source| CatalogError::ReadFile {
-        path: path.to_path_buf(),
-        source,
-    })?;
-    serde_json::from_slice(&bytes).map_err(|source| CatalogError::ParseJson {
-        path: path.to_path_buf(),
         source,
     })
 }
