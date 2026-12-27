@@ -57,8 +57,9 @@ where
     );
     Router::new()
         .nest_service("/mcp", service)
-        .layer(from_fn(reject_malformed_json_rpc))
-        .layer(from_fn(trace_json_rpc_errors))
+        // `route_layer`, not `layer`: an unknown address answers 404, not a JSON-RPC error.
+        .route_layer(from_fn(reject_malformed_json_rpc))
+        .route_layer(from_fn(trace_json_rpc_errors))
 }
 
 use axum::{Json, extract::State, response::IntoResponse};
