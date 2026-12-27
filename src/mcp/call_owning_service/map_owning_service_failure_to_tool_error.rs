@@ -8,19 +8,19 @@ use tracing::{Level, error, event};
 
 use super::{
     create_service_identity_assertion::ServiceIdentityAssertionError,
-    rejected_request_reply::{downstream_error_summary, is_caller_fault, rejected_request_error},
+    rejected_request_reply::{is_caller_fault, rejected_request_error},
     tool_error::ToolError,
     unreachable_tool_error::unreachable_tool_error,
 };
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 /// Logs a rejected call at a literal level; tracing needs the level constant.
+/// The service's error text is free text, so it stays out of the log.
 macro_rules! log_rejection {
-    ($level:path, $status:expr, $tool:expr, $body:expr, $trace_code:expr) => {
+    ($level:path, $status:expr, $tool:expr, $trace_code:expr) => {
         event!(
             $level,
             status = %$status,
             tool = %$tool.name,
-            downstream_error = ?downstream_error_summary($body),
             trace_code = %$trace_code,
             "owning service rejected request"
         )
@@ -60,11 +60,11 @@ pub(crate) fn owning_service_rejected_request(
 ) -> ToolError {
     let trace_code = request_trace_code(&parts.extensions).unwrap_or_else(|| "-".into());
     if is_caller_fault(status) {
-        log_rejection!(Level::WARN, status, tool, body, trace_code);
+        log_rejection!(Level::WARN, status, tool, trace_code);
         return rejected_request_error(status, body);
     }
     mark_request_span_failed(&parts.extensions);
-    log_rejection!(Level::ERROR, status, tool, body, trace_code);
+    log_rejection!(Level::ERROR, status, tool, trace_code);
     // Our fault: the reply names the status, never the service's own text.
     if status == reqwest::StatusCode::GATEWAY_TIMEOUT && !tool.read_only {
         // The change may already be done: the caller must read state before it retries.

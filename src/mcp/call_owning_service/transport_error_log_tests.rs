@@ -3,8 +3,9 @@ use std::sync::Arc;
 use http::request::Request;
 use serde_json::json;
 
-use super::{downstream_error_summary, rejected_request_error};
+use super::rejected_request_error;
 use crate::auth::{AuthenticatedMcpPrincipal, log_buffer_test_support::LogBuffer};
+use crate::mcp::call_owning_service::rejected_request_reply::downstream_error_summary;
 use crate::mcp::{
     AppState, McpGateway,
     available_mcp_tool_catalog::{

@@ -39,11 +39,11 @@ fn rejection_logs(body: &serde_json::Value) -> (String, String) {
 }
 
 #[test]
-fn rejection_logs_the_service_error_text_and_gateway_trace_code() {
+fn rejection_logs_the_gateway_trace_code_without_the_service_error_text() {
     let (logs, trace_code) =
         rejection_logs(&json!({ "error": "service text", "trace_id": "abc123" }));
 
-    assert!(logs.contains("service text"), "{logs}");
+    assert!(!logs.contains("service text"), "{logs}");
     assert!(logs.contains(&format!("trace_code={trace_code}")), "{logs}");
     assert!(!logs.contains("abc123"), "{logs}");
     assert!(!logs.contains("trace_id="), "{logs}");
