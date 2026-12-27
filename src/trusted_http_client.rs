@@ -1,7 +1,15 @@
+use std::time::Duration;
+
+/// Longest wait for one whole exchange, response body included. The slowest owning-service
+/// call seen in request logs is a run listing at about 39 s, and it grows with the data.
+/// Stays below the 300 s platform request limit, so the caller still gets an answer.
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
+
 /// Credentials belong only to configured services, never their redirect targets.
 pub(crate) fn build() -> Result<reqwest::Client, reqwest::Error> {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
+        .timeout(REQUEST_TIMEOUT)
         .build()
 }
 

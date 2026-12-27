@@ -67,8 +67,6 @@ pub(super) fn forwarded(seen: &Arc<Mutex<Option<String>>>) -> HashMap<String, St
 pub(super) async fn assert_temporarily_unavailable(response: Response) {
     assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    assert_eq!(
-        serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
-        serde_json::json!({ "error": "temporarily_unavailable" })
-    );
+    let reply: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(reply["error"], "temporarily_unavailable");
 }

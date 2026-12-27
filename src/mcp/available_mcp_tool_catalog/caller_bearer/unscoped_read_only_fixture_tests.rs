@@ -13,6 +13,7 @@ pub(crate) fn unscoped_read_only_available_mcp_tool(base_url: String) -> Availab
         path: "/workspaces".into(),
         base_url,
         read_only: true,
+        json_statuses: vec![200],
         requires_workspace_selection: false,
         proxies_caller_bearer: false,
         tool: Tool::new(

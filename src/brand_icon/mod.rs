@@ -11,7 +11,7 @@ use crate::mcp::AppState;
 mod tests;
 
 /// The mark as a `data:` URI, so `serverInfo.icons` needs no public base URL.
-pub(crate) const ICON_DATA_URI: &str = include_str!("icon_data_uri.txt");
+pub(crate) const ICON_DATA_URI: &str = include_str!("assets/icon_data_uri.txt");
 
 pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
     Router::new()
@@ -21,7 +21,7 @@ pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
             get(|| async {
                 (
                     [(CONTENT_TYPE, "image/x-icon")],
-                    include_bytes!("favicon.ico").as_slice(),
+                    include_bytes!("assets/favicon.ico").as_slice(),
                 )
             }),
         )
@@ -30,7 +30,7 @@ pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
             get(|| async {
                 (
                     [(CONTENT_TYPE, "image/svg+xml")],
-                    include_str!("favicon.svg"),
+                    include_str!("assets/favicon.svg"),
                 )
             }),
         )
@@ -39,7 +39,7 @@ pub(crate) fn brand_icon_routes() -> Router<Arc<AppState>> {
             get(|| async {
                 (
                     [(CONTENT_TYPE, "image/png")],
-                    include_bytes!("apple-touch-icon.png").as_slice(),
+                    include_bytes!("assets/apple-touch-icon.png").as_slice(),
                 )
             }),
         )

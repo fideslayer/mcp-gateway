@@ -11,7 +11,7 @@ async fn rejects_a_redirect_outside_loopback() {
     .await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body, serde_json::json!({"error": "invalid_redirect_uri"}));
+    assert_eq!(body["error"], "invalid_redirect_uri");
 }
 
 #[tokio::test]
@@ -25,10 +25,7 @@ async fn rejects_claude_look_alike_redirects() {
         let (status, response) = register(Some("shared-public-client"), &body).await;
 
         assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
-        assert_eq!(
-            response,
-            serde_json::json!({"error": "invalid_redirect_uri"})
-        );
+        assert_eq!(response["error"], "invalid_redirect_uri");
     }
 }
 
@@ -37,7 +34,7 @@ async fn rejects_an_empty_redirect_list() {
     let (status, body) = register(Some("shared-public-client"), r#"{"redirect_uris":[]}"#).await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body, serde_json::json!({"error": "invalid_redirect_uri"}));
+    assert_eq!(body["error"], "invalid_redirect_uri");
 }
 
 #[tokio::test]

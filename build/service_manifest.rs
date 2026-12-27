@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::Deserialize;
 
+use super::CatalogError;
+use super::input_shape;
 use super::operation::Tool;
 use super::service_manifest_error::ServiceManifestError;
 
@@ -44,4 +47,23 @@ pub(super) fn apply_hidden(
         }
     }
     Ok(())
+}
+
+/// The manifest lists at least one service, and each service has an id.
+pub(super) fn check_services(manifest: &Path, services: &Services) -> Result<(), CatalogError> {
+    let wrong = if services.services.is_empty() {
+        input_shape::wrong("services", "a list with at least one service")
+    } else if services
+        .services
+        .iter()
+        .any(|service| service.id.is_empty())
+    {
+        input_shape::wrong("id", "a non-empty string")
+    } else {
+        return Ok(());
+    };
+    Err(CatalogError::InFile {
+        file: manifest.to_path_buf(),
+        source: Box::new(wrong),
+    })
 }

@@ -1,6 +1,6 @@
-use rmcp::ErrorData as McpError;
 use serde_json::{Map, Value, json};
 
+use super::tool_error::ToolError;
 use crate::mcp::available_mcp_tool_catalog::{AvailableMcpTool, group_contains_workspace_id};
 
 /// Pins the selected workspace into every `path`/`query` group that carries `workspace_id`,
@@ -9,7 +9,7 @@ pub(super) fn pin_selected_workspace(
     tool: &AvailableMcpTool,
     arguments: &mut Map<String, Value>,
     workspace_id: &str,
-) -> Result<(), McpError> {
+) -> Result<(), ToolError> {
     let schema = tool.tool();
     let Some(properties) = schema
         .input_schema
@@ -26,9 +26,7 @@ pub(super) fn pin_selected_workspace(
             .entry(location)
             .or_insert_with(|| json!({}))
             .as_object_mut()
-            .ok_or_else(|| {
-                McpError::invalid_params(format!("{location} must be an object"), None)
-            })?;
+            .ok_or(ToolError::ArgumentGroupNotObject(location))?;
         group.insert("workspace_id".into(), Value::String(workspace_id.into()));
     }
     Ok(())
