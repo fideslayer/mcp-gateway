@@ -25,6 +25,7 @@ mod create_signed_service_identity_headers;
 mod dropped_discovery_token_log;
 mod log_refused_path_parameter;
 mod map_owning_service_failure_to_tool_error;
+pub(crate) use map_owning_service_failure_to_tool_error::service_fault;
 #[cfg(test)]
 #[path = "owning_service_rejection_log_tests.rs"]
 mod owning_service_rejection_log_tests;
