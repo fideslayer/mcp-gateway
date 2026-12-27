@@ -4,26 +4,26 @@ use reqwest::Client;
 use crate::gateway_configuration::GatewayConfiguration;
 use crate::trusted_http_client::transport_error_kind;
 
-use super::{
+use super::log_rejected_verification::{log_auth_call_failure, log_rejected_verification};
+use crate::auth::{
     AuthenticatedMcpPrincipal,
-    authentication_service_verification_response::{
+    verification::{
         AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
     },
-    log_rejected_verification::log_rejected_verification,
 };
 
 #[derive(Clone)]
 pub struct McpBearerTokenValidator {
-    pub(super) auth_service_url: String,
-    pub(super) auth_service_api_key: String,
-    pub(super) required_scope: String,
-    pub(super) metadata_url: String,
-    pub(super) client: Client,
+    pub(in crate::auth) auth_service_url: String,
+    pub(in crate::auth) auth_service_api_key: String,
+    pub(in crate::auth) required_scope: String,
+    pub(in crate::auth) metadata_url: String,
+    pub(in crate::auth) client: Client,
 }
 
 impl McpBearerTokenValidator {
     /// The client name is a fixed label: a dynamically registered client picks its own `client_name`.
-    pub(super) fn profile_from_verification_response(
+    pub(in crate::auth) fn profile_from_verification_response(
         response: &AuthenticationServiceVerificationResponse,
     ) -> VerifiedProfile {
         VerifiedProfile {
@@ -61,7 +61,7 @@ impl McpBearerTokenValidator {
                 .send()
                 .await
                 .inspect_err(|error| {
-                    Self::log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
+                    log_auth_call_failure("verify", Some(transport_error_kind(error)), None);
                 })
                 .map_err(|_| SignInFailure::AuthServiceUnavailable)?;
         if !response.status().is_success() {
@@ -73,7 +73,7 @@ impl McpBearerTokenValidator {
             .json::<AuthenticationServiceVerificationResponse>()
             .await
             .inspect_err(|error| {
-                Self::log_auth_call_failure(
+                log_auth_call_failure(
                     "verify",
                     Some(transport_error_kind(error)),
                     Some(status.as_u16()),

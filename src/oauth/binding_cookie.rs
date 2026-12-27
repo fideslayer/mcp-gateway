@@ -5,6 +5,7 @@ use axum::{
     },
     response::Response,
 };
+use subtle::ConstantTimeEq;
 
 pub(super) const BINDING_COOKIE: &str = "mcp_approval_binding";
 /// How long a person has to approve after starting the flow.
@@ -36,4 +37,10 @@ pub(super) fn binding_from_headers(headers: &HeaderMap) -> Option<String> {
         .flat_map(|value| value.split(';'))
         .find_map(|pair| pair.trim().strip_prefix(prefix.as_str()))
         .map(str::to_owned)
+}
+
+/// Compares the cookie with the expected binding in constant time, so timing does not reveal it.
+pub(super) fn binding_matches(headers: &HeaderMap, expected: &str) -> bool {
+    binding_from_headers(headers)
+        .is_some_and(|cookie| cookie.as_bytes().ct_eq(expected.as_bytes()).into())
 }

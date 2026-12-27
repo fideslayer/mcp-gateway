@@ -34,7 +34,8 @@ Authorization header crosses the Gateway -> Registry boundary.
 
 Coverage: Auth canonical subject/membership, unchanged direct bearer export,
 generated export/system creation, Flow instructions round-trip and import-plan;
-missing/wrong key, missing/tampered/expired signature, malformed Authorization
+missing/wrong key, missing/tampered/expired signature, tampered channel/credential/client,
+malformed Authorization
 no-downgrade, workspace mismatch, nonmember and wrong Auth service key. Rejected
 writes must leave export unchanged. Owner/member/archived policy and additional
 signature edges are protected in owning service unit suites. No finite suite
@@ -61,6 +62,7 @@ import time
 import urllib.request
 import urllib.error
 import uuid
+from urllib.parse import quote
 
 from cryptography.hazmat.primitives.asymmetric import rsa, padding
 from cryptography.hazmat.primitives import hashes
@@ -96,10 +98,28 @@ def checked(label, actual, expected):
 
 
 def signed(subject, workspace, age=0):
+    # Mirrors the Gateway's v2 context assertion (create_signed_service_identity_headers.rs).
     stamp, nonce = str(int(time.time()) - age), uuid.uuid4().hex
-    signature = hmac.new(b'e2e-context-secret', f'v1\n{subject}\n{workspace}\n{stamp}\n{nonce}'.encode(), hashlib.sha256).hexdigest()
-    return {'x-mcp-api-key': 'e2e-gateway-key', **{'x-fideslayer-context-' + k: v for k, v in
-        [('version', 'v1'), ('sub', subject), ('workspace-id', workspace), ('issued-at', stamp), ('nonce', nonce), ('signature', signature)]}}
+    return signed_v2_headers(b'e2e-context-secret', subject, workspace, stamp, nonce)
+
+
+def signed_v2_headers(secret, subject, workspace, stamp, nonce, name=None, client_name=None):
+    payload = f'v2\n{subject}\n{workspace}\n{stamp}\n{nonce}\nmcp\nmcp_oauth\n-'
+    names = {}
+    if name is not None or client_name is not None:
+        encoded = [quote(name or '', safe='-._~'), quote(client_name or '', safe='-._~')]
+        payload += '\n' + '\n'.join(encoded)
+        names = {'x-fideslayer-context-name': encoded[0], 'x-fideslayer-context-client-name': encoded[1]}
+    signature = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+    fields = [('version', 'v2'), ('sub', subject), ('workspace-id', workspace), ('issued-at', stamp), ('nonce', nonce),
+              ('channel', 'mcp'), ('credential-type', 'mcp_oauth'), ('client', '-'), ('signature', signature)]
+    return {'x-mcp-api-key': 'e2e-gateway-key', **{'x-fideslayer-context-' + k: v for k, v in fields}, **names}
+
+
+def named(subject, workspace, name):
+    # A context whose signature covers the verified name, as the Gateway signs it for a named token.
+    stamp, nonce = str(int(time.time())), uuid.uuid4().hex
+    return signed_v2_headers(b'e2e-context-secret', subject, workspace, stamp, nonce, name=name, client_name='Third-party MCP client')
 
 
 async def exercise(auth_url, registry_url, gateway_url, token, red):
@@ -124,6 +144,10 @@ async def exercise(auth_url, registry_url, gateway_url, token, red):
                     return
                 assert not result.is_error, str(result)
                 print('PASS actual generated Gateway REST export', flush=True)
+                checked('Registry accepts a named signed context', request(export_url, headers=named('auth0|signed-rest-e2e', wid, 'Dana K.'))[0], 200)
+                renamed = named('auth0|signed-rest-e2e', wid, 'Dana K.')
+                renamed['x-fideslayer-context-name'] = 'Mallory'
+                checked('Registry refuses a changed name', request(export_url, headers=renamed)[0] in (401, 403), True)
                 exported = json.loads(result.content[0].text)
                 if 'body' in exported: exported = exported['body']
                 checked('canonical export version', exported['version'], '2.0.0')
@@ -171,6 +195,8 @@ async def exercise(auth_url, registry_url, gateway_url, token, red):
 def rejection_headers(wid):
     for label, key, value in [('missing key', 'x-mcp-api-key', None), ('wrong key', 'x-mcp-api-key', 'wrong'),
         ('missing signature', 'x-fideslayer-context-signature', None), ('tampered signature', 'x-fideslayer-context-signature', '0' * 64),
+        ('tampered channel', 'x-fideslayer-context-channel', 'api'), ('tampered credential type', 'x-fideslayer-context-credential-type', 'session'),
+        ('tampered client', 'x-fideslayer-context-client', 'other-client'),
         ('malformed Authorization no downgrade', 'authorization', 'Basic malformed')]:
         headers = signed('auth0|signed-rest-e2e', wid)
         if value is None: headers.pop(key)
@@ -181,7 +207,17 @@ def rejection_headers(wid):
     yield 'nonmember', signed('auth0|stranger', wid)
 
 
+def check_v2_vector():
+    # Pins the v2 header builder to the Gateway Rust vector in create_service_identity_assertion_tests.rs.
+    headers = signed_v2_headers(b'test-secret', 'user_123', 'workspace_456', '1725000000', 'nonce-abc')
+    checked('v2 signature matches Gateway Rust vector', headers['x-fideslayer-context-signature'], '7a73d6facb101d531ba24695eb72c8871f635a31cb9f1c3a0c731436fe9d73c4')
+    named_headers = signed_v2_headers(b'test-secret', 'user_123', 'workspace_456', '1725000000', 'nonce-abc', name='Dana K.', client_name='Claude Code')
+    checked('v2 name header is percent-encoded like the Gateway', named_headers['x-fideslayer-context-name'], 'Dana%20K.')
+    checked('v2 named signature matches Gateway Rust vector', named_headers['x-fideslayer-context-signature'], '2a05e17d257c16c0a187bcce00ca16d913ec77467f6fea43f10320e44104fa2e')
+
+
 def main():
+    check_v2_vector()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ['auth-bin', 'registry-bin', 'gateway-bin', 'postgres-container']:
         parser.add_argument('--' + name, required=True)

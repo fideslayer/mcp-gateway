@@ -14,7 +14,6 @@ pub(crate) enum SignInFailure {
 #[derive(Clone, Copy)]
 pub(crate) enum RefusalReason {
     SignIn(SignInFailure),
-    McpBodyTooLarge,
 }
 
 impl RefusalReason {
@@ -28,7 +27,6 @@ impl RefusalReason {
             Self::SignIn(SignInFailure::TokenSubjectMissing) => "token subject missing",
             Self::SignIn(SignInFailure::RequiredScopeMissing) => "required scope missing",
             Self::SignIn(SignInFailure::WorkspaceAccessDenied) => "workspace access denied",
-            Self::McpBodyTooLarge => "mcp request body too large",
         }
     }
 }

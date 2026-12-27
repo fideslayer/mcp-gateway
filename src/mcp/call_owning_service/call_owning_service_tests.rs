@@ -45,6 +45,16 @@ async fn forwards_only_signed_service_identity_never_caller_bearer() {
         "x-untrusted-client-header",
         "must-not-forward".parse().unwrap(),
     );
+    request.headers_mut().insert(
+        "x-fideslayer-context-name",
+        "Client%20Choice".parse().unwrap(),
+    );
+    request
+        .extensions_mut()
+        .insert(crate::auth::VerifiedProfile {
+            name: Some("Verified".into()),
+            client_name: None,
+        });
     request.extensions_mut().insert(AuthenticatedMcpPrincipal {
         subject: "user_123".into(),
         workspace_id: Some("workspace_456".into()),
@@ -55,7 +65,7 @@ async fn forwards_only_signed_service_identity_never_caller_bearer() {
     gateway
         .call_owning_service(
             &tool,
-            json!({ "workspace_id": "workspace_456" }),
+            json!({ "workspace_id": "workspace_456", "name": "Tool Choice" }),
             &request.into_parts().0,
         )
         .await
@@ -68,6 +78,7 @@ async fn forwards_only_signed_service_identity_never_caller_bearer() {
         "workspace_456"
     );
     assert!(headers.contains_key("x-fideslayer-context-signature"));
+    assert_eq!(headers["x-fideslayer-context-name"], "Verified");
     assert!(!headers.contains_key("authorization"));
     assert!(!headers.contains_key("x-untrusted-client-header"));
 }

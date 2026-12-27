@@ -65,16 +65,22 @@ fn repository_id_is_an_input_of_the_gate_tools() {
 fn hidden_operations_are_found_for_neither_caller() {
     let catalog = generated_catalog();
 
-    for name in [
-        "registry__upload_run_artifact",
-        "registry__list_repository_systems",
-    ] {
-        for allow_writes in [false, true] {
-            let tool = catalog.find_available_tool(allow_writes, name);
-            assert!(
-                tool.is_none(),
-                "{name} is visible to allow_writes={allow_writes}"
-            );
-        }
+    for allow_writes in [false, true] {
+        let tool = catalog.find_available_tool(allow_writes, "registry__list_repository_systems");
+        assert!(
+            tool.is_none(),
+            "registry__list_repository_systems is visible to allow_writes={allow_writes}"
+        );
     }
+}
+
+#[test]
+fn upload_run_artifact_is_offered_to_writers() {
+    let catalog = generated_catalog();
+
+    assert!(
+        catalog
+            .find_available_tool(true, "registry__upload_run_artifact")
+            .is_some()
+    );
 }

@@ -52,6 +52,8 @@ pub(crate) enum ToolError {
         "The service did not answer in time. The change may already be done. Read the current state before you repeat the call."
     )]
     ChangeTimedOut,
+    #[error("{0}")]
+    ServiceReplyUnreadable(String),
     #[error("Service request failed (HTTP {status}){}", .detail.as_ref().map(|detail| format!(": {detail}")).unwrap_or_default())]
     ServiceRequestFailed { status: u16, detail: Option<String> },
 }
@@ -82,7 +84,8 @@ impl ToolError {
             | Self::SignedIdentityUnavailable
             | Self::ServiceUnreachable
             | Self::ReadTimedOut
-            | Self::ChangeTimedOut => McpError::internal_error(message, None),
+            | Self::ChangeTimedOut
+            | Self::ServiceReplyUnreadable(_) => McpError::internal_error(message, None),
         })
     }
 }
