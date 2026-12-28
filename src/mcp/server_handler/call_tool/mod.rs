@@ -50,7 +50,7 @@ pub(super) async fn call_tool(
                 distinct_id,
                 tool,
                 outcome,
-                duration_ms: started.elapsed().as_millis() as u64,
+                duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
                 can_write,
                 started_at,
             },
