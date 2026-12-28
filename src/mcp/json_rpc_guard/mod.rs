@@ -17,18 +17,14 @@ mod json_rpc_error;
 mod library_cause_tests;
 #[cfg(test)]
 mod library_reply_tests;
-mod method_not_found_wording;
 mod request_limit;
 #[cfg(test)]
 mod tests;
-mod trace_event_stream;
-mod trace_json_rpc_errors;
-#[cfg(test)]
-mod trace_json_rpc_errors_tests;
+mod trace;
 
 use json_rpc_error::json_rpc_error;
 use request_limit::request_too_large;
-pub(crate) use trace_json_rpc_errors::trace_json_rpc_errors;
+pub(crate) use trace::trace_json_rpc_errors;
 
 /// Largest MCP request body: the Registry run artifact upload limit (8 MiB). rmcp reads the same limit.
 pub(crate) const MAX_REQUEST_BODY_BYTES: usize = 8 * 1024 * 1024;
