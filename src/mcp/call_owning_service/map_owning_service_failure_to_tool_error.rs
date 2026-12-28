@@ -70,8 +70,13 @@ pub(crate) fn owning_service_rejected_request(
         // The change may already be done: the caller must read state before it retries.
         return ToolError::ChangeTimedOut;
     }
+    service_fault(status.as_u16())
+}
+
+/// The reply to a fault of the owning service. The tool contract example uses it too.
+pub(crate) fn service_fault(status: u16) -> ToolError {
     ToolError::ServiceRequestFailed {
-        status: status.as_u16(),
+        status,
         detail: Some("the FidesLayer service did not complete the request".into()),
     }
 }
