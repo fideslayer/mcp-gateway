@@ -2,12 +2,13 @@
 //! Logs carry the upstream `error` code only, never the form, the token or the URL.
 
 use axum::{
-    http::StatusCode,
+    http::{Extensions, StatusCode},
     response::{IntoResponse, Response},
 };
 
 use super::oauth_error::oauth_error_with_code;
 use crate::error_reply::{OAuthError, Relayed};
+use crate::gateway_request_trace::mark_request_span_failed;
 use crate::request_trace_code::current_trace_code;
 use crate::trusted_http_client::transport_error_kind;
 
@@ -19,7 +20,11 @@ pub(super) enum UpstreamFailure {
 }
 
 /// The 502 reply, with its cause logged under the same trace code.
-pub(super) fn upstream_failed(call: &str, failure: &UpstreamFailure) -> Response {
+pub(super) fn upstream_failed(
+    call: &str,
+    failure: &UpstreamFailure,
+    extensions: &Extensions,
+) -> Response {
     let (reason, status, error) = match failure {
         UpstreamFailure::Unreachable(error) => ("unreachable", None, Some(error)),
         UpstreamFailure::BodyUnreadable(status, error) => {
@@ -35,6 +40,7 @@ pub(super) fn upstream_failed(call: &str, failure: &UpstreamFailure) -> Response
         reason,
         "{call} upstream failed"
     );
+    mark_request_span_failed(extensions);
     let error = OAuthError::TemporarilyUnavailable;
     oauth_error_with_code(StatusCode::BAD_GATEWAY, error, trace_code)
 }

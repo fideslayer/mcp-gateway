@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Form, State, rejection::FormRejection},
-    http::StatusCode,
+    http::{StatusCode, request::Parts},
     response::Response,
 };
 
@@ -22,6 +22,7 @@ use crate::mcp::AppState;
 /// An access_token hint also returns 200, although Auth0 revokes refresh tokens only.
 pub async fn revoke(
     State(state): State<Arc<AppState>>,
+    parts: Parts,
     form: Result<Form<Vec<(String, String)>>, FormRejection>,
 ) -> Response {
     let Form(fields) = match form {
@@ -69,7 +70,11 @@ pub async fn revoke(
             .send()
             .await;
     match sent {
-        Ok(response) => gateway_answer(response).await,
-        Err(error) => upstream_failed(CALL, &UpstreamFailure::Unreachable(error)),
+        Ok(response) => gateway_answer(response, &parts.extensions).await,
+        Err(error) => upstream_failed(
+            CALL,
+            &UpstreamFailure::Unreachable(error),
+            &parts.extensions,
+        ),
     }
 }

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Form, State, rejection::FormRejection},
-    http::{HeaderValue, StatusCode, header::CONTENT_TYPE},
+    http::{HeaderValue, StatusCode, header::CONTENT_TYPE, request::Parts},
     response::Response,
 };
 
@@ -23,6 +23,7 @@ const CALL: &str = "token request";
 /// Forwards the token request to the token endpoint and returns its status and body unchanged.
 pub async fn token(
     State(state): State<Arc<AppState>>,
+    parts: Parts,
     form: Result<Form<Vec<(String, String)>>, FormRejection>,
 ) -> Response {
     let Form(fields) = match form {
@@ -49,13 +50,23 @@ pub async fn token(
     .await;
     let response = match sent {
         Ok(response) => response,
-        Err(error) => return upstream_failed(CALL, &UpstreamFailure::Unreachable(error)),
+        Err(error) => {
+            return upstream_failed(
+                CALL,
+                &UpstreamFailure::Unreachable(error),
+                &parts.extensions,
+            );
+        }
     };
     let status = response.status();
     let body = match response.bytes().await {
         Ok(body) => body,
         Err(error) => {
-            return upstream_failed(CALL, &UpstreamFailure::BodyUnreadable(status, error));
+            return upstream_failed(
+                CALL,
+                &UpstreamFailure::BodyUnreadable(status, error),
+                &parts.extensions,
+            );
         }
     };
     let mut answer = relay(CALL, status, body);
