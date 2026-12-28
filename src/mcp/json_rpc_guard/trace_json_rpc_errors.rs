@@ -107,10 +107,8 @@ fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
 fn word_method_not_found(code: i64, error: &mut Map<String, Value>) -> bool {
     if code == i64::from(ErrorCode::METHOD_NOT_FOUND.0)
         && let Some(Value::String(message)) = error.get_mut("message")
-        // shortcut: the gateway's own unknown-tool reply is also named "tools/call", so
-        // that name is left alone; upgrade when the library stops routing tools/call.
-        && message.as_str() != "tools/call"
-        && !message.starts_with("Method not found")
+        // The library's bare method name has no space; a worded message has one.
+        && !message.contains(' ')
     {
         message.insert_str(0, "Method not found: ");
         return true;
@@ -140,12 +138,13 @@ mod tests {
 
     #[test]
     fn the_gateway_unknown_tool_reply_keeps_its_wording() {
-        let reply = br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"tools/call"}}"#;
+        let reply =
+            br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Tool not found"}}"#;
 
         let out = traced(reply, "abc").unwrap();
 
         let out: serde_json::Value = serde_json::from_slice(&out).unwrap();
-        assert_eq!(out["error"]["message"], "tools/call");
+        assert_eq!(out["error"]["message"], "Tool not found");
         assert_eq!(out["error"]["data"]["trace_id"], "abc");
     }
 }

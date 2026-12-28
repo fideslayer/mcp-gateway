@@ -1,6 +1,6 @@
 //! Each way a tool call can fail, and the one mapping of those errors to MCP replies.
 
-use rmcp::{ErrorData as McpError, model::CallToolRequestMethod, model::CallToolResult};
+use rmcp::{ErrorData as McpError, model::CallToolResult, model::ErrorCode};
 use thiserror::Error;
 
 use crate::mcp::create_mcp_tool_call_result::create_failed_mcp_tool_call_result;
@@ -71,7 +71,7 @@ impl ToolError {
             | Self::ServiceRequestFailed { .. } => {
                 return Ok(create_failed_mcp_tool_call_result(message).into());
             }
-            Self::ToolNotFound => McpError::method_not_found::<CallToolRequestMethod>(),
+            Self::ToolNotFound => McpError::new(ErrorCode::METHOD_NOT_FOUND, message, None),
             Self::BearerMissing => McpError::invalid_request(message, None),
             Self::WorkspaceIdRequired
             | Self::WorkspaceSelectionConflict
