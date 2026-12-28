@@ -6,6 +6,24 @@ pub(super) fn required(name: &'static str) -> Result<String, GatewayConfiguratio
     env::var(name).map_err(|_| GatewayConfigurationError::Invalid(name, "required".into()))
 }
 
+pub(super) fn optional(name: &'static str) -> Result<Option<String>, GatewayConfigurationError> {
+    optional_value(name, env::var(name))
+}
+
+fn optional_value(
+    name: &'static str,
+    read: Result<String, env::VarError>,
+) -> Result<Option<String>, GatewayConfigurationError> {
+    match read {
+        Ok(value) => Ok(Some(value)),
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotUnicode(_)) => Err(GatewayConfigurationError::Invalid(
+            name,
+            "not valid UTF-8".into(),
+        )),
+    }
+}
+
 pub(super) fn required_if_auth(
     name: &'static str,
     required: bool,
@@ -26,5 +44,29 @@ pub(super) fn parse_bool(
             .parse()
             .map_err(|_| GatewayConfigurationError::Invalid(name, value)),
         Err(_) => Ok(default),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+
+    use super::*;
+
+    #[test]
+    fn non_utf8_value_is_an_error_not_unset() {
+        let error = optional_value("MCP_TEST", Err(env::VarError::NotUnicode(OsString::new())));
+        assert!(matches!(
+            error,
+            Err(GatewayConfigurationError::Invalid("MCP_TEST", _))
+        ));
+    }
+
+    #[test]
+    fn missing_value_is_unset() {
+        assert!(matches!(
+            optional_value("MCP_TEST", Err(env::VarError::NotPresent)),
+            Ok(None)
+        ));
     }
 }

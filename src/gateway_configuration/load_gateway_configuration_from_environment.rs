@@ -74,7 +74,9 @@ impl GatewayConfiguration {
             authorization_server,
             authorization_server_internal_url:
                 authorization_server_internal_url::from_configured_value(
-                    std::env::var("MCP_AUTHORIZATION_SERVER_INTERNAL_URL").ok(),
+                    read_gateway_configuration_environment::optional(
+                        "MCP_AUTHORIZATION_SERVER_INTERNAL_URL",
+                    )?,
                     allow_insecure_authorization_server,
                 )?,
             required_scope,

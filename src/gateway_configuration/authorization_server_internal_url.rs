@@ -17,11 +17,12 @@ pub(super) fn from_configured_value(
     else {
         return Ok(None);
     };
-    // shortcut: a startup error has no request, so its trace code is random and not in the logs, upgrade when startup logs get a trace id
     let invalid = |reason: &str| {
+        let trace_code = trace_code_or_random(None);
+        tracing::error!(%trace_code, reason, "invalid MCP_AUTHORIZATION_SERVER_INTERNAL_URL");
         Err(GatewayConfigurationError::Invalid(
             "MCP_AUTHORIZATION_SERVER_INTERNAL_URL",
-            format!("{reason} (trace code {})", trace_code_or_random(None)),
+            format!("{reason} (trace code {trace_code})"),
         ))
     };
     let Ok(url) = Url::parse(&value) else {
