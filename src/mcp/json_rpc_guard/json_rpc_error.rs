@@ -3,7 +3,8 @@ use axum::{
     http::{StatusCode, request::Parts},
     response::{IntoResponse, Response},
 };
-use serde_json::{Value, json};
+use rmcp::model::ErrorCode;
+use serde_json::{Map, Value, json};
 
 use crate::error_reply::JsonRpcRefusal;
 use crate::request_trace_code::{request_trace_code, trace_code_or_random};
@@ -17,4 +18,13 @@ pub(super) fn json_rpc_error(parts: &Parts, refusal: JsonRpcRefusal, id: &Value)
         json!({ "code": code, "message": refusal.message(), "data": { "trace_id": trace_code } });
     let body = json!({ "jsonrpc": "2.0", "id": id, "error": error });
     (StatusCode::BAD_REQUEST, Json(body)).into_response()
+}
+
+/// The library's message for an unknown method is the bare method name. Says what is wrong with it.
+pub(super) fn word_method_not_found(code: i64, error: &mut Map<String, Value>) {
+    if code == i64::from(ErrorCode::METHOD_NOT_FOUND.0)
+        && let Some(Value::String(message)) = error.get_mut("message")
+    {
+        message.insert_str(0, "Method not found: ");
+    }
 }

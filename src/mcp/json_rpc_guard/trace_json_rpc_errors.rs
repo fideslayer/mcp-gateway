@@ -1,5 +1,5 @@
 //! The one place that puts `data.trace_id` into every JSON-RPC error on `/mcp`,
-//! the MCP library's own included. It changes nothing else in the reply.
+//! the MCP library's own included. It also words the library's unknown-method error.
 
 use axum::{
     body::{Body, Bytes, to_bytes},
@@ -12,6 +12,7 @@ use futures_util::StreamExt;
 use rmcp::model::ErrorCode;
 use serde_json::{Map, Value};
 
+use super::json_rpc_error::word_method_not_found;
 use crate::request_trace_code::{request_trace_code, trace_code_or_random};
 
 pub(crate) async fn trace_json_rpc_errors(request: Request, next: Next) -> Response {
@@ -79,6 +80,7 @@ fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     let mut message: Value = serde_json::from_slice(message).ok()?;
     let error = message.get_mut("error")?.as_object_mut()?;
     let code = error.get("code")?.as_i64()?;
+    word_method_not_found(code, error);
     let data = error.entry("data").or_insert(Value::Null);
     if data.is_null() {
         *data = Value::Object(Map::new());
