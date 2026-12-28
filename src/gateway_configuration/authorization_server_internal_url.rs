@@ -17,24 +17,27 @@ pub(super) fn from_configured_value(
     else {
         return Ok(None);
     };
-    let invalid = |reason: &str| {
+    let fail = |reason: &'static str,
+                variant: fn(String) -> GatewayConfigurationError|
+     -> Result<Option<String>, GatewayConfigurationError> {
         let trace_code = trace_code_or_random(None);
         tracing::error!(%trace_code, reason, "invalid MCP_AUTHORIZATION_SERVER_INTERNAL_URL");
-        Err(GatewayConfigurationError::Invalid(
-            "MCP_AUTHORIZATION_SERVER_INTERNAL_URL",
-            format!("{reason} (trace code {trace_code})"),
-        ))
+        Err(variant(trace_code))
     };
     let Ok(url) = Url::parse(&value) else {
-        return invalid("not a URL");
+        return fail("not a URL", GatewayConfigurationError::InternalUrlNotAUrl);
     };
     if !matches!(url.scheme(), "http" | "https") {
-        return invalid("must be http or https");
+        return fail(
+            "must be http or https",
+            GatewayConfigurationError::InternalUrlNotHttp,
+        );
     }
     let loopback = matches!(url.host_str(), Some("127.0.0.1" | "[::1]" | "localhost"));
     if url.scheme() == "http" && !loopback && !allow_insecure {
-        return invalid(
+        return fail(
             "plain http needs a loopback host or MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER",
+            GatewayConfigurationError::InternalUrlInsecureHttp,
         );
     }
     if url.query().is_some()
@@ -42,7 +45,10 @@ pub(super) fn from_configured_value(
         || !url.username().is_empty()
         || url.password().is_some()
     {
-        return invalid("must not contain a query, fragment or userinfo");
+        return fail(
+            "must not contain a query, fragment or userinfo",
+            GatewayConfigurationError::InternalUrlNotBare,
+        );
     }
     Ok(Some(value))
 }

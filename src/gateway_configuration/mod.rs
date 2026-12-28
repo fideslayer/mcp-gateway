@@ -56,6 +56,25 @@ pub struct GatewayConfiguration {
 pub enum GatewayConfigurationError {
     #[error("invalid {0}: {1}")]
     Invalid(&'static str, String),
+    #[error("invalid MCP_AUTHORIZATION_SERVER_INTERNAL_URL: not a URL (trace code {0})")]
+    InternalUrlNotAUrl(String),
+    #[error(
+        "invalid MCP_AUTHORIZATION_SERVER_INTERNAL_URL: must be http or https (trace code {0})"
+    )]
+    InternalUrlNotHttp(String),
+    #[error(
+        "invalid MCP_AUTHORIZATION_SERVER_INTERNAL_URL: plain http needs a loopback host or MCP_ALLOW_INSECURE_AUTHORIZATION_SERVER (trace code {0})"
+    )]
+    InternalUrlInsecureHttp(String),
+    #[error(
+        "invalid MCP_AUTHORIZATION_SERVER_INTERNAL_URL: must not contain a query, fragment or userinfo (trace code {0})"
+    )]
+    InternalUrlNotBare(String),
+    #[error("invalid {name}: not valid UTF-8 (trace code {trace_code})")]
+    NotUtf8 {
+        name: &'static str,
+        trace_code: String,
+    },
 }
 
 #[cfg(test)]

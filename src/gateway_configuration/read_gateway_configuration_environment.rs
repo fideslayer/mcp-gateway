@@ -21,10 +21,7 @@ fn optional_value(
         Err(env::VarError::NotUnicode(_)) => {
             let trace_code = trace_code_or_random(None);
             tracing::error!(%trace_code, name, "environment variable is not valid UTF-8");
-            Err(GatewayConfigurationError::Invalid(
-                name,
-                format!("not valid UTF-8 (trace code {trace_code})"),
-            ))
+            Err(GatewayConfigurationError::NotUtf8 { name, trace_code })
         }
     }
 }
@@ -61,10 +58,14 @@ mod tests {
     #[test]
     fn non_utf8_value_is_an_error_not_unset() {
         let error = optional_value("MCP_TEST", Err(env::VarError::NotUnicode(OsString::new())));
-        let Err(GatewayConfigurationError::Invalid("MCP_TEST", message)) = error else {
-            panic!("expected an invalid-value error");
+        let Err(GatewayConfigurationError::NotUtf8 {
+            name: "MCP_TEST",
+            trace_code,
+        }) = error
+        else {
+            panic!("expected a not-UTF-8 error");
         };
-        assert!(message.contains("trace code"), "{message}");
+        assert!(!trace_code.is_empty());
     }
 
     #[test]
