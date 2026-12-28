@@ -73,8 +73,9 @@ fn trace_events(chunk: Bytes, trace_code: &str) -> Bytes {
 }
 
 /// The message with the trace code added and its wording fixed. `None` leaves it
-/// as it is: it is not an error, or it has no code. A reply that cannot take
-/// the code keeps only its wording (its `data` is still logged).
+/// as it is: it is not an error, it has no code, or it already has a trace code
+/// and needs no new wording. A reply that cannot take the code keeps only its
+/// wording (its `data` is still logged).
 fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     let mut message: Value = serde_json::from_slice(message).ok()?;
     let error = message.get_mut("error")?.as_object_mut()?;
@@ -106,6 +107,9 @@ fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
 fn word_method_not_found(code: i64, error: &mut Map<String, Value>) -> bool {
     if code == i64::from(ErrorCode::METHOD_NOT_FOUND.0)
         && let Some(Value::String(message)) = error.get_mut("message")
+        // shortcut: the gateway's own unknown-tool reply is also named "tools/call", so
+        // that name is left alone; upgrade when the library stops routing tools/call.
+        && message.as_str() != "tools/call"
         && !message.starts_with("Method not found")
     {
         message.insert_str(0, "Method not found: ");
@@ -132,5 +136,16 @@ mod tests {
         let out: serde_json::Value = serde_json::from_slice(&out).unwrap();
         assert_eq!(out["error"]["message"], "Method not found: no/x");
         assert_eq!(out["error"]["data"], "raw");
+    }
+
+    #[test]
+    fn the_gateway_unknown_tool_reply_keeps_its_wording() {
+        let reply = br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"tools/call"}}"#;
+
+        let out = traced(reply, "abc").unwrap();
+
+        let out: serde_json::Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(out["error"]["message"], "tools/call");
+        assert_eq!(out["error"]["data"]["trace_id"], "abc");
     }
 }
