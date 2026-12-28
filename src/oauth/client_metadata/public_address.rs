@@ -1,6 +1,8 @@
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use ipnet::{Ipv4Net, Ipv6Net};
+
+use super::MetadataError;
 
 /// Ranges that are not public. Every other address is public.
 const BLOCKED_V4: &[&str] = &[
@@ -69,4 +71,26 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
             .expect("BLOCKED_V6 holds valid CIDR ranges")
             .contains(&ip)
     })
+}
+
+/// Every resolved address must be public, or the host is refused.
+pub(super) async fn public_addresses(
+    host: &str,
+    port: u16,
+) -> Result<Vec<SocketAddr>, MetadataError> {
+    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(|_| MetadataError::Lookup)?
+        .collect();
+    if addresses.is_empty() {
+        return Err(MetadataError::Lookup);
+    }
+    if addresses
+        .iter()
+        .all(|address| is_public_address(address.ip()))
+    {
+        Ok(addresses)
+    } else {
+        Err(MetadataError::NotPublic)
+    }
 }

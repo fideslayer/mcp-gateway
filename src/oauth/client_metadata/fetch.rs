@@ -1,11 +1,11 @@
-use std::{future::Future, net::SocketAddr, time::Duration};
+use std::{future::Future, time::Duration};
 
 use reqwest::{Client, Method, Response, Url, redirect::Policy};
 
 use super::{
     MetadataError,
     parse::{is_metadata_document_url, redirect_uris_for},
-    public_address::is_public_address,
+    public_address::public_addresses,
 };
 
 const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
@@ -70,25 +70,6 @@ async fn fetch_document(client_id: &str) -> Result<Vec<String>, MetadataError> {
     }
     let body = read_capped(&mut response).await?;
     redirect_uris_for(client_id, &body).ok_or(MetadataError::InvalidDocument)
-}
-
-/// Every resolved address must be public, or the host is refused.
-async fn public_addresses(host: &str, port: u16) -> Result<Vec<SocketAddr>, MetadataError> {
-    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
-        .await
-        .map_err(|_| MetadataError::Lookup)?
-        .collect();
-    if addresses.is_empty() {
-        return Err(MetadataError::Lookup);
-    }
-    if addresses
-        .iter()
-        .all(|address| is_public_address(address.ip()))
-    {
-        Ok(addresses)
-    } else {
-        Err(MetadataError::NotPublic)
-    }
 }
 
 async fn read_capped(response: &mut Response) -> Result<Vec<u8>, MetadataError> {
