@@ -60,7 +60,7 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
             Ok(response) => response,
             Err(error) => {
                 tracing::warn!(
-                    issuer_host = %issuer_host_for_log(issuer),
+                    issuer_host = %issuer_host_for_log(base),
                     reason = %transport_error_kind(&error),
                     "OAuth discovery request failed"
                 );
@@ -69,7 +69,7 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
         };
     if !response.status().is_success() {
         tracing::warn!(
-            issuer_host = %issuer_host_for_log(issuer),
+            issuer_host = %issuer_host_for_log(base),
             status = %response.status(),
             "OAuth discovery returned a non-success status"
         );
@@ -79,7 +79,7 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
         Ok(body) => body,
         Err(error) => {
             tracing::warn!(
-                issuer_host = %issuer_host_for_log(issuer),
+                issuer_host = %issuer_host_for_log(base),
                 reason = %transport_error_kind(&error),
                 "OAuth discovery response body could not be read"
             );
@@ -90,7 +90,7 @@ async fn fetch(state: &AppState) -> Option<DiscoveredEndpoints> {
         plain_http_remote_allowed(issuer, state.config.allow_insecure_authorization_server);
     let Some(discovered) = parse_openid_configuration(&body, allow_plain_http_remote) else {
         tracing::warn!(
-            issuer_host = %issuer_host_for_log(issuer),
+            issuer_host = %issuer_host_for_log(base),
             "OAuth discovery endpoints must be present and use HTTPS or loopback HTTP"
         );
         return None;

@@ -7,6 +7,7 @@ pub(super) mod oauth_endpoints;
 mod openid_configuration;
 
 #[cfg(test)]
+#[path = "discover_authorization_server_internal_url/tests.rs"]
 mod discover_authorization_server_internal_url_tests;
 #[cfg(test)]
 mod discover_authorization_server_tests;
