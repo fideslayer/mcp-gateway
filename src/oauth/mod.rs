@@ -23,6 +23,7 @@ mod token_form_fields;
 mod token_proxy;
 mod token_revoke;
 mod token_revoke_upstream_response;
+mod upstream_failure;
 
 #[cfg(test)]
 mod approval_clock_tests;
