@@ -5,7 +5,7 @@ pub(crate) enum MetadataError {
     Lookup,
     NotPublic,
     Request,
-    Status(u16),
+    Status,
     Timeout,
     TooLarge,
     InvalidDocument,

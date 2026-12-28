@@ -62,7 +62,11 @@ async fn fetch_document(client_id: &str) -> Result<Vec<String>, MetadataError> {
         .await
         .map_err(|_| MetadataError::Request)?;
     if !response.status().is_success() {
-        return Err(MetadataError::Status(response.status().as_u16()));
+        tracing::info!(
+            status = response.status().as_u16(),
+            "client metadata host answered with an error status"
+        );
+        return Err(MetadataError::Status);
     }
     let body = read_capped(&mut response).await?;
     redirect_uris_for(client_id, &body).ok_or(MetadataError::InvalidDocument)
