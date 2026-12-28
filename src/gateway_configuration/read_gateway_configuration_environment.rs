@@ -1,6 +1,7 @@
 use std::env;
 
 use super::GatewayConfigurationError;
+use crate::request_trace_code::trace_code_or_random;
 
 pub(super) fn required(name: &'static str) -> Result<String, GatewayConfigurationError> {
     env::var(name).map_err(|_| GatewayConfigurationError::Invalid(name, "required".into()))
@@ -17,10 +18,14 @@ fn optional_value(
     match read {
         Ok(value) => Ok(Some(value)),
         Err(env::VarError::NotPresent) => Ok(None),
-        Err(env::VarError::NotUnicode(_)) => Err(GatewayConfigurationError::Invalid(
-            name,
-            "not valid UTF-8".into(),
-        )),
+        Err(env::VarError::NotUnicode(_)) => {
+            let trace_code = trace_code_or_random(None);
+            tracing::error!(%trace_code, name, "environment variable is not valid UTF-8");
+            Err(GatewayConfigurationError::Invalid(
+                name,
+                format!("not valid UTF-8 (trace code {trace_code})"),
+            ))
+        }
     }
 }
 
@@ -56,10 +61,10 @@ mod tests {
     #[test]
     fn non_utf8_value_is_an_error_not_unset() {
         let error = optional_value("MCP_TEST", Err(env::VarError::NotUnicode(OsString::new())));
-        assert!(matches!(
-            error,
-            Err(GatewayConfigurationError::Invalid("MCP_TEST", _))
-        ));
+        let Err(GatewayConfigurationError::Invalid("MCP_TEST", message)) = error else {
+            panic!("expected an invalid-value error");
+        };
+        assert!(message.contains("trace code"), "{message}");
     }
 
     #[test]
