@@ -1,5 +1,36 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use ipnet::{Ipv4Net, Ipv6Net};
+
+/// Ranges that are not public. Every other address is public.
+const BLOCKED_V4: &[&str] = &[
+    "0.0.0.0/8",
+    "10.0.0.0/8",
+    "100.64.0.0/10",
+    "127.0.0.0/8",
+    "169.254.0.0/16",
+    "172.16.0.0/12",
+    "192.0.0.0/24",
+    "192.0.2.0/24",
+    "192.168.0.0/16",
+    "198.18.0.0/15",
+    "198.51.100.0/24",
+    "203.0.113.0/24",
+    "224.0.0.0/4",
+    "240.0.0.0/4",
+];
+const BLOCKED_V6: &[&str] = &[
+    "::/128",
+    "::1/128",
+    "ff00::/8",
+    "fc00::/7",
+    "fe80::/10",
+    "2001:db8::/32",
+    "2002::/16",
+    // NAT64 local-use prefix (RFC 8215). It is not globally routable, so refuse all of it.
+    "64:ff9b:1::/48",
+];
+
 /// False for loopback, private, link-local, shared (CGNAT), documentation, multicast and reserved
 /// addresses. The metadata fetch connects only to addresses that pass this check.
 pub(super) fn is_public_address(ip: IpAddr) -> bool {
@@ -25,30 +56,17 @@ fn nat64_embedded_v4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
 }
 
 fn is_public_v4(ip: Ipv4Addr) -> bool {
-    let [a, b, c, _] = ip.octets();
-    !(ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_private()
-        || ip.is_link_local()
-        || ip.is_broadcast()
-        || ip.is_multicast()
-        || a == 0
-        || a >= 240
-        || (a == 100 && (64..128).contains(&b))
-        || (a == 192 && b == 0 && (c == 0 || c == 2))
-        || (a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100)))
-        || (a == 203 && b == 0 && c == 113))
+    !BLOCKED_V4.iter().any(|cidr| {
+        cidr.parse::<Ipv4Net>()
+            .expect("BLOCKED_V4 holds valid CIDR ranges")
+            .contains(&ip)
+    })
 }
 
 fn is_public_v6(ip: Ipv6Addr) -> bool {
-    let segments = ip.segments();
-    !(ip.is_unspecified()
-        || ip.is_loopback()
-        || ip.is_multicast()
-        || (segments[0] & 0xfe00) == 0xfc00
-        || (segments[0] & 0xffc0) == 0xfe80
-        || (segments[0] == 0x2001 && segments[1] == 0x0db8)
-        || segments[0] == 0x2002
-        // NAT64 local-use prefix (RFC 8215). It is not globally routable, so refuse all of it.
-        || (segments[0] == 0x0064 && segments[1] == 0xff9b && segments[2] == 0x0001))
+    !BLOCKED_V6.iter().any(|cidr| {
+        cidr.parse::<Ipv6Net>()
+            .expect("BLOCKED_V6 holds valid CIDR ranges")
+            .contains(&ip)
+    })
 }

@@ -7,7 +7,10 @@ struct MetadataDocument {
 }
 
 /// The document's redirect URIs, when its `client_id` is the URL it was fetched from.
-pub(super) fn redirect_uris_for(client_id: &str, body: &[u8]) -> Option<Vec<String>> {
+pub(in crate::oauth::client_metadata) fn redirect_uris_for(
+    client_id: &str,
+    body: &[u8],
+) -> Option<Vec<String>> {
     let document: MetadataDocument = serde_json::from_slice(body).ok()?;
     if document.client_id.as_deref() != Some(client_id) {
         return None;

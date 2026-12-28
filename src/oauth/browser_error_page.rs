@@ -64,6 +64,19 @@ pub(super) fn invalid_request_page() -> Response {
     )
 }
 
+/// The client's metadata document could not be read. The app is not blamed for that.
+pub(super) fn client_metadata_page() -> Response {
+    let action = format!(
+        r#"<p class="action"><a href="{SETUP_GUIDE_URL}">Read the MCP setup guide</a></p>"#
+    );
+    browser_error_page(
+        "Client not checked",
+        "This client could not be checked",
+        "FidesLayer could not read the client's registration document, so nothing was shared. Try again later.",
+        &action,
+    )
+}
+
 /// Unknown, reused or expired state at the callback: there is no client to redirect to.
 pub(super) fn expired_request_page() -> Response {
     browser_error_page(
