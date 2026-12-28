@@ -12,6 +12,8 @@ use futures_util::StreamExt;
 use rmcp::model::ErrorCode;
 use serde_json::{Map, Value};
 
+use super::method_not_found_wording::word_method_not_found;
+use super::trace_event_stream::trace_events;
 use crate::request_trace_code::{request_trace_code, trace_code_or_random};
 
 pub(crate) async fn trace_json_rpc_errors(request: Request, next: Next) -> Response {
@@ -47,36 +49,11 @@ pub(crate) async fn trace_json_rpc_errors(request: Request, next: Next) -> Respo
     Response::from_parts(parts, body)
 }
 
-fn trace_events(chunk: Bytes, trace_code: &str) -> Bytes {
-    let Ok(text) = std::str::from_utf8(&chunk) else {
-        return chunk;
-    };
-    let mut changed = false;
-    let lines: Vec<String> = text
-        .split('\n')
-        .map(|line| {
-            let data = line.strip_prefix("data: ");
-            match data.and_then(|data| traced(data.as_bytes(), trace_code)) {
-                Some(data) => {
-                    changed = true;
-                    format!("data: {}", String::from_utf8_lossy(&data))
-                }
-                None => line.to_owned(),
-            }
-        })
-        .collect();
-    if changed {
-        lines.join("\n").into()
-    } else {
-        chunk
-    }
-}
-
 /// The message with the trace code added and its wording fixed. `None` leaves it
 /// as it is: it is not an error, it has no code, or it already has a trace code
 /// and needs no new wording. A reply that cannot take the code keeps only its
 /// wording (its `data` is still logged).
-fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
+pub(super) fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     let mut message: Value = serde_json::from_slice(message).ok()?;
     let error = message.get_mut("error")?.as_object_mut()?;
     let code = error.get("code")?.as_i64()?;
@@ -102,49 +79,6 @@ fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     serde_json::to_vec(&message).ok()
 }
 
-/// The library's message for an unknown method is the bare method name. Says what is
-/// wrong with it. Returns whether it changed the message.
-fn word_method_not_found(code: i64, error: &mut Map<String, Value>) -> bool {
-    if code == i64::from(ErrorCode::METHOD_NOT_FOUND.0)
-        && let Some(Value::String(message)) = error.get_mut("message")
-        // The library's bare method name has no space; a worded message has one.
-        && !message.contains(' ')
-    {
-        message.insert_str(0, "Method not found: ");
-        return true;
-    }
-    false
-}
-
 fn worded_only(worded: bool, message: &Value) -> Option<Vec<u8>> {
     worded.then(|| serde_json::to_vec(message).ok()).flatten()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::traced;
-
-    #[test]
-    fn an_unknown_method_with_non_object_data_still_says_what_is_wrong() {
-        let reply =
-            br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"no/x","data":"raw"}}"#;
-
-        let out = traced(reply, "abc").unwrap();
-
-        let out: serde_json::Value = serde_json::from_slice(&out).unwrap();
-        assert_eq!(out["error"]["message"], "Method not found: no/x");
-        assert_eq!(out["error"]["data"], "raw");
-    }
-
-    #[test]
-    fn the_gateway_unknown_tool_reply_keeps_its_wording() {
-        let reply =
-            br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Tool not found"}}"#;
-
-        let out = traced(reply, "abc").unwrap();
-
-        let out: serde_json::Value = serde_json::from_slice(&out).unwrap();
-        assert_eq!(out["error"]["message"], "Tool not found");
-        assert_eq!(out["error"]["data"]["trace_id"], "abc");
-    }
 }

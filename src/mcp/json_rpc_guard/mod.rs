@@ -17,10 +17,14 @@ mod json_rpc_error;
 mod library_cause_tests;
 #[cfg(test)]
 mod library_reply_tests;
+mod method_not_found_wording;
 mod request_limit;
 #[cfg(test)]
 mod tests;
+mod trace_event_stream;
 mod trace_json_rpc_errors;
+#[cfg(test)]
+mod trace_json_rpc_errors_tests;
 
 use json_rpc_error::json_rpc_error;
 use request_limit::request_too_large;
