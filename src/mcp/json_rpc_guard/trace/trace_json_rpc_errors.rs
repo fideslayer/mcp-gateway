@@ -1,5 +1,6 @@
 //! The one place that puts `data.trace_id` into every JSON-RPC error on `/mcp`,
-//! the MCP library's own included. It also words the library's unknown-method error.
+//! the MCP library's own included. It also words the library's unknown-method error,
+//! which the library sends as a bare method name.
 
 use axum::{
     body::{Body, Bytes, to_bytes},
@@ -10,7 +11,7 @@ use axum::{
 };
 use futures_util::StreamExt;
 use rmcp::model::ErrorCode;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::method_not_found_wording::word_method_not_found;
 use super::trace_event_stream::trace_events;
@@ -35,27 +36,35 @@ pub(crate) async fn trace_json_rpc_errors(request: Request, next: Next) -> Respo
         )
     } else {
         // The library's JSON replies are already whole in memory.
+        parts.headers.remove(CONTENT_LENGTH);
         match to_bytes(body, usize::MAX).await {
-            Ok(bytes) => {
-                parts.headers.remove(CONTENT_LENGTH);
-                Body::from(traced(&bytes, &trace_code).map_or(bytes, Bytes::from))
-            }
+            Ok(bytes) => Body::from(traced(&bytes, &trace_code).map_or(bytes, Bytes::from)),
             Err(error) => {
                 tracing::error!(trace_code = %trace_code, %error, "mcp reply body failed");
-                Body::empty()
+                Body::from(read_failure_reply(&trace_code))
             }
         }
     };
     Response::from_parts(parts, body)
 }
 
-/// The message with the trace code added and its wording fixed. `None` leaves it
-/// as it is: it is not an error, it has no code, or it already has a trace code
-/// and needs no new wording. A reply that cannot take the code keeps only its
-/// wording (its `data` is still logged).
+/// A JSON-RPC internal error with the trace code, for a reply whose body was lost.
+pub(super) fn read_failure_reply(trace_code: &str) -> Vec<u8> {
+    let reply = json!({"jsonrpc": "2.0", "id": null, "error": {
+        "code": ErrorCode::INTERNAL_ERROR.0, "message": "Internal error",
+        "data": {"trace_id": trace_code}}});
+    serde_json::to_vec(&reply).unwrap_or_default()
+}
+
+/// The reply with the trace code and fixed wording. `None` leaves it unchanged.
 pub(super) fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
-    let mut message: Value = serde_json::from_slice(message).ok()?;
-    let error = message.get_mut("error")?.as_object_mut()?;
+    let Ok(mut reply) = serde_json::from_slice::<Value>(message) else {
+        if !message.is_empty() {
+            tracing::warn!(trace_code = %trace_code, "mcp reply is not JSON");
+        }
+        return None;
+    };
+    let error = reply.get_mut("error")?.as_object_mut()?;
     let code = error.get("code")?.as_i64()?;
     let worded = word_method_not_found(code, error);
     let data = error.entry("data").or_insert(Value::Null);
@@ -64,21 +73,28 @@ pub(super) fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     }
     let data = data.as_object_mut();
     if data.as_ref().is_some_and(|d| d.contains_key("trace_id")) {
-        return worded_only(worded, &message);
+        return worded_only(worded, &reply, trace_code);
     }
-    let text = "mcp request answered with an error";
     if code == i64::from(ErrorCode::INTERNAL_ERROR.0) {
-        tracing::error!(trace_code = %trace_code, code, "{text}");
+        tracing::error!(trace_code = %trace_code, code, "mcp request answered with an error");
     } else {
-        tracing::warn!(trace_code = %trace_code, code, "{text}");
+        tracing::warn!(trace_code = %trace_code, code, "mcp request answered with an error");
     }
     let Some(data) = data else {
-        return worded_only(worded, &message);
+        return worded_only(worded, &reply, trace_code);
     };
     data.insert("trace_id".into(), trace_code.into());
-    serde_json::to_vec(&message).ok()
+    json_bytes(&reply, trace_code)
 }
 
-fn worded_only(worded: bool, message: &Value) -> Option<Vec<u8>> {
-    worded.then(|| serde_json::to_vec(message).ok()).flatten()
+fn worded_only(worded: bool, reply: &Value, trace_code: &str) -> Option<Vec<u8>> {
+    worded.then(|| json_bytes(reply, trace_code)).flatten()
+}
+
+fn json_bytes(reply: &Value, trace_code: &str) -> Option<Vec<u8>> {
+    serde_json::to_vec(reply)
+        .inspect_err(|error| {
+            tracing::error!(trace_code = %trace_code, %error, "mcp reply could not be written");
+        })
+        .ok()
 }
