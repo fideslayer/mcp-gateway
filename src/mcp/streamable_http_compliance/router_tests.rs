@@ -65,3 +65,26 @@ fn post_request_without_principal(body: &str) -> Request<Body> {
         .body(Body::from(body.to_owned()))
         .unwrap()
 }
+
+#[tokio::test]
+async fn non_json_post_to_an_unknown_address_is_not_found() {
+    let state = test_state();
+    let app = crate::gateway_routes()
+        .merge(mcp_routes(
+            state.clone(),
+            vec!["localhost".to_owned()],
+            vec![],
+        ))
+        .with_state(state);
+
+    let response = app
+        .oneshot(
+            Request::post("/unknown")
+                .body(Body::from("{not json"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}

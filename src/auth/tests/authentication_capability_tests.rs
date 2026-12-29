@@ -1,6 +1,6 @@
-use super::{
-    McpBearerTokenValidator,
-    authentication_service_verification_response::AuthenticationServiceVerificationResponse,
+use crate::auth::{
+    AuthenticatedMcpPrincipal, McpBearerTokenValidator,
+    verification::AuthenticationServiceVerificationResponse,
 };
 
 #[test]
@@ -27,7 +27,7 @@ fn defaults_missing_capability_fields_to_no_write_capability() {
 
 fn verified_principal(
     verified: AuthenticationServiceVerificationResponse,
-) -> super::AuthenticatedMcpPrincipal {
+) -> AuthenticatedMcpPrincipal {
     McpBearerTokenValidator::authenticated_principal_from_verification_response(
         verified,
         &http::HeaderMap::new(),

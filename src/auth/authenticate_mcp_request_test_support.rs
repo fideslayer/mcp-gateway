@@ -43,12 +43,15 @@ pub(super) async fn sign_in_through_guard(
     let gateway_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let gateway_address = gateway_listener.local_addr().unwrap();
     let gateway_server = tokio::spawn(axum::serve(gateway_listener, gateway).into_future());
-    let response = reqwest::Client::new()
-        .get(format!("http://{gateway_address}/mcp"))
-        .header("authorization", "Bearer test-token")
-        .send()
-        .await
-        .unwrap();
+    let response = crate::gateway_observability::request(
+        &reqwest::Client::new(),
+        reqwest::Method::GET,
+        format!("http://{gateway_address}/mcp"),
+    )
+    .header("authorization", "Bearer test-token")
+    .send()
+    .await
+    .unwrap();
     let status = response.status();
     let retry_after = response
         .headers()

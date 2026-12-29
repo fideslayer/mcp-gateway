@@ -87,6 +87,8 @@ fn owning_service_rejection_logs_at_the_level_of_its_fault() {
         });
 
         assert!(logs.contains(&format!(" {level} ")), "{status}: {logs}");
+        assert!(logs.contains("status="), "{status}: {logs}");
+        assert!(logs.contains("trace_code="), "{status}: {logs}");
         assert_eq!(
             logs.contains("otel.status_code"),
             level == Level::ERROR,

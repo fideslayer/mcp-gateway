@@ -35,6 +35,10 @@ fn export_preserves_both_production_lists_and_contract_coverage() {
     );
     assert!(!value["contract_gaps"].as_array().expect("gaps").is_empty());
     assert!(tools.iter().all(|t| t.get("outputSchema").is_none()));
+    assert_eq!(
+        value["wire_examples"]["service_error"]["content"][0]["text"],
+        "Service request failed (HTTP 500): the FidesLayer service did not complete the request"
+    );
 }
 
 #[test]

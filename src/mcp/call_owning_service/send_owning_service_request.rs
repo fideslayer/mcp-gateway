@@ -2,7 +2,7 @@ use crate::mcp::{
     McpGateway, available_mcp_tool_catalog::AvailableMcpTool,
     create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
 };
-use http::request::Parts;
+use http::{Method, header::CONTENT_LENGTH, request::Parts};
 use rmcp::model::CallToolResult;
 use serde_json::Value;
 
@@ -47,6 +47,7 @@ impl McpGateway {
             &self.state.config.downstream_context_secret,
             &principal.subject,
             selected_workspace.as_deref(),
+            &parts.extensions,
         )
         .map_err(|error| signed_service_identity_headers_could_not_be_created(&error, parts))?;
         require_scope(principal, &self.state.config.required_scope)?;
@@ -69,6 +70,10 @@ impl McpGateway {
                 .query(&query(&arguments));
         let response = match arguments.get("body") {
             Some(body) => request.json(body),
+            // Google Frontend answers 411 to a body-less POST/PUT/PATCH without Content-Length.
+            None if [Method::POST, Method::PUT, Method::PATCH].contains(&tool.method) => {
+                request.header(CONTENT_LENGTH, "0")
+            }
             None => request,
         }
         .send()

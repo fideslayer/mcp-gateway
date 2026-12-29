@@ -7,27 +7,27 @@ use crate::{
     gateway_configuration::GatewayConfiguration,
 };
 
-use super::{
+use crate::auth::{
     AuthenticatedMcpPrincipal,
-    authentication_service_verification_response::{
-        AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
-    },
     log_unusable_verification::log_unusable_verification,
     sign_in_outage::{reply_unreadable, send_failed},
+    verification::{
+        AuthenticationServiceVerificationResponse, THIRD_PARTY_MCP_CLIENT_LABEL, VerifiedProfile,
+    },
 };
 
 #[derive(Clone)]
 pub struct McpBearerTokenValidator {
-    pub(super) auth_service_url: String,
-    pub(super) auth_service_api_key: String,
-    pub(super) required_scope: String,
-    pub(super) metadata_url: String,
-    pub(super) client: Client,
+    pub(in crate::auth) auth_service_url: String,
+    pub(in crate::auth) auth_service_api_key: String,
+    pub(in crate::auth) required_scope: String,
+    pub(in crate::auth) metadata_url: String,
+    pub(in crate::auth) client: Client,
 }
 
 impl McpBearerTokenValidator {
     /// The client name is a fixed label: a dynamically registered client picks its own `client_name`.
-    pub(super) fn profile_from_verification_response(
+    pub(in crate::auth) fn profile_from_verification_response(
         response: &AuthenticationServiceVerificationResponse,
     ) -> VerifiedProfile {
         VerifiedProfile {

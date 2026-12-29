@@ -50,7 +50,7 @@ pub(super) fn collect(root: &Path) -> Result<Collected, Box<dyn std::error::Erro
                     if !status.starts_with('2') {
                         continue;
                     }
-                    // Gateway parses all successful response bodies as JSON; a non-JSON/empty body becomes null.
+                    // Gateway parses 2xx bodies as JSON where the status declares JSON: an empty or non-JSON body is an error; other statuses stay null.
                     if name == "registry__artifact" {
                         // Artifact bytes may themselves be JSON. Gateway attempts JSON decoding
                         // regardless of Content-Type; OpenAPI supplies no payload contract here.

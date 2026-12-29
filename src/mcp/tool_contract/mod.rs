@@ -8,14 +8,15 @@ mod tests;
 
 use std::{collections::BTreeMap, path::Path};
 
+use rmcp::model::CallToolResult;
 use serde_json::{Value, json};
 
 use super::{
     available_mcp_tool_catalog::AvailableMcpToolCatalog,
-    call_owning_service::create_discovery_catalog_result::create_discovery_catalog_result,
-    create_mcp_tool_call_result::{
-        create_failed_mcp_tool_call_result, create_successful_mcp_tool_call_result,
+    call_owning_service::{
+        create_discovery_catalog_result::create_discovery_catalog_result, service_fault,
     },
+    create_mcp_tool_call_result::create_successful_mcp_tool_call_result,
     custom_tools::list_workspaces_service::WorkspaceList,
     server_handler::list_tools::build_result::build_result,
 };
@@ -68,6 +69,6 @@ fn wire_examples() -> Result<Value, Box<dyn std::error::Error>> {
         "workspace": create_successful_mcp_tool_call_result(&workspace_payload),
         "flow_discovery": create_successful_mcp_tool_call_result(&flow_payload),
         "null_success": create_successful_mcp_tool_call_result(&Value::Null),
-        "service_error": create_failed_mcp_tool_call_result("Service request failed")
+        "service_error": service_fault(500).into_reply::<CallToolResult>()?
     }))
 }

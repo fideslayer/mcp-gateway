@@ -7,18 +7,20 @@ use serde_json::Value;
 use tracing::{Level, error, event};
 
 use super::{
-    create_service_identity_assertion::ServiceIdentityAssertionError, tool_error::ToolError,
+    create_service_identity_assertion::ServiceIdentityAssertionError,
+    rejected_request_reply::{is_caller_fault, rejected_request_error},
+    tool_error::ToolError,
     unreachable_tool_error::unreachable_tool_error,
 };
 use crate::mcp::available_mcp_tool_catalog::AvailableMcpTool;
 /// Logs a rejected call at a literal level; tracing needs the level constant.
+/// The service's error text is free text, so it stays out of the log.
 macro_rules! log_rejection {
-    ($level:path, $status:expr, $tool:expr, $body:expr, $trace_code:expr) => {
+    ($level:path, $status:expr, $tool:expr, $trace_code:expr) => {
         event!(
             $level,
             status = %$status,
             tool = %$tool.name,
-            downstream_error = ?downstream_error_summary($body),
             trace_code = %$trace_code,
             "owning service rejected request"
         )
@@ -57,40 +59,34 @@ pub(crate) fn owning_service_rejected_request(
     parts: &Parts,
 ) -> ToolError {
     let trace_code = request_trace_code(&parts.extensions).unwrap_or_else(|| "-".into());
-    // The caller's request can cause these statuses; every other failed status is our fault.
-    match status.as_u16() {
-        400 | 403..=405 | 409 | 413 | 415 | 422 => {
-            log_rejection!(Level::WARN, status, tool, body, trace_code)
-        }
-        _ => {
-            mark_request_span_failed(&parts.extensions);
-            log_rejection!(Level::ERROR, status, tool, body, trace_code)
-        }
+    if is_caller_fault(status) {
+        log_rejection!(Level::WARN, status, tool, trace_code);
+        return rejected_request_error(status, body);
     }
-    rejected_request_error(status, body)
+    mark_request_span_failed(&parts.extensions);
+    log_rejection!(Level::ERROR, status, tool, trace_code);
+    // Our fault: the reply names the status, never the service's own text.
+    if status == reqwest::StatusCode::GATEWAY_TIMEOUT && !tool.read_only {
+        // The change may already be done: the caller must read state before it retries.
+        return ToolError::ChangeTimedOut;
+    }
+    service_fault(status.as_u16())
 }
 
-/// Names the downstream HTTP status and error text so callers can act on them.
-fn rejected_request_error(status: reqwest::StatusCode, body: &Value) -> ToolError {
+/// The reply to a fault of the owning service. The tool contract example uses it too.
+pub(crate) fn service_fault(status: u16) -> ToolError {
     ToolError::ServiceRequestFailed {
-        status: status.as_u16(),
-        detail: downstream_error_summary(body),
+        status,
+        detail: Some("the FidesLayer service did not complete the request".into()),
     }
-}
-
-fn downstream_error_summary(body: &Value) -> Option<String> {
-    let error = body
-        .get("error")?
-        .as_str()?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    (!error.is_empty()).then(|| error.chars().take(240).collect())
 }
 
 #[cfg(test)]
 #[path = "fault_log_level_tests.rs"]
 mod fault_log_level_tests;
+#[cfg(test)]
+#[path = "our_fault_reply_tests.rs"]
+mod our_fault_reply_tests;
 #[cfg(test)]
 #[path = "transport_error_log_tests.rs"]
 mod transport_error_log_tests;
