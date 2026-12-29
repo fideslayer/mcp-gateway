@@ -30,3 +30,10 @@ pub(super) fn tool_call_outcome(result: &Result<CallToolResponse, McpError>) -> 
         Ok(_) => ToolCallOutcome::Ok,
     }
 }
+
+#[cfg(test)]
+#[path = "dispatch_reason_tests.rs"]
+mod dispatch_tests;
+#[cfg(test)]
+#[path = "call_result_tests.rs"]
+mod tests;
