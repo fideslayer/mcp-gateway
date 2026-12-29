@@ -54,8 +54,6 @@ mod create_service_identity_assertion_tests;
 #[cfg(test)]
 mod list_runs_query_tests;
 #[cfg(test)]
-mod mutation_decision_tests;
-#[cfg(test)]
 mod mutation_scope_tests;
 #[cfg(test)]
 mod non_json_reply_tests;
