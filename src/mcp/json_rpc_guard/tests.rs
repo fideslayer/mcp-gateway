@@ -89,7 +89,9 @@ async fn an_error_with_data_that_is_no_object_is_logged_and_left_as_it_is() {
     let response = app.oneshot(request).await.unwrap();
 
     let body = to_bytes(response.into_body(), 4096).await.unwrap();
-    assert_eq!(body, reply.as_bytes());
+    let body: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(body["error"]["data"]["value"], "text");
+    assert!(body["error"]["data"]["trace_id"].is_string());
     assert!(
         logs.contents().contains("trace_code="),
         "{}",

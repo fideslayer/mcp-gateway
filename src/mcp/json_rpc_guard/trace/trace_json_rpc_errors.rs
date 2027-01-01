@@ -1,6 +1,8 @@
 //! The one place that puts `data.trace_id` into every JSON-RPC error on `/mcp`,
 //! the MCP library's own included. It also words the library's unknown-method error,
-//! which the library sends as a bare method name.
+//! which the library sends as a bare method name. The layer does this because rmcp dispatches
+//! the standard methods (resources/read, prompts/list) itself, so an on_custom_request override
+//! cannot reach them.
 
 use axum::{
     body::{Body, Bytes, to_bytes},
@@ -70,6 +72,8 @@ pub(super) fn traced(message: &[u8], trace_code: &str) -> Option<Vec<u8>> {
     let data = error.entry("data").or_insert(Value::Null);
     if data.is_null() {
         *data = Value::Object(Map::new());
+    } else if !data.is_object() {
+        *data = json!({"value": std::mem::take(data)});
     }
     let data = data.as_object_mut();
     if data.as_ref().is_some_and(|d| d.contains_key("trace_id")) {

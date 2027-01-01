@@ -33,7 +33,8 @@ fn an_unknown_method_with_non_object_data_still_says_what_is_wrong() {
 
     let out: serde_json::Value = serde_json::from_slice(&out).unwrap();
     assert_eq!(out["error"]["message"], "Method not found: no/x");
-    assert_eq!(out["error"]["data"], "raw");
+    assert_eq!(out["error"]["data"]["value"], "raw");
+    assert_eq!(out["error"]["data"]["trace_id"], "abc");
 }
 
 #[test]
