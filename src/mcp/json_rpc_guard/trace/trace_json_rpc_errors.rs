@@ -1,6 +1,5 @@
 //! The one place that puts `data.trace_id` into every JSON-RPC error on `/mcp`, the library's included.
 //! It also words the library's bare unknown-method name: rmcp dispatches resources/read and prompts/list itself.
-
 use axum::{
     body::{Body, Bytes, to_bytes},
     extract::Request,
