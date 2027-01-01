@@ -1,8 +1,5 @@
-//! The one place that puts `data.trace_id` into every JSON-RPC error on `/mcp`,
-//! the MCP library's own included. It also words the library's unknown-method error,
-//! which the library sends as a bare method name. The layer does this because rmcp dispatches
-//! the standard methods (resources/read, prompts/list) itself, so an on_custom_request override
-//! cannot reach them.
+//! The one place that puts `data.trace_id` into every JSON-RPC error on `/mcp`, the library's included.
+//! It also words the library's bare unknown-method name: rmcp dispatches resources/read and prompts/list itself.
 
 use axum::{
     body::{Body, Bytes, to_bytes},
