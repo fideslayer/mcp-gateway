@@ -11,6 +11,18 @@ mod oauth;
 mod product_analytics;
 mod request_trace_code;
 mod trusted_http_client;
+// Registry's evidence kind, compiled from the pinned Registry: the pinned submit_run_result descriptor names `crate::modules::api::service::EvidenceKind`.
+#[rustfmt::skip]
+#[path = "../openapi/contracts/registry/src/modules/api/routes/runs/run_evidence/runs.evidence_kind.rs"]
+#[allow(dead_code)]
+mod evidence_kind;
+pub mod modules {
+    pub mod api {
+        pub mod service {
+            pub use crate::evidence_kind::EvidenceKind;
+        }
+    }
+}
 use auth::{McpBearerTokenValidator, authenticate_mcp_request};
 use axum::middleware;
 use gateway_configuration::GatewayConfiguration;
