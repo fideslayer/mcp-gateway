@@ -27,27 +27,32 @@ pub(super) fn trace_code_of(context: &mut RequestContext<RoleServer>) -> String 
 }
 
 /// Puts the trace code into each error reply of a tool call and logs every error with it.
+/// `reason` is the fixed cause of the failure, or `None` when the call succeeded.
 pub(super) fn add_trace_code(
     result: Result<CallToolResponse, McpError>,
     trace_code: &str,
     tool: &str,
+    reason: Option<&str>,
 ) -> Result<CallToolResponse, McpError> {
     match &result {
         Err(mcp_error) if mcp_error.code == ErrorCode::INTERNAL_ERROR => error!(
             trace_code = %trace_code,
             tool = %tool,
             error_code = mcp_error.code.0,
+            reason = reason,
             "mcp tool call returned an error"
         ),
         Err(mcp_error) => warn!(
             trace_code = %trace_code,
             tool = %tool,
             error_code = mcp_error.code.0,
+            reason = reason,
             "mcp tool call returned an error"
         ),
         Ok(CallToolResponse::Complete(response)) if response.is_error == Some(true) => warn!(
             trace_code = %trace_code,
             tool = %tool,
+            reason = reason,
             "mcp tool call returned an error"
         ),
         Ok(_) => {}

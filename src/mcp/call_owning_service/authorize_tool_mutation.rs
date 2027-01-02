@@ -36,12 +36,12 @@ pub(super) async fn authorize_tool_mutation(
     )
     .await;
     // Err covers an unreachable Auth Service and any non-success reply from it.
-    if allowed.is_err() {
-        mark_request_span_failed(&parts.extensions);
-    }
-    if matches!(allowed, Ok(true)) {
-        Ok(())
-    } else {
-        Err(ToolError::MutationAuthorizationDenied)
+    match allowed {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(ToolError::MutationAuthorizationDenied),
+        Err(()) => {
+            mark_request_span_failed(&parts.extensions);
+            Err(ToolError::MutationAuthorizationUnavailable)
+        }
     }
 }

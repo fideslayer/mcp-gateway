@@ -15,11 +15,12 @@ use crate::mcp::{
     list_available_mcp_tools::find_available_mcp_tool,
     select_available_mcp_tool::requested_available_mcp_tool,
 };
-use crate::product_analytics::{
-    ToolCallEvent, ToolCallOutcome, emit_tool_call_event, reported_tool_name,
-};
+use crate::product_analytics::{ToolCallEvent, emit_tool_call_event, reported_tool_name};
 
+mod call_result;
 mod trace_error_reply;
+
+use call_result::{reply_and_reason, tool_call_outcome};
 
 pub(super) async fn call_tool(
     gateway: &McpGateway,
@@ -37,10 +38,9 @@ pub(super) async fn call_tool(
         let can_write = principal.can_write(&gateway.state.config.write_scope);
         Some((principal.subject.clone(), can_write))
     });
-    let result = dispatch_tool_call(gateway, request, context)
-        .await
-        .or_else(ToolError::into_reply);
-    let result = trace_error_reply::add_trace_code(result, &trace_code, &tool);
+    let dispatched = dispatch_tool_call(gateway, request, context).await;
+    let (result, reason) = reply_and_reason(dispatched, known_tool);
+    let result = trace_error_reply::add_trace_code(result, &trace_code, &tool, reason);
     if let Some((distinct_id, can_write)) = attribution {
         let outcome = tool_call_outcome(&result);
         emit_tool_call_event(
@@ -57,16 +57,6 @@ pub(super) async fn call_tool(
         );
     }
     result
-}
-
-fn tool_call_outcome(result: &Result<CallToolResponse, McpError>) -> ToolCallOutcome {
-    match result {
-        Ok(CallToolResponse::Complete(response)) if response.is_error == Some(true) => {
-            ToolCallOutcome::Error
-        }
-        Err(_) => ToolCallOutcome::Error,
-        Ok(_) => ToolCallOutcome::Ok,
-    }
 }
 
 async fn dispatch_tool_call(

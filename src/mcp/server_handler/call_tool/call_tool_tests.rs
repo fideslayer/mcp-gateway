@@ -1,6 +1,6 @@
 use rmcp::{ErrorData as McpError, model::CallToolResponse};
 
-use super::tool_call_outcome;
+use super::call_result::tool_call_outcome;
 use crate::mcp::create_mcp_tool_call_result::{
     create_failed_mcp_tool_call_result, create_successful_mcp_tool_call_result,
 };
