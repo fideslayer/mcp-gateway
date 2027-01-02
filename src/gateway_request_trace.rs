@@ -33,9 +33,14 @@ pub(crate) fn trace_gateway_requests(app: Router) -> Router {
 /// Marks the request span as Error when the HTTP response stays 200, such as an MCP
 /// tool call whose owning service failed with 5xx or could not be reached.
 pub(crate) fn mark_request_span_failed(extensions: &Extensions) {
+    mark_request_span_failed_as(extensions, "Owning service request failed");
+}
+
+/// Like `mark_request_span_failed`, naming the service that failed.
+pub(crate) fn mark_request_span_failed_as(extensions: &Extensions, description: &'static str) {
     if let Some(GatewayRequestSpan(span)) = extensions.get::<GatewayRequestSpan>() {
         span.record("otel.status_code", "ERROR");
-        span.record("otel.status_description", "Owning service request failed");
+        span.record("otel.status_description", description);
     }
 }
 

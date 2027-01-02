@@ -77,7 +77,7 @@ fn every_gateway_refusal_has_words_that_suit_a_browser() {
         None,
         Some(F::MissingBearerToken),
         Some(F::TokenRejected),
-        Some(F::AuthServiceUnavailable),
+        Some(F::AuthServiceUnavailable { retry_after: 5 }),
         Some(F::TokenSubjectMissing),
         Some(F::RequiredScopeMissing),
         Some(F::WorkspaceAccessDenied),

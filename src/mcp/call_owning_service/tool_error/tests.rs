@@ -36,6 +36,10 @@ fn refusals_are_failed_tool_results() {
             "Mutation authorization denied",
         ),
         (
+            ToolError::MutationAuthorizationUnavailable,
+            "Authorization service unavailable. Try again.",
+        ),
+        (
             ToolError::ServiceRequestFailed {
                 status: 409,
                 detail: Some("Run already started".into()),

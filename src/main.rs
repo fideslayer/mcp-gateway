@@ -1,4 +1,5 @@
 mod auth;
+mod auth_service_outage;
 mod brand_icon;
 mod error_reply;
 mod gateway_configuration;
