@@ -63,7 +63,7 @@ fn protocol_errors_keep_their_code_and_carry_no_data() {
 }
 
 #[test]
-fn an_unknown_tool_reply_names_the_method() {
+fn an_unknown_tool_reply_says_tool_not_found() {
     let reply = ToolError::ToolNotFound.into_mcp_error();
-    assert_eq!(reply.message, "tools/call");
+    assert_eq!(reply.message, "Tool not found");
 }

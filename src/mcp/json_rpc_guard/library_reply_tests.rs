@@ -75,3 +75,17 @@ async fn a_header_mismatch_error_gets_a_trace_code() {
     assert_eq!(reply["error"]["code"], -32020, "{body}");
     assert!(reply["error"]["data"]["trace_id"].is_string(), "{body}");
 }
+
+#[tokio::test]
+async fn an_unknown_method_error_says_what_is_wrong() {
+    let read = json!({ "uri": "file:///a" });
+    for (method, params) in [("no/such/method", json!({})), ("resources/read", read)] {
+        let request = json!({ "jsonrpc": "2.0", "id": 5, "method": method, "params": params });
+
+        let (_, body) = send(request, &[]).await;
+
+        let error = &message(&body)["error"];
+        assert_eq!(error["code"], -32601, "{body}");
+        assert_eq!(error["message"], format!("Method not found: {method}"));
+    }
+}
