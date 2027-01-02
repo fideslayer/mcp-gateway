@@ -24,6 +24,7 @@ pub(crate) fn test_state() -> Arc<AppState> {
             auth_service_url: "http://auth-service:8788".into(),
             auth_service_api_key: "test-key".into(),
             authorization_server: "https://issuer.example/".into(),
+            authorization_server_internal_url: None,
             required_scope: "fideslayer:read".into(),
             write_scope: "fideslayer:write".into(),
             resource_uri: "http://127.0.0.1:8080/mcp".into(),

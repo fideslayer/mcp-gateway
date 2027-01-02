@@ -41,6 +41,7 @@ pub(super) fn config() -> GatewayConfiguration {
         auth_service_url: "http://auth-service:8788".into(),
         auth_service_api_key: "auth-service-key".into(),
         authorization_server: "https://issuer.example/".into(),
+        authorization_server_internal_url: None,
         required_scope: "fideslayer:read".into(),
         write_scope: "fideslayer:write".into(),
         resource_uri: "https://mcp.example".into(),
