@@ -47,7 +47,14 @@ pub(super) fn upstream_failed(
 
 /// The upstream answer, passed on unchanged. A refusal is logged with the trace code.
 pub(super) fn relay(call: &str, status: StatusCode, body: axum::body::Bytes) -> Response {
-    if !status.is_success() {
+    if status.is_server_error() {
+        tracing::error!(
+            trace_code = %current_trace_code(),
+            upstream_status = %status,
+            upstream_error = %upstream_error_code(&body),
+            "{call} rejected upstream"
+        );
+    } else if !status.is_success() {
         tracing::warn!(
             trace_code = %current_trace_code(),
             upstream_status = %status,

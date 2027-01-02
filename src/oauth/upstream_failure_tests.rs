@@ -88,3 +88,13 @@ async fn a_relayed_refusal_stays_unchanged_and_is_logged_with_a_trace_code() {
         assert!(line.contains("upstream_error=invalid_client"), "{line}");
     }
 }
+
+#[tokio::test]
+async fn a_relayed_server_error_is_logged_as_an_error_not_a_refusal() {
+    let reply = "HTTP/1.1 503 Service Unavailable\r\nconnection: close\r\ncontent-length: 24\r\n\r\n{\"error\":\"server_error\"}";
+    let issuer = upstream(reply).await;
+    let (status, _, line) = call("/oauth/token", issuer, "rejected upstream").await;
+
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert!(line.contains("ERROR"), "{line}");
+}
