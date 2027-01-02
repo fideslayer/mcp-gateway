@@ -8,6 +8,7 @@ use tower::ServiceExt;
 use tracing_subscriber::layer::SubscriberExt;
 
 use super::{mark_request_span_failed, trace_gateway_requests};
+use crate::auth::AuthenticatedMcpPrincipal;
 
 fn test_routes() -> Router {
     Router::new()
@@ -22,6 +23,34 @@ fn test_routes() -> Router {
                 StatusCode::OK
             }),
         )
+        .route(
+            "/without-principal",
+            get(|request: Request| async move { principal_lookup(request, false) }),
+        )
+        .route(
+            "/with-principal",
+            get(|request: Request| async move { principal_lookup(request, true) }),
+        )
+}
+
+// Mirrors the principal lookup in dispatch_tool_call on the request's Parts.
+fn principal_lookup(request: Request, with_principal: bool) -> StatusCode {
+    let (mut parts, _) = request.into_parts();
+    if with_principal {
+        parts.extensions.insert(AuthenticatedMcpPrincipal {
+            subject: "user_123".into(),
+            workspace_id: None,
+            workspace_ids: Vec::new(),
+            scopes: Vec::new(),
+            effective_capabilities: Vec::new(),
+        });
+    }
+    let _ = parts
+        .extensions
+        .get::<AuthenticatedMcpPrincipal>()
+        .ok_or(())
+        .inspect_err(|_| mark_request_span_failed(&parts.extensions));
+    StatusCode::OK
 }
 
 async fn export_request_span(path: &str) -> SpanData {
@@ -94,4 +123,21 @@ async fn exports_failed_owning_service_calls_with_error_status() {
         }
     );
     assert_eq!(response_status_code(&span), Some(Value::I64(200)));
+}
+
+#[tokio::test]
+async fn exports_tool_calls_without_a_principal_with_error_status() {
+    let span = export_request_span("/without-principal").await;
+    assert_eq!(
+        span.status,
+        Status::Error {
+            description: "Owning service request failed".into()
+        }
+    );
+}
+
+#[tokio::test]
+async fn leaves_tool_calls_with_a_principal_unset() {
+    let span = export_request_span("/with-principal").await;
+    assert_eq!(span.status, Status::Unset);
 }

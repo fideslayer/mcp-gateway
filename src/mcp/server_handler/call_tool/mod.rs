@@ -8,6 +8,7 @@ use rmcp::{
 };
 use serde_json::Value;
 
+use crate::gateway_request_trace::mark_request_span_failed;
 use crate::mcp::{
     McpGateway,
     call_owning_service::tool_error::ToolError,
@@ -78,7 +79,9 @@ async fn dispatch_tool_call(
         .extensions
         .get::<Parts>()
         .ok_or(ToolError::HttpRequestContextMissing)?;
-    let principal = gateway.authenticated_mcp_principal(parts)?;
+    let principal = gateway
+        .authenticated_mcp_principal(parts)
+        .inspect_err(|_| mark_request_span_failed(&parts.extensions))?;
     if request.name == list_workspaces_tool::NAME {
         return Ok(list_workspaces_service::call(principal).into());
     }
