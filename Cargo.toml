@@ -28,6 +28,7 @@ serde = { version = "1", features = ["derive"] }
 # Preserve owning-service JSON property order when relaying MCP result text.
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
+utoipa = "6.0.0"
 hmac = "0.13"
 rand = "0.10"
 sha2 = "0.11"
