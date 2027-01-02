@@ -375,6 +375,7 @@ dependencies = [
  "hmac",
  "http",
  "http-body-util",
+ "ipnet",
  "opentelemetry",
  "opentelemetry-appender-tracing",
  "opentelemetry-http",

@@ -8,6 +8,7 @@ mod binding_cookie;
 mod browser_error_page;
 pub(crate) use browser_error_page::ErrorPage;
 mod callback_redirect;
+mod client_metadata;
 mod client_redirect_uri;
 mod discovery;
 mod encode_form;
@@ -38,6 +39,8 @@ mod approve_rejection_tests;
 mod approve_test_support;
 #[cfg(test)]
 mod authorization_server_metadata_tests;
+#[cfg(test)]
+mod authorize_client_metadata_tests;
 #[cfg(test)]
 mod authorize_redirect_tests;
 #[cfg(test)]

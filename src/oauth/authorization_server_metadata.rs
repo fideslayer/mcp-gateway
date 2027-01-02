@@ -22,5 +22,6 @@ pub async fn authorization_server_metadata(
         "token_endpoint_auth_methods_supported": ["none"],
         "revocation_endpoint": format!("{origin}/oauth/revoke"),
         "revocation_endpoint_auth_methods_supported": ["none"],
+        "client_id_metadata_document_supported": true,
     }))
 }
